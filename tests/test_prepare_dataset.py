@@ -92,5 +92,20 @@ class DatasetPreparationTests(unittest.TestCase):
             prepare(self.source, self.output, min_chars=0)
 
 
+    def test_license_evidence_url_is_preserved(self):
+        evidence = "https://arquivo.gov.br/licenca"
+        self.write([record("Texto com tamanho suficiente para preservar a proveniência.", license_evidence_url=evidence)])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["accepted"], 1)
+        rows = [json.loads(line) for line in (self.output / "train.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(rows[0]["license_evidence_url"], evidence)
+
+    def test_invalid_license_evidence_url_is_rejected(self):
+        self.write([record("Texto com tamanho suficiente para testar a URL.", license_evidence_url="http://arquivo.gov.br/licenca")])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["accepted"], 0)
+        self.assertEqual(report["counts"]["rejected"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
