@@ -65,3 +65,17 @@ Fontes primárias atualizadas:
 - Wikimedia — termos de uso/licenciamento: https://foundation.wikimedia.org/wiki/Terms_of_Use
 
 **Limite desta atualização:** foi atualizada a triagem documental, não foram baixados novos corpora nem autorizados dados. Common Voice é candidato separado para ASR; as demais fontes permanecem condicionadas às suas licenças e verificações específicas.
+
+
+### Revisão do cartão oficial do dataset PT-BR Public-Domain Books (13/12/2026)
+
+A página oficial do Hugging Face apresenta 28.245 linhas, cerca de 355,9 milhões de caracteres e licença declarada CC0-1.0. O cartão descreve o conjunto como livros brasileiros de domínio público para pré-treinamento, mas informa explicitamente que o texto **não passou por higienização de PII** (pode conter URLs, e-mails, telefones e nomes) e que não há filtragem de segurança além de filtros básicos. Portanto, o conjunto não está pronto para treino sem inspeção adicional.
+
+Há uma divergência de proveniência a resolver: o texto do cartão afirma que cada linha tem um campo `url`, `source` ou `doc_id`, mas o esquema exibido pelo visualizador oficial mostra apenas `id`, `filename`, `book_type`, `text`, `n_chars` e `timestamp`. A ingestão atual usa `filename` como chave de ligação e exige revisão documental separada; não presumir que a origem individual está disponível em cada linha.
+
+A versão do dataset é resolvida para um SHA imutável antes de carregar os dados. O manifesto registra o SHA efetivamente usado, pois a documentação do Hugging Face permite fixar `revision` em um commit ou tag para reproduzir a carga, em vez de depender do estado futuro de `main`.
+
+- Cartão oficial e visualizador: https://huggingface.co/datasets/dataseek/ptbr-books-publicos
+- Documentação Hugging Face sobre `revision`: https://huggingface.co/docs/datasets/main/loading
+
+A licença CC0 declarada pelo publicador é relevante, mas não elimina o dever de revisar a proveniência e os direitos dos documentos upstream. Nenhuma obra foi aprovada automaticamente por esta atualização.
