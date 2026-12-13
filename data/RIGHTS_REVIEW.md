@@ -15,6 +15,7 @@ Allowed values:
 - \`training_permission\`: must be \`yes\`.
 - \`decision\`: must be \`approve\`.
 - Both source and license evidence URLs must use HTTPS.
+- publication_year must contain digits only.
 - \`reviewed_at\` must be an ISO date; reviewer and a substantive rights note are mandatory.
 
 The reviewer must independently verify the exact edition, author, translator (when applicable), publication/source record, and terms that permit the intended model-training use. If any fact is unknown, disputed, or not evidenced, do not approve the row. A public-domain claim for an original work does not automatically clear a later translation, edition, introduction, annotations, or cover.
