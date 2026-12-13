@@ -1,22 +1,18 @@
-"""Import only manually allowlisted PT-BR public-domain book chunks from Hugging Face."""
+"""Import only individually reviewed PT-BR book documents from Hugging Face."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlparse
+
+from scripts.validate_rights_registry import validate_registry
 
 DATASET_ID = "dataseek/ptbr-books-publicos"
-ALLOWED_LICENSES = {"CC0-1.0", "Public-Domain"}
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 URL_RE = re.compile(r"https?://\S+|\bwww\.\S+", re.IGNORECASE)
 PHONE_RE = re.compile(r"(?<!\w)(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?9?\d{4}[-. ]?\d{4}(?!\w)")
-
-
-def valid_https_url(value: str) -> bool:
-    parsed = urlparse(value)
-    return parsed.scheme == "https" and bool(parsed.netloc) and not any(ch.isspace() for ch in value)
 
 
 def split_for_filename(filename: str) -> str:
@@ -25,36 +21,18 @@ def split_for_filename(filename: str) -> str:
 
 
 def load_allowlist(path: Path) -> dict[str, dict[str, str]]:
-    allowed: dict[str, dict[str, str]] = {}
-    expected = "filename<TAB>license<TAB>source_url<TAB>license_evidence_url<TAB>rights_note<TAB>reviewer"
-    with path.open("r", encoding="utf-8") as stream:
-        for line_number, raw in enumerate(stream, 1):
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            fields = line.split("\t")
-            if len(fields) != 6:
-                raise ValueError(f"allowlist line {line_number} must have {expected}")
-            filename, license_name, source_url, evidence_url, rights_note, reviewer = (field.strip() for field in fields)
-            if not filename or license_name not in ALLOWED_LICENSES:
-                raise ValueError(f"allowlist line {line_number} lacks a permitted license or filename")
-            if not valid_https_url(source_url) or not valid_https_url(evidence_url):
-                raise ValueError(f"allowlist line {line_number} requires valid HTTPS source and license evidence URLs")
-            if len(rights_note) < 25:
-                raise ValueError(f"allowlist line {line_number} requires a rights review note of at least 25 characters")
-            if not reviewer:
-                raise ValueError(f"allowlist line {line_number} requires reviewer identity")
-            if filename in allowed:
-                raise ValueError(f"duplicate filename in allowlist: {filename}")
-            allowed[filename] = {"license": license_name, "source_url": source_url, "license_evidence_url": evidence_url, "rights_note": rights_note, "reviewer": reviewer}
-    if not allowed:
-        raise ValueError("allowlist is empty; review and approve at least one source file first")
-    return allowed
+    """Load only records accepted by the shared 15-field document-rights validator."""
+    approved, errors = validate_registry(path)
+    if errors:
+        raise ValueError("rights registry rejected:\n" + "\n".join(errors))
+    if not approved:
+        raise ValueError("rights registry is empty; review and approve at least one document first")
+    return {row["filename"]: row for row in approved}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allowlist", required=True, type=Path)
+    parser.add_argument("--allowlist", required=True, type=Path, help="15-column approved rights registry exported by the validator")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--max-records", type=int, default=0, help="0 means no limit")
     args = parser.parse_args()
@@ -88,7 +66,15 @@ def main() -> None:
             counts["pii_pattern"] += 1
             continue
         split = split_for_filename(filename)
-        accepted[split].append({"text": text, "source": approval["source_url"], "license": approval["license"], "license_evidence_url": approval["license_evidence_url"], "language": "pt-BR", "split": split})
+        accepted[split].append({
+            "text": text,
+            "source": approval["source_url"],
+            "license": approval["license"],
+            "license_evidence_url": approval["license_evidence_url"],
+            "document_id": filename,
+            "language": "pt-BR",
+            "split": split,
+        })
         reviewed_files.add(filename)
         counts["accepted"] += 1
         if args.max_records and counts["accepted"] >= args.max_records:
@@ -98,10 +84,13 @@ def main() -> None:
 
     args.output.mkdir(parents=True, exist_ok=True)
     for split, rows in accepted.items():
-        (args.output / f"{split}.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+        (args.output / f"{split}.jsonl").write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+            encoding="utf-8",
+        )
     manifest = {
         "dataset": DATASET_ID,
-        "dataset_card_license": "CC0-1.0 (claimed by dataset publisher; upstream provenance still requires review)",
+        "dataset_card_license": "CC0-1.0 (declared by publisher; each source document remains individually reviewed)",
         "counts": counts,
         "approved_files": sorted(reviewed_files),
         "split_policy": "deterministic by filename hash; all chunks from a filename stay in one split",
@@ -109,7 +98,10 @@ def main() -> None:
         "rights_review": {name: allowlist[name] for name in sorted(reviewed_files)},
         "warning": "Manual source/rights review is mandatory. The dataset card warns that source text was not PII-scrubbed. Do not treat this filter as a privacy guarantee.",
     }
-    (args.output / "import_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (args.output / "import_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
