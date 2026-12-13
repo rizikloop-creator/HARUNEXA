@@ -2,6 +2,12 @@ name: HARUNEXA BC-TEXTO catalog and license audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/harunexa_verificar_licencas.py'
+      - 'harunexa_bc_texto_catalogo.py'
+      - '.github/workflows/bc-texto-catalog.yml'
 
 permissions:
   contents: read
