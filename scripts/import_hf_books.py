@@ -30,11 +30,21 @@ def load_allowlist(path: Path) -> dict[str, dict[str, str]]:
     return {row["filename"]: row for row in approved}
 
 
+def resolve_dataset_revision(revision: str, api) -> str:
+    """Resolve a branch/tag to an immutable Hugging Face dataset commit SHA."""
+    info = api.dataset_info(DATASET_ID, revision=revision)
+    resolved = getattr(info, "sha", None)
+    if not isinstance(resolved, str) or len(resolved) != 40:
+        raise ValueError("Hugging Face did not return a full 40-character dataset commit SHA")
+    return resolved
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allowlist", required=True, type=Path, help="15-column approved rights registry exported by the validator")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--max-records", type=int, default=0, help="0 means no limit")
+    parser.add_argument("--revision", default="main", help="Hugging Face dataset branch, tag or commit; resolved SHA is saved to the manifest")
     args = parser.parse_args()
     if args.max_records < 0:
         parser.error("max-records cannot be negative")
@@ -44,10 +54,14 @@ def main() -> None:
         parser.error(str(exc))
     try:
         from datasets import load_dataset
+        from huggingface_hub import HfApi
     except ImportError:
         parser.error("Install optional dependency first: pip install -r requirements-data.txt")
-
-    dataset = load_dataset(DATASET_ID, split="train")
+    try:
+        resolved_revision = resolve_dataset_revision(args.revision, HfApi())
+        dataset = load_dataset(DATASET_ID, split="train", revision=resolved_revision)
+    except Exception as exc:
+        parser.error(f"Could not resolve/load immutable dataset revision: {type(exc).__name__}: {exc}")
     accepted = {"train": [], "validation": [], "test": []}
     counts = {"seen": 0, "not_allowlisted": 0, "short": 0, "pii_pattern": 0, "accepted": 0}
     reviewed_files = set()
@@ -90,6 +104,8 @@ def main() -> None:
         )
     manifest = {
         "dataset": DATASET_ID,
+        "dataset_revision_requested": args.revision,
+        "dataset_revision": resolved_revision,
         "dataset_card_license": "CC0-1.0 (declared by publisher; each source document remains individually reviewed)",
         "counts": counts,
         "approved_files": sorted(reviewed_files),
