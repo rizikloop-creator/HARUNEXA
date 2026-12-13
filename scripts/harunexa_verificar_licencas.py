@@ -29,7 +29,7 @@ def detect(text):
     for label, pattern in LICENSE_PATTERNS:
         if re.search(pattern, t, re.I):
             found.append(label)
-    urls = sorted(set(re.findall(r"https?://creativecommons\.org/licenses/\S+", t)))
+    urls = sorted(set(re.findall(r"https?://creativecommons\\.org/(?:licenses/\\S+|publicdomain/zero/\\S+)", t)))
     # Canonical license URLs are evidence even if surrounding text is absent.
     url_labels = {
         "by": "CC-BY", "by-nc": "CC-BY-NC",
@@ -38,10 +38,17 @@ def detect(text):
         "zero": "CC0"
     }
     for url in urls:
-        path = url.split("creativecommons.org/licenses/", 1)[-1].split("/")
-        if path:
-            label = url_labels.get(path[0].lower())
-            if label and label not in found:
+        path = url.split("creativecommons.org/", 1)[-1].strip(".,;")
+        parts = path.split("/")
+        if len(parts) >= 2 and parts[0] == "licenses":
+            license_key = parts[1].lower()
+        elif len(parts) >= 2 and parts[0:2] == ["publicdomain", "zero"]:
+            license_key = "zero"
+        else:
+            continue
+        label = url_labels.get(license_key)
+        if label and label not in found:
+            found.append(label)
                 found.append(label)
     return found, urls
 
