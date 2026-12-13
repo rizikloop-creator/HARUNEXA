@@ -1,74 +1,185 @@
-#!/usr/bin/env python3
-"""Tiny byte-level causal LM baseline. Requires PyTorch; intended for experiments only."""
+"""Train the first experimental HARUNEXA decoder-only baseline from scratch."""
 from __future__ import annotations
-import argparse, json, math, random
+
+import argparse
+import json
+import math
+import os
+import random
+import tempfile
+import time
 from pathlib import Path
+
 import torch
-from torch import nn
 
-class ByteGPT(nn.Module):
-    def __init__(self, vocab=256, width=256, heads=4, layers=4, context=256, dropout=0.1):
-        super().__init__()
-        self.context=context
-        self.token=nn.Embedding(vocab,width)
-        self.position=nn.Embedding(context,width)
-        block=nn.TransformerEncoderLayer(d_model=width,nhead=heads,dim_feedforward=4*width,
-            dropout=dropout,batch_first=True,norm_first=True,activation="gelu")
-        self.blocks=nn.TransformerEncoder(block,num_layers=layers,enable_nested_tensor=False)
-        self.norm=nn.LayerNorm(width)
-        self.output=nn.Linear(width,vocab,bias=False)
-        self.output.weight=self.token.weight
-    def forward(self,x):
-        _,length=x.shape
-        pos=torch.arange(length,device=x.device)
-        h=self.token(x)+self.position(pos)[None,:,:]
-        mask=torch.triu(torch.ones(length,length,device=x.device,dtype=torch.bool),diagonal=1)
-        h=self.blocks(h,mask=mask)
-        return self.output(self.norm(h))
+from training.data import EOS_ID, VOCAB_SIZE, load_token_stream
+from training.model import HarunexaGPT, ModelConfig
 
-def load_bytes(path):
-    rows=[]
-    with Path(path).open(encoding="utf-8") as f:
-        for line in f:
-            obj=json.loads(line); text=obj.get("text")
-            if isinstance(text,str) and text: rows.append(text.encode("utf-8"))
-    if not rows: raise ValueError(f"Nenhum texto válido em {path}")
-    return torch.tensor([b for row in rows for b in row],dtype=torch.long)
 
-def batch(data, batch_size, context, device):
-    max_start=len(data)-context-1
-    if max_start<1: raise ValueError("Corpus menor que o contexto configurado.")
-    starts=torch.randint(0,max_start,(batch_size,))
-    x=torch.stack([data[i:i+context] for i in starts])
-    y=torch.stack([data[i+1:i+context+1] for i in starts])
-    return x.to(device),y.to(device)
+def choose_device(requested: str) -> torch.device:
+    if requested != "auto":
+        return torch.device(requested)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
 
-def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("--train",required=True);p.add_argument("--valid",required=True)
-    p.add_argument("--steps",type=int,default=1000);p.add_argument("--out",default="artifacts/harunexa-bytegpt.pt")
-    p.add_argument("--config",default="training/config.json")
-    a=p.parse_args()
-    if a.steps<1: p.error("--steps deve ser positivo")
-    cfg=json.loads(Path(a.config).read_text(encoding="utf-8"))
-    random.seed(cfg["seed"]);torch.manual_seed(cfg["seed"])
-    device="cuda" if torch.cuda.is_available() else "cpu"
-    train=load_bytes(a.train);valid=load_bytes(a.valid)
-    model=ByteGPT(vocab=cfg["vocab_size"],width=cfg["d_model"],heads=cfg["n_heads"],layers=cfg["n_layers"],context=cfg["context_length"],dropout=cfg["dropout"]).to(device)
-    opt=torch.optim.AdamW(model.parameters(),lr=cfg["learning_rate"],weight_decay=cfg["weight_decay"])
-    batch_size=cfg["batch_size"];context=cfg["context_length"]
-    for step in range(1,a.steps+1):
-        model.train();x,y=batch(train,batch_size,context,device)
-        logits=model(x);loss=nn.functional.cross_entropy(logits.reshape(-1,256),y.reshape(-1))
-        opt.zero_grad(set_to_none=True);loss.backward();nn.utils.clip_grad_norm_(model.parameters(),1.0);opt.step()
-        if step%100==0 or step==1:
-            model.eval()
-            with torch.no_grad():
-                vx,vy=batch(valid,min(batch_size,4),context,device)
-                vl=nn.functional.cross_entropy(model(vx).reshape(-1,256),vy.reshape(-1))
-            print(json.dumps({"step":step,"train_loss":round(loss.item(),4),"validation_loss":round(vl.item(),4),"validation_perplexity":round(math.exp(min(vl.item(),20)),3),"device":device}))
-    out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
-    torch.save({"state_dict":model.cpu().state_dict(),"config":cfg,"training_steps":a.steps,"tokenization":"raw UTF-8 bytes"},out)
-    print(f"Checkpoint salvo em {out}. Avalie antes de qualquer uso.")
 
-if __name__=="__main__": main()
+def sample_batch(data: torch.Tensor, batch_size: int, block_size: int, device: torch.device):
+    starts = torch.randint(0, data.numel() - block_size - 1, (batch_size,))
+    offsets = torch.arange(block_size)
+    x = torch.stack([data[start + offsets] for start in starts])
+    y = torch.stack([data[start + offsets + 1] for start in starts])
+    return x.to(device), y.to(device)
+
+
+@torch.no_grad()
+def evaluate(model, train_data, valid_data, batch_size, block_size, device, batches):
+    model.eval()
+    scores = {}
+    for name, data in (("train", train_data), ("validation", valid_data)):
+        losses = []
+        for _ in range(batches):
+            x, y = sample_batch(data, batch_size, block_size, device)
+            _, loss = model(x, y)
+            losses.append(float(loss.item()))
+        scores[name] = sum(losses) / len(losses)
+    model.train()
+    return scores
+
+
+def atomic_checkpoint(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    os.close(fd)
+    try:
+        torch.save(payload, temp_name)
+        os.replace(temp_name, path)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--train", required=True, type=Path, help="Prepared train.jsonl")
+    parser.add_argument("--valid", required=True, type=Path, help="Prepared validation.jsonl")
+    parser.add_argument("--output", type=Path, default=Path("checkpoints/harunexa-baseline.pt"))
+    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--block-size", type=int, default=128)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--width", type=int, default=128)
+    parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--eval-interval", type=int, default=100)
+    parser.add_argument("--eval-batches", type=int, default=10)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--device", default="auto", help="auto, cpu, cuda or mps")
+    args = parser.parse_args()
+
+    if min(args.steps, args.batch_size, args.eval_interval, args.eval_batches) < 1:
+        parser.error("steps, batch-size, eval-interval and eval-batches must be positive")
+    if args.learning_rate <= 0:
+        parser.error("learning-rate must be positive")
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
+    device = choose_device(args.device)
+    train_tokens = torch.tensor(load_token_stream(args.train), dtype=torch.long)
+    valid_tokens = torch.tensor(load_token_stream(args.valid), dtype=torch.long)
+    if train_tokens.numel() < args.block_size + 2 or valid_tokens.numel() < args.block_size + 2:
+        parser.error("train and validation files each need at least block-size + 2 tokens")
+
+    config = ModelConfig(
+        vocab_size=VOCAB_SIZE,
+        block_size=args.block_size,
+        n_layer=args.layers,
+        n_head=args.heads,
+        n_embd=args.width,
+        dropout=args.dropout,
+    )
+    try:
+        config.validate()
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    model = HarunexaGPT(config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    metrics_path = args.output.with_suffix(".metrics.jsonl")
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
+
+    print(json.dumps({
+        "event": "training_started",
+        "device": str(device),
+        "parameters": parameter_count,
+        "train_tokens": train_tokens.numel(),
+        "validation_tokens": valid_tokens.numel(),
+        "config": config.to_dict(),
+        "warning": "Experimental byte-level baseline; not a production or GPT-scale model.",
+    }, ensure_ascii=False), flush=True)
+
+    started = time.time()
+    best_validation = math.inf
+    with metrics_path.open("w", encoding="utf-8") as metrics_file:
+        for step in range(1, args.steps + 1):
+            x, y = sample_batch(train_tokens, args.batch_size, args.block_size, device)
+            _, loss = model(x, y)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            if step % args.eval_interval == 0 or step == args.steps:
+                scores = evaluate(
+                    model, train_tokens, valid_tokens, args.batch_size,
+                    args.block_size, device, args.eval_batches,
+                )
+                record = {
+                    "step": step,
+                    "train_loss": scores["train"],
+                    "validation_loss": scores["validation"],
+                    "validation_perplexity": math.exp(min(scores["validation"], 20)),
+                    "elapsed_seconds": round(time.time() - started, 2),
+                }
+                metrics_file.write(json.dumps(record) + "\n")
+                metrics_file.flush()
+                print(json.dumps(record), flush=True)
+
+                if scores["validation"] < best_validation:
+                    best_validation = scores["validation"]
+                    atomic_checkpoint(args.output, {
+                        "model_state_dict": model.state_dict(),
+                        "optimizer_state_dict": optimizer.state_dict(),
+                        "model_config": config.to_dict(),
+                        "step": step,
+                        "best_validation_loss": best_validation,
+                        "seed": args.seed,
+                        "tokenizer": {"type": "utf8-byte", "vocab_size": VOCAB_SIZE, "eos_id": EOS_ID},
+                        "training_args": {
+                            "train": str(args.train), "valid": str(args.valid),
+                            "output": str(args.output), "steps": args.steps,
+                            "batch_size": args.batch_size, "block_size": args.block_size,
+                            "layers": args.layers, "heads": args.heads, "width": args.width,
+                            "dropout": args.dropout, "learning_rate": args.learning_rate,
+                            "eval_interval": args.eval_interval, "eval_batches": args.eval_batches,
+                            "seed": args.seed, "device": str(device),
+                        },
+                    })
+
+    print(json.dumps({
+        "event": "training_finished",
+        "checkpoint": str(args.output),
+        "metrics": str(metrics_path),
+        "best_validation_loss": best_validation,
+    }, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()
