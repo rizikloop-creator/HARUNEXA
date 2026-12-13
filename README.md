@@ -47,10 +47,10 @@ Divisões aceitas: `train`, `validation` e `test`. O pipeline valida os campos, 
 
 ## Baseline experimental de treinamento
 
-O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch instalado:
+O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
 
 ```bash
-pip install torch
+pip install -r requirements-training.txt
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
 ```
 
@@ -59,7 +59,7 @@ Para um teste curto em máquina limitada, reduza os parâmetros, por exemplo:
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
 ```
 
-Os arquivos de treino e validação precisam conter texto suficiente para o contexto escolhido. O script grava um checkpoint apenas quando a perda de validação melhora e gera um arquivo de métricas ao lado dele.
+Os arquivos de treino e validação precisam conter texto suficiente para o contexto escolhido. O script grava um checkpoint apenas quando a perda de validação melhora e gera um arquivo de métricas ao lado dele. A perda/perplexidade é medida em bytes, não em palavras ou tokens de um tokenizer subword. Treinar exige um computador/ambiente de execução com PyTorch; o iPhone pode abrir a interface e o GitHub, mas não é o ambiente adequado para treinar esse modelo.
 
 **Limite importante:** esse baseline é um experimento pequeno para verificar o ciclo de treinamento, não um modelo conversacional pronto, nem algo comparável a GPT de grande escala. Ainda precisamos de um corpus real autorizado, tokenizer mais eficiente, treino em hardware adequado, avaliações independentes e iterações de arquitetura. Não iniciar treino com conteúdo cuja licença e origem não tenham sido revisadas.
 
