@@ -65,6 +65,29 @@ class DatasetPreparationTests(unittest.TestCase):
         self.assertIn("invalid-json", rejected)
         self.assertIn("missing-or-empty:license", rejected)
 
+    def test_same_source_cannot_cross_train_validation_or_test(self):
+        self.write([
+            record("Primeiro trecho da mesma obra com texto suficientemente longo.", "train", source="obra-123"),
+            record("Segundo trecho da mesma obra com texto suficientemente longo.", "validation", source="obra-123"),
+        ])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["accepted"], 1)
+        self.assertEqual(report["counts"]["rejected"], 1)
+        rejected = (self.output / "rejected.jsonl").read_text(encoding="utf-8")
+        self.assertIn("source-split-conflict", rejected)
+
+    def test_invalid_license_evidence_does_not_poison_source_or_dedup_state(self):
+        self.write([
+            record("Conteúdo original suficientemente longo para testar validação.", "train",
+                   source="obra-a", license_evidence_url="http://invalid.example/license"),
+            record("Conteúdo original suficientemente longo para testar validação.", "train",
+                   source="obra-a", license_evidence_url="https://valid.example/license"),
+        ])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["accepted"], 1)
+        self.assertEqual(report["counts"]["rejected"], 1)
+        self.assertEqual(report["counts"]["duplicates"], 0)
+
     def test_invalid_split_and_short_text_are_rejected(self):
         self.write([
             record("Texto suficientemente longo para passar no tamanho.", "development"),
