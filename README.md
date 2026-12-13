@@ -54,8 +54,8 @@ A fonte candidata `dataseek/ptbr-books-publicos` declara CC0, mas o cartão info
 Crie um arquivo `allowlist.tsv` com uma linha por filename revisado, neste formato:
 
 ```text
-# filename<TAB>licença<TAB>nota de revisão
-obra-revisada.pdf	CC0-1.0	Domínio público e direitos da tradução verificados na fonte oficial.
+# filename<TAB>licença<TAB>URL da obra<TAB>URL da evidência da licença<TAB>nota de revisão<TAB>revisor
+obra-revisada.pdf	CC0-1.0	https://arquivo.gov.br/obra	https://arquivo.gov.br/licenca	Obra e tradução conferidas na fonte oficial e sem restrições incompatíveis.	revisor-humano
 ```
 
 Instale a dependência e execute:
