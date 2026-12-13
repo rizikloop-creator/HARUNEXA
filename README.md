@@ -49,23 +49,28 @@ Divisões aceitas: `train`, `validation` e `test`. O pipeline valida os campos, 
 
 ## Importação controlada de livros em português
 
-A fonte candidata `dataseek/ptbr-books-publicos` declara CC0, mas o cartão informa que o texto não foi higienizado de forma abrangente para dados pessoais. A origem/licença individual também precisa ser confirmada para cada obra e tradução. Por isso, **não existe allowlist pronta**: só incluir arquivos após revisão humana da obra na fonte original.
+A fonte candidata `dataseek/ptbr-books-publicos` declara CC0, mas isso não substitui a revisão da obra e da tradução na fonte original. O cartão também alerta que o texto não passou por remoção abrangente de dados pessoais. **Não existe allowlist pré-aprovada.**
 
-Crie um arquivo `allowlist.tsv` com uma linha por filename revisado, neste formato:
+O fluxo correto começa pelo cadastro por documento, não por uma allowlist preenchida manualmente:
 
-```text
-# filename<TAB>licença<TAB>URL da obra<TAB>URL da evidência da licença<TAB>nota de revisão<TAB>revisor
-obra-revisada.pdf	CC0-1.0	https://arquivo.gov.br/obra	https://arquivo.gov.br/licenca	Obra e tradução conferidas na fonte oficial e sem restrições incompatíveis.	revisor-humano
+1. Copie `data/rights_registry.template.tsv` para `rights_registry.tsv` e preencha uma linha para cada documento efetivamente revisado. O cabeçalho tem 15 campos; consulte `data/RIGHTS_REVIEW.md`.
+2. Confirme edição, autoria, tradução, origem, licença e permissão para o uso pretendido. Se houver dúvida, não aprove.
+3. Gere a allowlist somente pelo validador:
+
+```bash
+python scripts/validate_rights_registry.py --registry rights_registry.tsv --export-allowlist allowlist.tsv
 ```
 
-Instale a dependência e execute:
+4. Instale a dependência e execute o importador:
 
 ```bash
 pip install -r requirements-data.txt
 python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
 ```
 
-O importador gera diretamente `train.jsonl`, `validation.jsonl`, `test.jsonl` e `import_manifest.json`. Revise o manifesto e amostras de cada divisão antes de treinar. O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Para o treinamento, use os arquivos gerados diretamente; não misture novamente os segmentos entre divisões.
+O importador exige seis campos na allowlist exportada: filename, licença, URL da obra, URL da evidência, nota de revisão e revisor. Ele agrupa todos os trechos de cada arquivo na mesma divisão. O manifesto registra os documentos efetivamente utilizados e a revisão correspondente.
+
+O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Inspecione amostras e o manifesto antes de qualquer experiência. Não use o campo de licença como prova isolada e não treine a partir de arquivos JSONL sem proveniência revisada.
 
 ## Executar pelo iPhone no Google Colab
 
