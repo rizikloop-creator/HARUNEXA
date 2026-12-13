@@ -2,7 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.import_hf_books import load_allowlist, split_for_filename
+from types import SimpleNamespace
+
+from scripts.import_hf_books import load_allowlist, resolve_dataset_revision, split_for_filename
 from scripts.validate_rights_registry import FIELDS
 
 VALID = {
@@ -38,6 +40,27 @@ class PublicBooksImporterTests(unittest.TestCase):
         first = split_for_filename("obra-publica-001.pdf")
         self.assertEqual(first, split_for_filename("obra-publica-001.pdf"))
         self.assertIn(first, {"train", "validation", "test"})
+
+    def test_dataset_branch_resolves_to_immutable_commit_sha(self):
+        class FakeApi:
+            def dataset_info(self, dataset_id, revision):
+                self.dataset_id = dataset_id
+                self.revision = revision
+                return SimpleNamespace(sha="a" * 40)
+
+        api = FakeApi()
+        resolved = resolve_dataset_revision("main", api)
+        self.assertEqual(resolved, "a" * 40)
+        self.assertEqual(api.dataset_id, "dataseek/ptbr-books-publicos")
+        self.assertEqual(api.revision, "main")
+
+    def test_rejects_unresolved_dataset_revision(self):
+        class FakeApi:
+            def dataset_info(self, dataset_id, revision):
+                return SimpleNamespace(sha="not-a-full-sha")
+
+        with self.assertRaises(ValueError):
+            resolve_dataset_revision("main", FakeApi())
 
     def test_importer_accepts_full_registry_with_header(self):
         allowed = load_allowlist(self.write_registry([VALID]))
