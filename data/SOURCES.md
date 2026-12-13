@@ -34,3 +34,15 @@ Este arquivo é uma triagem técnica, não uma autorização jurídica. Nenhuma 
 - GigaVerbo-v2 — cartão do dataset: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2
 
 **Estado:** pesquisa preliminar. Nenhum desses datasets está aprovado automaticamente para treino. O próximo passo é escolher um conjunto pequeno com licença clara e testar a ingestão mantendo a proveniência de cada registro.
+
+
+## Nova candidata avaliada: PT-BR Public-Domain Books
+
+- Cartão: https://huggingface.co/datasets/dataseek/ptbr-books-publicos
+- Licença declarada pelo publicador: CC0 1.0 / domínio público.
+- Tamanho declarado: 28.245 segmentos, cerca de 356 milhões de caracteres.
+- Origem declarada: livros de arquivos públicos brasileiros, incluindo o portal Domínio Público.
+- **Ressalvas relevantes:** o cartão informa que o texto não passou por remoção abrangente de dados pessoais; a amostra contém referências e nomes próprios; o esquema publicado contém filename, book_type e texto, mas não expõe uma licença e URL de origem individual em cada linha. A declaração CC0 do dataset não substitui a verificação dos direitos de cada obra e tradução.
+- Decisão: **candidata condicionada, não liberada automaticamente para treino**. A ingestão agora exige uma allowlist manual por filename, licença CC0/domínio público validada e nota de revisão. O script também rejeita padrões simples de e-mail, URL e telefone, mas isso não é detecção completa de dados pessoais.
+
+O importador está em `scripts/import_hf_books.py`. Ele mantém todos os segmentos do mesmo arquivo na mesma divisão para evitar vazamento entre treino e validação. Não criar allowlist até verificar a obra e sua tradução na fonte oficial. Não usar a licença do conjunto como prova isolada.
