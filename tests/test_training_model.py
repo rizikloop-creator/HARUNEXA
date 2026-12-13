@@ -32,6 +32,27 @@ class CausalModelTests(unittest.TestCase):
             second, _ = model(changed)
         self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-6))
 
+    def test_generate_returns_tokens_and_restores_training_mode(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config)
+        prompt = torch.tensor([[ord("A") + 1]], dtype=torch.long)
+        generated = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=8)
+        self.assertEqual(generated.shape[0], 1)
+        self.assertGreaterEqual(generated.shape[1], 1)
+        self.assertLessEqual(generated.shape[1], 4)
+        self.assertTrue(model.training)
+
+    def test_generate_rejects_nonpositive_temperature(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        model = HarunexaGPT(ModelConfig(block_size=8, n_layer=1, n_head=1, n_embd=8, dropout=0.0))
+        with self.assertRaisesRegex(ValueError, "temperature"):
+            model.generate(torch.tensor([[1]]), temperature=0)
+
 
 if __name__ == "__main__":
     unittest.main()
