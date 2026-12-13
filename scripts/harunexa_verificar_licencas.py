@@ -29,6 +29,7 @@ def detect(text):
     for label, pattern in LICENSE_PATTERNS:
         if re.search(pattern, t, re.I):
             found.append(label)
+    text_found = list(found)
     urls = sorted(set(re.findall(r"https?://creativecommons\.org/(?:licenses/\S+|publicdomain/zero/\S+)", t)))
     # Canonical license URLs are evidence even if surrounding text is absent.
     url_labels = {
