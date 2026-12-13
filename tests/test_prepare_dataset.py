@@ -74,12 +74,17 @@ class DatasetPreparationTests(unittest.TestCase):
         self.assertEqual(report["counts"]["rejected"], 2)
 
     def test_blank_lines_are_counted_and_empty_input_is_supported(self):
-        self.write([""])
+        self.write(["", " "])
         report = prepare(self.source, self.output)
-        self.assertEqual(report["counts"]["read"], 1)
-        self.assertEqual(report["counts"]["rejected"], 1)
+        self.assertEqual(report["counts"]["read"], 2)
+        self.assertEqual(report["counts"]["rejected"], 2)
         self.assertEqual(report["counts"]["accepted"], 0)
         self.assertTrue((self.output / "manifest.json").is_file())
+
+        self.source.write_text("", encoding="utf-8")
+        empty_report = prepare(self.source, self.output)
+        self.assertEqual(empty_report["counts"]["read"], 0)
+        self.assertEqual(empty_report["counts"]["accepted"], 0)
 
     def test_non_positive_minimum_is_rejected(self):
         self.write([])
