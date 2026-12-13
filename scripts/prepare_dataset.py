@@ -86,13 +86,21 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
                 counts["rejected"] += 1
                 continue
             seen[dedup_key] = (line_no, row["split"])
-            accepted[row["split"]].append({
+            evidence_url = row.get("license_evidence_url")
+            if evidence_url is not None and (not isinstance(evidence_url, str) or not evidence_url.strip().startswith("https://")):
+                rejected.append({"line": line_no, "reason": "invalid-license-evidence-url", "raw_sha256": sha256(line)})
+                counts["rejected"] += 1
+                continue
+            prepared_row = {
                 "text": text,
                 "source": row["source"].strip(),
                 "license": row["license"].strip(),
                 "language": row["language"].strip(),
                 "split": row["split"],
-            })
+            }
+            if evidence_url is not None:
+                prepared_row["license_evidence_url"] = evidence_url.strip()
+            accepted[row["split"]].append(prepared_row)
             counts["accepted"] += 1
 
     output.mkdir(parents=True, exist_ok=True)
