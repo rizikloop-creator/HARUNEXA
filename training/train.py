@@ -74,6 +74,7 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--eval-batches", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
@@ -110,7 +111,7 @@ def main() -> None:
         parser.error(str(exc))
 
     model = HarunexaGPT(config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
     metrics_path = args.output.with_suffix(".metrics.jsonl")
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
@@ -167,7 +168,7 @@ def main() -> None:
                             "output": str(args.output), "steps": args.steps,
                             "batch_size": args.batch_size, "block_size": args.block_size,
                             "layers": args.layers, "heads": args.heads, "width": args.width,
-                            "dropout": args.dropout, "learning_rate": args.learning_rate,
+                            "dropout": args.dropout, "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
                             "eval_interval": args.eval_interval, "eval_batches": args.eval_batches,
                             "seed": args.seed, "device": str(device),
                         },
