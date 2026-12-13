@@ -1,31 +1,91 @@
-import json, tempfile, unittest
+import json
+import tempfile
+import unittest
 from pathlib import Path
+
 from scripts.prepare_dataset import prepare
 
-class DatasetPreparationTests(unittest.TestCase):
-    def test_validates_deduplicates_and_keeps_splits_separate(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); source = root / "input.jsonl"; out = root / "out"
-            rows = [
-                {"text":"Este é um texto de treinamento suficientemente longo.","source":"src-a","license":"CC0-1.0","language":"pt-BR","split":"train"},
-                {"text":"Este é um texto de treinamento suficientemente longo.","source":"src-a","license":"CC0-1.0","language":"pt-BR","split":"train"},
-                {"text":"Outro conteúdo válido para avaliar o modelo com cuidado.","source":"src-b","license":"CC-BY-4.0","language":"pt-BR","split":"validation"},
-                {"text":"curto","source":"src-c","license":"CC0-1.0","language":"pt-BR","split":"test"}
-            ]
-            source.write_text("\n".join(json.dumps(x,ensure_ascii=False) for x in rows),encoding="utf-8")
-            report=prepare(source,out,40)
-            self.assertEqual(report["counts"]["accepted"],2)
-            self.assertEqual(report["counts"]["duplicates"],1)
-            self.assertEqual(report["counts"]["rejected"],1)
-            self.assertEqual(len((out/"train.jsonl").read_text().splitlines()),1)
-            self.assertEqual(len((out/"validation.jsonl").read_text().splitlines()),1)
-            self.assertEqual((out/"test.jsonl").read_text(),"")
-    def test_rejects_invalid_split(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); source=root/"in.jsonl"; out=root/"out"
-            row={"text":"Um texto que possui tamanho suficiente para passar.","source":"s","license":"L","language":"pt-BR","split":"dev"}
-            source.write_text(json.dumps(row),encoding="utf-8")
-            report=prepare(source,out,10)
-            self.assertEqual(report["counts"]["rejected"],1)
 
-if __name__ == "__main__": unittest.main()
+def record(text, split="train", **overrides):
+    value = {
+        "text": text,
+        "source": "test-fixture",
+        "license": "CC0-1.0",
+        "language": "pt-BR",
+        "split": split,
+    }
+    value.update(overrides)
+    return value
+
+
+class DatasetPreparationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "input.jsonl"
+        self.output = self.root / "processed"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self, rows):
+        self.source.write_text(
+            "\n".join(item if isinstance(item, str) else json.dumps(item, ensure_ascii=False) for item in rows),
+            encoding="utf-8",
+        )
+
+    def test_valid_records_are_written_to_separate_splits(self):
+        self.write([
+            record("Texto de treino suficientemente longo para passar na validação."),
+            record("Texto de validação suficientemente longo para passar na regra.", "validation"),
+            record("Texto de teste suficientemente longo para passar na regra.", "test"),
+        ])
+        report = prepare(self.source, self.output, min_chars=30)
+        self.assertEqual(report["counts"]["accepted"], 3)
+        self.assertEqual(report["splits"], {"train": 1, "validation": 1, "test": 1})
+
+    def test_normalized_duplicate_cannot_leak_across_splits(self):
+        self.write([
+            record("Texto duplicado com tamanho suficiente para passar na regra.", "train"),
+            record("  TEXTO   DUPLICADO com tamanho suficiente para passar na regra. ", "test"),
+        ])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["accepted"], 1)
+        self.assertEqual(report["counts"]["duplicates"], 1)
+        self.assertEqual(report["splits"]["test"], 0)
+
+    def test_malformed_and_missing_metadata_are_rejected_without_raw_content(self):
+        missing = record("Conteúdo com tamanho suficiente, mas sem licença declarada.")
+        del missing["license"]
+        self.write(["{not-json", missing])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["rejected"], 2)
+        rejected = (self.output / "rejected.jsonl").read_text(encoding="utf-8")
+        self.assertNotIn("Conteúdo com tamanho", rejected)
+        self.assertIn("invalid-json", rejected)
+        self.assertIn("missing-or-empty:license", rejected)
+
+    def test_invalid_split_and_short_text_are_rejected(self):
+        self.write([
+            record("Texto suficientemente longo para passar no tamanho.", "development"),
+            record("curto"),
+        ])
+        report = prepare(self.source, self.output, min_chars=20)
+        self.assertEqual(report["counts"]["rejected"], 2)
+
+    def test_blank_lines_are_counted_and_empty_input_is_supported(self):
+        self.write([""])
+        report = prepare(self.source, self.output)
+        self.assertEqual(report["counts"]["read"], 1)
+        self.assertEqual(report["counts"]["rejected"], 1)
+        self.assertEqual(report["counts"]["accepted"], 0)
+        self.assertTrue((self.output / "manifest.json").is_file())
+
+    def test_non_positive_minimum_is_rejected(self):
+        self.write([])
+        with self.assertRaises(ValueError):
+            prepare(self.source, self.output, min_chars=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
