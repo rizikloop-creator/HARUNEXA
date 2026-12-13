@@ -24,12 +24,25 @@ LICENSE_PATTERNS = [
     ("ALL-RIGHTS-RESERVED", r"(todos\s+os\s+direitos\s+reservados|all\s+rights\s+reserved)"),
 ]
 def detect(text):
-    t = re.sub(r"\s+", " ", text or "").lower()
+    t = re.sub(r"\\s+", " ", text or "").lower()
     found=[]
     for label, pattern in LICENSE_PATTERNS:
         if re.search(pattern, t, re.I):
             found.append(label)
-    urls = sorted(set(re.findall(r"https?://creativecommons\.org/licenses/[^\s)>\"']+", t)))
+    urls = sorted(set(re.findall(r"https?://creativecommons\\.org/licenses/[^\\s)>\\\"']+", t)))
+    # Canonical license URLs are evidence even if surrounding text is absent.
+    url_labels = {
+        "by": "CC-BY", "by-nc": "CC-BY-NC",
+        "by-nc-nd": "CC-BY-NC-ND", "by-nc-sa": "CC-BY-NC-SA",
+        "by-nd": "CC-BY-ND", "by-sa": "CC-BY-SA",
+        "zero": "CC0"
+    }
+    for url in urls:
+        path = url.split("creativecommons.org/licenses/", 1)[-1].split("/")
+        if path:
+            label = url_labels.get(path[0].lower())
+            if label and label not in found:
+                found.append(label)
     return found, urls
 
 def select_sample(records, limit, mode="spread"):
