@@ -1,0 +1,2 @@
+# Optional dependency for training the experimental causal model.
+torch>=2.0
