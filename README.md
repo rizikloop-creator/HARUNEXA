@@ -74,7 +74,7 @@ O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. In
 
 ## Executar pelo iPhone no Google Colab
 
-Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede a allowlist revisada, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
+Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede o registro de direitos preenchido, valida as 15 colunas, exporta a allowlist, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
 
 ## Baseline experimental de treinamento
 
