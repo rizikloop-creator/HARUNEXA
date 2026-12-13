@@ -32,6 +32,7 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
     accepted = {split: [] for split in SPLITS}
     rejected = []
     seen = {}
+    source_splits = {}
     counts = Counter()
 
     with source.open("r", encoding="utf-8") as stream:
@@ -74,6 +75,22 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
                 counts["rejected"] += 1
                 continue
 
+            evidence_url = row.get("license_evidence_url")
+            if evidence_url is not None and (not isinstance(evidence_url, str) or not evidence_url.strip().startswith("https://")):
+                rejected.append({"line": line_no, "reason": "invalid-license-evidence-url", "raw_sha256": sha256(line)})
+                counts["rejected"] += 1
+                continue
+
+            source_id = row["source"].strip()
+            if source_id in source_splits and source_splits[source_id] != row["split"]:
+                rejected.append({
+                    "line": line_no,
+                    "reason": f"source-split-conflict:first-split:{source_splits[source_id]}",
+                    "raw_sha256": sha256(line),
+                })
+                counts["rejected"] += 1
+                continue
+
             dedup_key = normalized_text(text)
             if dedup_key in seen:
                 first_line, first_split = seen[dedup_key]
@@ -86,11 +103,7 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
                 counts["rejected"] += 1
                 continue
             seen[dedup_key] = (line_no, row["split"])
-            evidence_url = row.get("license_evidence_url")
-            if evidence_url is not None and (not isinstance(evidence_url, str) or not evidence_url.strip().startswith("https://")):
-                rejected.append({"line": line_no, "reason": "invalid-license-evidence-url", "raw_sha256": sha256(line)})
-                counts["rejected"] += 1
-                continue
+            source_splits[source_id] = row["split"]
             prepared_row = {
                 "text": text,
                 "source": row["source"].strip(),
