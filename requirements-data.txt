@@ -1,0 +1,2 @@
+# Optional dataset ingestion dependency.
+datasets>=3.0
