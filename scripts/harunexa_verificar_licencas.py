@@ -53,6 +53,25 @@ def detect(text):
             found.append(label)
     return found, urls, text_found
 
+def classify_error(error):
+    """Classifica falhas de rede e leitura sem confundir indisponibilidade com licença."""
+    if isinstance(error, HTTPError):
+        if error.code == 404:
+            return "http_404"
+        if 400 <= error.code < 500:
+            return "http_4xx"
+        if 500 <= error.code < 600:
+            return "http_5xx"
+    if isinstance(error, TimeoutError):
+        return "timeout"
+    if isinstance(error, URLError):
+        reason = getattr(error, "reason", None)
+        if isinstance(reason, TimeoutError):
+            return "timeout"
+        return "network_or_url_error"
+    return "pdf_parse_or_unclassified_error"
+
+
 def select_sample(records, limit, mode="spread"):
     """Select a reproducible sample across the full catalog, not only its first rows."""
     if limit <= 0:
@@ -103,7 +122,7 @@ def main():
                     item["download_status"]="skipped_too_large"; item["error_category"]="file_too_large"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
                 payload=resp.read(args.max_mb*1024*1024+1)
             if len(payload)>args.max_mb*1024*1024:
-                item["download_status"]="skipped_too_large"; results.append(item); continue
+                item["download_status"]="skipped_too_large"; item["error_category"]="file_too_large"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
             if not payload.startswith(b"%PDF"):
                 item["download_status"]="not_a_pdf"; item["error_category"]="invalid_content_type_or_signature"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
             from io import BytesIO
@@ -145,9 +164,10 @@ def main():
                     item["evidence_excerpt"] = "URL de licença encontrada: " + urls[0].rstrip(".,;")
             else:
                 item["evidence_excerpt"]="Nenhuma declaração reconhecida foi encontrada no texto extraído; pode estar em imagem/scan ou fora do texto pesquisável."
-        except (HTTPError,URLError,TimeoutError,Exception) as e:
+        except Exception as e:
             item["download_status"]="error"
             item["evidence_type"]="unavailable_or_invalid"
+            item["error_category"]=classify_error(e)
             item["error"]=f"{type(e).__name__}: {str(e)[:240]}"
         results.append(item)
         time.sleep(max(0,args.delay))
