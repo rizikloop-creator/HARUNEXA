@@ -37,14 +37,16 @@ def valid_https_url(value: str) -> bool:
 def validate_row(row: dict[str, str], line_number: int) -> list[str]:
     errors = []
     for field in FIELDS:
-        if field not in row:
-            errors.append(f"line {line_number}: missing field {field}")
+        if field not in row or not isinstance(row.get(field), str):
+            errors.append(f"line {line_number}: missing or incomplete field {field}")
     if errors:
         return errors
 
     for field in ("filename", "work_title", "author", "publication_year", "reviewer"):
         if not row[field].strip():
             errors.append(f"line {line_number}: {field} is required")
+    if row["publication_year"].strip() and not row["publication_year"].strip().isdigit():
+        errors.append(f"line {line_number}: publication_year must contain digits only")
     if not valid_https_url(row["source_url"].strip()):
         errors.append(f"line {line_number}: source_url must be HTTPS")
     if not valid_https_url(row["license_evidence_url"].strip()):
@@ -65,7 +67,7 @@ def validate_row(row: dict[str, str], line_number: int) -> list[str]:
         errors.append(f"line {line_number}: decision is not approve")
     try:
         date.fromisoformat(row["reviewed_at"])
-    except ValueError:
+    except (TypeError, ValueError):
         errors.append(f"line {line_number}: reviewed_at must be YYYY-MM-DD")
     if len(row["rights_note"].strip()) < 40:
         errors.append(f"line {line_number}: rights_note must contain at least 40 characters")
@@ -82,7 +84,10 @@ def validate_registry(path: Path) -> tuple[list[dict[str, str]], list[str]]:
             raise ValueError("registry header must exactly match: " + "\t".join(FIELDS))
         for line_number, row in enumerate(reader, start=2):
             row_errors = validate_row(row, line_number)
-            filename = (row.get("filename") or "").strip()
+            if None in row and row[None]:
+                row_errors.append(f"line {line_number}: unexpected extra TSV field(s)")
+            filename_value = row.get("filename")
+            filename = filename_value.strip() if isinstance(filename_value, str) else ""
             if filename in seen:
                 row_errors.append(f"line {line_number}: duplicate filename {filename}")
                 approved = [item for item in approved if item["filename"] != filename]
