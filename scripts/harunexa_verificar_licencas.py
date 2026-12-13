@@ -16,7 +16,7 @@ USER_AGENT = "HARUNEXA-license-audit/1.0 (metadata and license review)"
 LICENSE_PATTERNS = [
     ("CC-BY-NC-ND", r"creative\s+commons.{0,80}(?:by[-\s]?nc[-\s]?nd|atribui[cç][aã]o.{0,50}n[aã]o\s+comercial.{0,50}sem\s+deriva[cç][oõ]es)"),
     ("CC-BY-NC-SA", r"creative\s+commons.{0,80}(?:by[-\s]?nc[-\s]?sa|atribui[cç][aã]o.{0,50}n[aã]o\s+comercial.{0,50}compartilha)"),
-    ("CC-BY-NC", r"creative\s+commons.{0,80}by[-\s]?nc(?:\b|[-\s])"),
+    ("CC-BY-NC", r"creative\s+commons.{0,80}by[-\s]?nc(?![-\s]?(?:nd|sa)\b)(?:\b|[-\s])"),
     ("CC-BY-ND", r"creative\s+commons.{0,80}by[-\s]?nd"),
     ("CC-BY-SA", r"creative\s+commons.{0,80}by[-\s]?sa"),
     ("CC-BY", r"creative\s+commons.{0,80}by(?![-\s]?(?:nc|nd|sa)\b)(?:\b|[-\s])"),
