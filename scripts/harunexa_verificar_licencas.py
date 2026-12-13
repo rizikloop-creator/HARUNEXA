@@ -24,12 +24,12 @@ LICENSE_PATTERNS = [
     ("ALL-RIGHTS-RESERVED", r"(todos\s+os\s+direitos\s+reservados|all\s+rights\s+reserved)"),
 ]
 def detect(text):
-    t = re.sub(r"\\s+", " ", text or "").lower()
+    t = re.sub(r"\s+", " ", text or "").lower()
     found=[]
     for label, pattern in LICENSE_PATTERNS:
         if re.search(pattern, t, re.I):
             found.append(label)
-    urls = sorted(set(re.findall(r"https?://creativecommons\\.org/licenses/[^\\s)>\\\"']+", t)))
+    urls = sorted(set(re.findall(r"https?://creativecommons\.org/licenses/\S+", t)))
     # Canonical license URLs are evidence even if surrounding text is absent.
     url_labels = {
         "by": "CC-BY", "by-nc": "CC-BY-NC",
@@ -112,11 +112,15 @@ def main():
             if matches:
                 # License statement may be quoted or refer to another work;
                 # this is evidence for review, not a legal conclusion.
+                normalized = re.sub(r"\s+", " ", full)
                 for label in matches:
-                    m=re.search(dict(LICENSE_PATTERNS)[label], re.sub(r"\s+"," ",full).lower(), re.I)
+                    pattern = dict(LICENSE_PATTERNS).get(label)
+                    m = re.search(pattern, normalized, re.I) if pattern else None
                     if m:
-                        item["evidence_excerpt"]=re.sub(r"\s+"," ",full)[max(0,m.start()-100):m.end()+180][:400]
+                        item["evidence_excerpt"] = normalized[max(0, m.start()-100):m.end()+180][:400]
                         break
+                if not item["evidence_excerpt"] and urls:
+                    item["evidence_excerpt"] = "URL de licença encontrada: " + urls[0].rstrip(".,;")
             else:
                 item["evidence_excerpt"]="Nenhuma declaração reconhecida foi encontrada no texto extraído; pode estar em imagem/scan ou fora do texto pesquisável."
         except (HTTPError,URLError,TimeoutError,Exception) as e:
