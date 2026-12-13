@@ -28,6 +28,8 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 
 ## Preparação do corpus
 
+Antes de baixar qualquer dado, consulte o [catálogo de fontes e licenças](data/SOURCES.md). Nenhuma fonte externa está aprovada automaticamente; a triagem atual separa candidatas, restrições e fontes bloqueadas por licença ambígua.
+
 Requer Python 3.10+ e usa apenas a biblioteca padrão:
 
 ```bash
