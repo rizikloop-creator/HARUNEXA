@@ -62,11 +62,10 @@ Instale a dependência e execute:
 
 ```bash
 pip install -r requirements-data.txt
-python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/raw
-python scripts/prepare_dataset.py --input data/raw/train.jsonl --output data/processed/train --min-chars 40
+python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
 ```
 
-**Atenção:** o comando de preparação acima é apenas um exemplo de validação de arquivo; para treinar, organize os splits de forma que cada registro mantenha o campo `split` correto e gere `train.jsonl`, `validation.jsonl` e `test.jsonl` no mesmo diretório de saída. O importador já faz a separação por filename e escreve esses três arquivos. Revise o manifesto e as amostras antes de treinar. O filtro de e-mail/URL/telefone é heurístico e não garante anonimização.
+O importador gera diretamente `train.jsonl`, `validation.jsonl`, `test.jsonl` e `import_manifest.json`. Revise o manifesto e amostras de cada divisão antes de treinar. O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Para o treinamento, use os arquivos gerados diretamente; não misture novamente os segmentos entre divisões.
 
 ## Baseline experimental de treinamento
 
