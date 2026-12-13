@@ -89,7 +89,7 @@ def main():
         item={k:row.get(k,"") for k in ("title","author","filename","pdf_url")}
         item.update({"license_matches":[],"license_urls":[],"review_status":"manual_review_required",
                      "training_allowed":False,"embedding_allowed":False,"download_status":"not_started",
-                     "evidence_type":"not_assessed","text_license_matches":[],"url_license_matches":[],"evidence_excerpt":""})
+                     "evidence_type":"not_assessed","text_license_matches":[],"url_license_matches":[],"evidence_excerpt":"","error_category":"","pages_total":0,"pages_text_extracted":0,"text_extraction_status":"not_attempted"})
         url=row.get("pdf_url","")
         if not url.startswith("https://projetos.uel.br/bibliotecacomum/bc-texto/obras/"):
             item["download_status"]="blocked_untrusted_url"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
@@ -99,12 +99,12 @@ def main():
                 ctype=resp.headers.get("Content-Type","").lower()
                 length=int(resp.headers.get("Content-Length") or 0)
                 if length and length > args.max_mb*1024*1024:
-                    item["download_status"]="skipped_too_large"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
+                    item["download_status"]="skipped_too_large"; item["error_category"]="file_too_large"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
                 payload=resp.read(args.max_mb*1024*1024+1)
             if len(payload)>args.max_mb*1024*1024:
                 item["download_status"]="skipped_too_large"; results.append(item); continue
             if not payload.startswith(b"%PDF"):
-                item["download_status"]="not_a_pdf"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
+                item["download_status"]="not_a_pdf"; item["error_category"]="invalid_content_type_or_signature"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
             from io import BytesIO
             reader=PdfReader(BytesIO(payload), strict=False)
             chunks=[]
@@ -146,7 +146,7 @@ def main():
             "results":results}
     (out/"harunexa_license_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     with (out/"harunexa_license_audit.csv").open("w",newline="",encoding="utf-8-sig") as f:
-        cols=["title","author","filename","pdf_url","download_status","evidence_type","text_license_matches","url_license_matches","license_matches","license_urls","review_status","training_allowed","embedding_allowed","evidence_excerpt","error"]
+        cols=["title","author","filename","pdf_url","download_status","evidence_type","text_license_matches","url_license_matches","license_matches","license_urls","review_status","training_allowed","embedding_allowed","evidence_excerpt","error_category","pages_total","pages_text_extracted","text_extraction_status","error"]
         w=csv.DictWriter(f,fieldnames=cols); w.writeheader()
         for r in results:
             x=r.copy()
