@@ -103,12 +103,9 @@ def export_allowlist(rows: list[dict[str, str]], destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
-        writer.writerow(("filename", "license", "source_url", "license_evidence_url", "rights_note", "reviewer"))
+        writer.writerow(FIELDS)
         for row in rows:
-            writer.writerow((
-                row["filename"], row["license"], row["source_url"],
-                row["license_evidence_url"], row["rights_note"], row["reviewer"],
-            ))
+            writer.writerow([row[field] for field in FIELDS])
 
 
 def main() -> None:
