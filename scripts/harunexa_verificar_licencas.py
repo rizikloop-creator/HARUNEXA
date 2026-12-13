@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""HARUNEXA — auditoria preliminar de licenças do BC-TEXTO.
+
+Baixa somente uma amostra limitada de PDFs individuais, procura declarações
+explícitas de licença e gera relatórios. Nunca concede autorização automática:
+todo resultado exige revisão humana antes de RAG, embeddings ou treinamento.
+"""
+from __future__ import annotations
+import argparse, csv, json, re, time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+
+USER_AGENT = "HARUNEXA-license-audit/1.0 (metadata and license review)"
+LICENSE_PATTERNS = [
+    ("CC-BY-NC-ND", r"creative\s+commons.{0,80}(?:by[-\s]?nc[-\s]?nd|atribui[cç][aã]o.{0,50}n[aã]o\s+comercial.{0,50}sem\s+deriva[cç][oõ]es)"),
+    ("CC-BY-NC-SA", r"creative\s+commons.{0,80}(?:by[-\s]?nc[-\s]?sa|atribui[cç][aã]o.{0,50}n[aã]o\s+comercial.{0,50}compartilha)"),
+    ("CC-BY-NC", r"creative\s+commons.{0,80}by[-\s]?nc(?:\b|[-\s])"),
+    ("CC-BY-ND", r"creative\s+commons.{0,80}by[-\s]?nd"),
+    ("CC-BY-SA", r"creative\s+commons.{0,80}by[-\s]?sa"),
+    ("CC-BY", r"creative\s+commons.{0,80}by(?![-\s]?(?:nc|nd|sa)\b)(?:\b|[-\s])"),
+    ("PUBLIC-DOMAIN", r"\b(public\s+domain|dom[ií]nio\s+p[uú]blico|cc0)\b"),
+    ("ALL-RIGHTS-RESERVED", r"(todos\s+os\s+direitos\s+reservados|all\s+rights\s+reserved)"),
+]
+def detect(text):
+    t = re.sub(r"\s+", " ", text or "").lower()
+    found=[]
+    for label, pattern in LICENSE_PATTERNS:
+        if re.search(pattern, t, re.I):
+            found.append(label)
+    urls = sorted(set(re.findall(r"https?://creativecommons\.org/licenses/[^\s)>\"']+", t)))
+    return found, urls
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--input", default="harunexa_bc_texto_catalogo.json")
+    ap.add_argument("--out", default="harunexa_license_audit")
+    ap.add_argument("--limit", type=int, default=10, help="máximo de PDFs por execução")
+    ap.add_argument("--max-mb", type=int, default=20, help="tamanho máximo por PDF")
+    ap.add_argument("--timeout", type=int, default=25)
+    ap.add_argument("--delay", type=float, default=1.0)
+    args=ap.parse_args()
+    src=Path(args.input); out=Path(args.out); out.mkdir(parents=True,exist_ok=True)
+    data=json.loads(src.read_text(encoding="utf-8"))
+    records=data.get("records",[])
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise SystemExit("Dependência ausente: instale com `python -m pip install pypdf`.")
+    results=[]
+    for row in records[:max(0,args.limit)]:
+        item={k:row.get(k,"") for k in ("title","author","filename","pdf_url")}
+        item.update({"license_matches":[],"license_urls":[],"review_status":"manual_review_required",
+                     "training_allowed":False,"embedding_allowed":False,"download_status":"not_started",
+                     "evidence_excerpt":""})
+        url=row.get("pdf_url","")
+        if not url.startswith("https://projetos.uel.br/bibliotecacomum/bc-texto/obras/"):
+            item["download_status"]="blocked_untrusted_url"; results.append(item); continue
+        try:
+            req=Request(url,headers={"User-Agent":USER_AGENT,"Accept":"application/pdf"})
+            with urlopen(req,timeout=args.timeout) as resp:
+                ctype=resp.headers.get("Content-Type","").lower()
+                length=int(resp.headers.get("Content-Length") or 0)
+                if length and length > args.max_mb*1024*1024:
+                    item["download_status"]="skipped_too_large"; results.append(item); continue
+                payload=resp.read(args.max_mb*1024*1024+1)
+            if len(payload)>args.max_mb*1024*1024:
+                item["download_status"]="skipped_too_large"; results.append(item); continue
+            if not payload.startswith(b"%PDF"):
+                item["download_status"]="not_a_pdf"; results.append(item); continue
+            from io import BytesIO
+            reader=PdfReader(BytesIO(payload), strict=False)
+            chunks=[]
+            for page in reader.pages:
+                try: chunks.append(page.extract_text() or "")
+                except Exception: pass
+            full="\n".join(chunks)
+            matches, urls=detect(full)
+            item["license_matches"]=matches
+            item["license_urls"]=urls
+            item["download_status"]="scanned"
+            if matches:
+                # License statement may be quoted or refer to another work;
+                # this is evidence for review, not a legal conclusion.
+                for label in matches:
+                    m=re.search(dict(LICENSE_PATTERNS)[label], re.sub(r"\s+"," ",full).lower(), re.I)
+                    if m:
+                        item["evidence_excerpt"]=re.sub(r"\s+"," ",full)[max(0,m.start()-100):m.end()+180][:400]
+                        break
+            else:
+                item["evidence_excerpt"]="Nenhuma declaração reconhecida foi encontrada no texto extraído; pode estar em imagem/scan ou fora do texto pesquisável."
+        except (HTTPError,URLError,TimeoutError,Exception) as e:
+            item["download_status"]="error"
+            item["error"]=f"{type(e).__name__}: {str(e)[:240]}"
+        results.append(item)
+        time.sleep(max(0,args.delay))
+    report={"schema_version":1,"generated_at":datetime.now(timezone.utc).isoformat(),
+            "source_catalog":str(src),"catalog_records":len(records),"sample_limit":args.limit,
+            "scanned_or_attempted":len(results),"important":"Resultados são indícios, não parecer jurídico. Nenhuma obra é aprovada automaticamente para treinamento, embeddings ou RAG.",
+            "results":results}
+    (out/"harunexa_license_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    with (out/"harunexa_license_audit.csv").open("w",newline="",encoding="utf-8-sig") as f:
+        cols=["title","author","filename","pdf_url","download_status","license_matches","license_urls","review_status","training_allowed","embedding_allowed","evidence_excerpt","error"]
+        w=csv.DictWriter(f,fieldnames=cols); w.writeheader()
+        for r in results:
+            x=r.copy(); x["license_matches"]="; ".join(x.get("license_matches",[])); x["license_urls"]="; ".join(x.get("license_urls",[])); w.writerow({k:x.get(k,"") for k in cols})
+    print(f"Registros no catálogo: {len(records)}")
+    print(f"PDFs tentados (limite configurado): {len(results)}")
+    print(f"Relatórios: {out/'harunexa_license_audit.json'} e .csv")
+    print("ATENÇÃO: treinamento_allowed e embedding_allowed permanecem false em todos os casos.")
+if __name__=="__main__": main()

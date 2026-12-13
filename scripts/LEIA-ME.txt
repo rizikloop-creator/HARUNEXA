@@ -1,0 +1,24 @@
+HARUNEXA — Verificador preliminar de licenças BC-TEXTO
+
+Arquivos:
+- harunexa_verificar_licencas.py
+- requirements.txt
+
+Uso local, na pasta que contém o JSON do catálogo:
+  python -m pip install -r requirements.txt
+  python harunexa_verificar_licencas.py --input harunexa_bc_texto_catalogo.json --out relatorio --limit 10
+
+O limite padrão é 10 PDFs por execução e o limite padrão por PDF é 20 MB.
+Para ampliar depois de validar a primeira amostra:
+  --limit 25
+
+Saídas:
+- harunexa_license_audit.json
+- harunexa_license_audit.csv
+
+IMPORTANTE:
+O script apenas procura indícios textuais de licença. Não é parecer jurídico.
+Não aprova obras automaticamente. training_allowed e embedding_allowed ficam false.
+PDFs digitalizados como imagem, declarações fora do texto extraído e licenças
+ambíguas exigem inspeção manual. Não integrar ao RAG nem treinar modelos antes
+da revisão das condições de uso e dos direitos sobre cada obra.
