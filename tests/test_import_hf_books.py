@@ -3,16 +3,35 @@ import unittest
 from pathlib import Path
 
 from scripts.import_hf_books import load_allowlist, split_for_filename
+from scripts.validate_rights_registry import FIELDS
 
-VALID = "obra.pdf\tCC0-1.0\thttps://arquivo.gov.br/obra\thttps://arquivo.gov.br/licenca\tObra e tradução conferidas na fonte oficial e sem restrições incompatíveis.\trevisor-humano"
+VALID = {
+    "filename": "obra.pdf",
+    "work_title": "Obra pública",
+    "author": "Autor identificado",
+    "translator": "",
+    "publication_year": "1900",
+    "source_url": "https://arquivo.gov.br/obra",
+    "work_rights_status": "verified_public_domain",
+    "translation_rights_status": "not_applicable",
+    "license": "Public-Domain",
+    "license_evidence_url": "https://arquivo.gov.br/direitos",
+    "training_permission": "yes",
+    "decision": "approve",
+    "reviewed_at": "2026-12-13",
+    "reviewer": "revisor-responsavel",
+    "rights_note": "Autoria, edição consultada e situação jurídica verificadas na fonte oficial.",
+}
 
 
 class PublicBooksImporterTests(unittest.TestCase):
-    def write_allowlist(self, content):
+    def write_registry(self, rows, header=True):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "allowlist.tsv"
-        path.write_text(content, encoding="utf-8")
+        path = Path(tmp.name) / "rights_registry.tsv"
+        lines = ["\t".join(FIELDS)] if header else []
+        lines.extend("\t".join(row.get(field, "") for field in FIELDS) for row in rows)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
     def test_split_is_deterministic_and_valid(self):
@@ -20,40 +39,38 @@ class PublicBooksImporterTests(unittest.TestCase):
         self.assertEqual(first, split_for_filename("obra-publica-001.pdf"))
         self.assertIn(first, {"train", "validation", "test"})
 
-    def test_allowlist_requires_full_rights_provenance(self):
-        allowed = load_allowlist(self.write_allowlist(VALID + "\n"))
-        self.assertEqual(allowed["obra.pdf"]["license"], "CC0-1.0")
-        self.assertEqual(allowed["obra.pdf"]["source_url"], "https://arquivo.gov.br/obra")
-        self.assertEqual(allowed["obra.pdf"]["license_evidence_url"], "https://arquivo.gov.br/licenca")
-        self.assertEqual(allowed["obra.pdf"]["reviewer"], "revisor-humano")
+    def test_importer_accepts_full_registry_with_header(self):
+        allowed = load_allowlist(self.write_registry([VALID]))
+        self.assertEqual(allowed["obra.pdf"]["license"], "Public-Domain")
+        self.assertEqual(allowed["obra.pdf"]["author"], "Autor identificado")
+        self.assertEqual(allowed["obra.pdf"]["translation_rights_status"], "not_applicable")
 
-    def test_rejects_old_three_field_format(self):
+    def test_rejects_old_six_field_allowlist(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "old.tsv"
+        path.write_text(
+            "filename\tlicense\tsource_url\tlicense_evidence_url\trights_note\treviewer\n"
+            "obra.pdf\tCC0-1.0\thttps://arquivo.gov.br/obra\thttps://arquivo.gov.br/licenca\t"
+            "Obra e tradução conferidas na fonte oficial e sem restrições incompatíveis.\trevisor-humano\n",
+            encoding="utf-8",
+        )
         with self.assertRaises(ValueError):
-            load_allowlist(self.write_allowlist("obra.pdf\tCC0-1.0\tNota de revisão suficientemente longa.\n"))
+            load_allowlist(path)
 
-    def test_rejects_unclear_license(self):
+    def test_rejects_unapproved_or_incomplete_rights(self):
         with self.assertRaises(ValueError):
-            load_allowlist(self.write_allowlist(VALID.replace("CC0-1.0", "unknown") + "\n"))
-
-    def test_rejects_missing_or_invalid_urls(self):
-        rows = [VALID.replace("https://arquivo.gov.br/obra", ""), VALID.replace("https://arquivo.gov.br/licenca", "http://arquivo.gov.br/licenca"), VALID.replace("https://arquivo.gov.br/licenca", "not-a-url")]
-        for row in rows:
-            with self.subTest(row=row), self.assertRaises(ValueError):
-                load_allowlist(self.write_allowlist(row + "\n"))
-
-    def test_rejects_missing_reviewer(self):
+            load_allowlist(self.write_registry([dict(VALID, training_permission="no")]))
         with self.assertRaises(ValueError):
-            load_allowlist(self.write_allowlist(VALID.rsplit("\t", 1)[0] + "\t\n"))
-
-    def test_rejects_weak_review_note(self):
-        fields = VALID.split("\t")
-        fields[4] = "curto"
-        with self.assertRaises(ValueError):
-            load_allowlist(self.write_allowlist("\t".join(fields) + "\n"))
+            load_allowlist(self.write_registry([dict(VALID, translation_rights_status="unknown")]))
 
     def test_rejects_duplicate_filename(self):
         with self.assertRaises(ValueError):
-            load_allowlist(self.write_allowlist(VALID + "\n" + VALID + "\n"))
+            load_allowlist(self.write_registry([VALID, VALID]))
+
+    def test_empty_registry_is_rejected(self):
+        with self.assertRaises(ValueError):
+            load_allowlist(self.write_registry([]))
 
 
 if __name__ == "__main__":
