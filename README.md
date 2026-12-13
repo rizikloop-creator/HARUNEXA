@@ -47,6 +47,27 @@ Divisões aceitas: `train`, `validation` e `test`. O pipeline valida os campos, 
 
 **Importante:** preencher o campo `license` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas.
 
+## Importação controlada de livros em português
+
+A fonte candidata `dataseek/ptbr-books-publicos` declara CC0, mas o cartão informa que o texto não foi higienizado de forma abrangente para dados pessoais. A origem/licença individual também precisa ser confirmada para cada obra e tradução. Por isso, **não existe allowlist pronta**: só incluir arquivos após revisão humana da obra na fonte original.
+
+Crie um arquivo `allowlist.tsv` com uma linha por filename revisado, neste formato:
+
+```text
+# filename<TAB>licença<TAB>nota de revisão
+obra-revisada.pdf	CC0-1.0	Domínio público e direitos da tradução verificados na fonte oficial.
+```
+
+Instale a dependência e execute:
+
+```bash
+pip install -r requirements-data.txt
+python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/raw
+python scripts/prepare_dataset.py --input data/raw/train.jsonl --output data/processed/train --min-chars 40
+```
+
+**Atenção:** o comando de preparação acima é apenas um exemplo de validação de arquivo; para treinar, organize os splits de forma que cada registro mantenha o campo `split` correto e gere `train.jsonl`, `validation.jsonl` e `test.jsonl` no mesmo diretório de saída. O importador já faz a separação por filename e escreve esses três arquivos. Revise o manifesto e as amostras antes de treinar. O filtro de e-mail/URL/telefone é heurístico e não garante anonimização.
+
 ## Baseline experimental de treinamento
 
 O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
