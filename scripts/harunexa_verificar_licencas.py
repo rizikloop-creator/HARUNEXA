@@ -49,7 +49,7 @@ def detect(text):
         label = url_labels.get(license_key)
         if label and label not in found:
             found.append(label)
-    return found, urls
+    return found, urls, text_found
 
 def select_sample(records, limit, mode="spread"):
     """Select a reproducible sample across the full catalog, not only its first rows."""
@@ -88,22 +88,22 @@ def main():
         item={k:row.get(k,"") for k in ("title","author","filename","pdf_url")}
         item.update({"license_matches":[],"license_urls":[],"review_status":"manual_review_required",
                      "training_allowed":False,"embedding_allowed":False,"download_status":"not_started",
-                     "evidence_excerpt":""})
+                     "evidence_type":"not_assessed","text_license_matches":[],"url_license_matches":[],"evidence_excerpt":""})
         url=row.get("pdf_url","")
         if not url.startswith("https://projetos.uel.br/bibliotecacomum/bc-texto/obras/"):
-            item["download_status"]="blocked_untrusted_url"; results.append(item); continue
+            item["download_status"]="blocked_untrusted_url"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
         try:
             req=Request(url,headers={"User-Agent":USER_AGENT,"Accept":"application/pdf"})
             with urlopen(req,timeout=args.timeout) as resp:
                 ctype=resp.headers.get("Content-Type","").lower()
                 length=int(resp.headers.get("Content-Length") or 0)
                 if length and length > args.max_mb*1024*1024:
-                    item["download_status"]="skipped_too_large"; results.append(item); continue
+                    item["download_status"]="skipped_too_large"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
                 payload=resp.read(args.max_mb*1024*1024+1)
             if len(payload)>args.max_mb*1024*1024:
                 item["download_status"]="skipped_too_large"; results.append(item); continue
             if not payload.startswith(b"%PDF"):
-                item["download_status"]="not_a_pdf"; results.append(item); continue
+                item["download_status"]="not_a_pdf"; item["evidence_type"]="unavailable_or_invalid"; results.append(item); continue
             from io import BytesIO
             reader=PdfReader(BytesIO(payload), strict=False)
             chunks=[]
@@ -111,9 +111,13 @@ def main():
                 try: chunks.append(page.extract_text() or "")
                 except Exception: pass
             full="\n".join(chunks)
-            matches, urls=detect(full)
+            matches, urls, text_matches=detect(full)
+            url_matches=sorted(set(matches)-set(text_matches))
             item["license_matches"]=matches
             item["license_urls"]=urls
+            item["text_license_matches"]=text_matches
+            item["url_license_matches"]=url_matches
+            item["evidence_type"]=("text_and_url" if text_matches and url_matches else "text_only" if text_matches else "url_only" if url_matches else "none")
             item["download_status"]="scanned"
             if matches:
                 # License statement may be quoted or refer to another work;
@@ -131,6 +135,7 @@ def main():
                 item["evidence_excerpt"]="Nenhuma declaração reconhecida foi encontrada no texto extraído; pode estar em imagem/scan ou fora do texto pesquisável."
         except (HTTPError,URLError,TimeoutError,Exception) as e:
             item["download_status"]="error"
+            item["evidence_type"]="unavailable_or_invalid"
             item["error"]=f"{type(e).__name__}: {str(e)[:240]}"
         results.append(item)
         time.sleep(max(0,args.delay))
@@ -140,10 +145,13 @@ def main():
             "results":results}
     (out/"harunexa_license_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     with (out/"harunexa_license_audit.csv").open("w",newline="",encoding="utf-8-sig") as f:
-        cols=["title","author","filename","pdf_url","download_status","license_matches","license_urls","review_status","training_allowed","embedding_allowed","evidence_excerpt","error"]
+        cols=["title","author","filename","pdf_url","download_status","evidence_type","text_license_matches","url_license_matches","license_matches","license_urls","review_status","training_allowed","embedding_allowed","evidence_excerpt","error"]
         w=csv.DictWriter(f,fieldnames=cols); w.writeheader()
         for r in results:
-            x=r.copy(); x["license_matches"]="; ".join(x.get("license_matches",[])); x["license_urls"]="; ".join(x.get("license_urls",[])); w.writerow({k:x.get(k,"") for k in cols})
+            x=r.copy()
+            for key in ("text_license_matches","url_license_matches","license_matches","license_urls"):
+                x[key]="; ".join(x.get(key,[]))
+            w.writerow({k:x.get(k,"") for k in cols})
     print(f"Registros no catálogo: {len(records)}")
     print(f"Modo de amostragem: {args.sample_mode}")
     print(f"PDFs tentados (limite configurado): {len(results)}")
