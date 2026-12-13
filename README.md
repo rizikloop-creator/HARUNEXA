@@ -68,7 +68,7 @@ pip install -r requirements-data.txt
 python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
 ```
 
-O exportador mantém os 15 campos da revisão. O importador lê o mesmo formato, revalida todos os campos e preserva a revisão completa no manifesto. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
+O exportador mantém os 15 campos da revisão. O importador lê o mesmo formato, revalida todos os campos, preserva a revisão completa no manifesto e resolve o conjunto do Hugging Face para um SHA de commit imutável. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
 
 O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Inspecione amostras e o manifesto antes de qualquer experiência. Não use o campo de licença como prova isolada e não treine a partir de arquivos JSONL sem proveniência revisada.
 
