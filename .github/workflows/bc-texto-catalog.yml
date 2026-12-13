@@ -33,7 +33,8 @@ jobs:
           python scripts/harunexa_verificar_licencas.py \
             --input harunexa_bc_texto_catalogo.json \
             --out harunexa_license_audit \
-            --limit 10 \
+            --limit 20 \
+            --sample-mode spread \
             --max-mb 20
 
       - name: Upload metadata and audit reports
