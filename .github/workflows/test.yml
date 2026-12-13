@@ -17,4 +17,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm test
+      - run: python -m compileall -q scripts training tests
       - run: python -m unittest discover -s tests -v
