@@ -1,6 +1,7 @@
 import unittest
+from urllib.error import HTTPError, URLError
 
-from scripts.harunexa_verificar_licencas import detect
+from scripts.harunexa_verificar_licencas import detect, classify_error
 
 
 class TestCreativeCommonsDetection(unittest.TestCase):
@@ -41,6 +42,20 @@ class TestCreativeCommonsDetection(unittest.TestCase):
     def test_cc0_url_is_detected(self):
         matches, _, _ = detect("https://creativecommons.org/publicdomain/zero/1.0/")
         self.assertIn("CC0", matches)
+
+    def test_http_404_is_classified(self):
+        error = HTTPError("https://example.org/file.pdf", 404, "Not Found", None, None)
+        self.assertEqual(classify_error(error), "http_404")
+
+    def test_http_server_error_is_classified(self):
+        error = HTTPError("https://example.org/file.pdf", 503, "Unavailable", None, None)
+        self.assertEqual(classify_error(error), "http_5xx")
+
+    def test_timeout_is_classified(self):
+        self.assertEqual(classify_error(TimeoutError("timed out")), "timeout")
+
+    def test_other_url_error_is_classified(self):
+        self.assertEqual(classify_error(URLError("connection refused")), "network_or_url_error")
 
 
 if __name__ == "__main__":
