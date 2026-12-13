@@ -32,11 +32,24 @@ def detect(text):
     urls = sorted(set(re.findall(r"https?://creativecommons\.org/licenses/[^\s)>\"']+", t)))
     return found, urls
 
+def select_sample(records, limit, mode="spread"):
+    """Select a reproducible sample across the full catalog, not only its first rows."""
+    if limit <= 0:
+        return []
+    if mode == "first" or len(records) <= limit:
+        return records[:limit]
+    if limit == 1:
+        return [records[len(records) // 2]]
+    indexes = [(i * (len(records) - 1)) // (limit - 1) for i in range(limit)]
+    return [records[index] for index in indexes]
+
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--input", default="harunexa_bc_texto_catalogo.json")
     ap.add_argument("--out", default="harunexa_license_audit")
-    ap.add_argument("--limit", type=int, default=10, help="máximo de PDFs por execução")
+    ap.add_argument("--limit", type=int, default=20, help="máximo de PDFs por execução")
+    ap.add_argument("--sample-mode", choices=("spread", "first"), default="spread", help="distribui a amostra pelo catálogo inteiro")
     ap.add_argument("--max-mb", type=int, default=20, help="tamanho máximo por PDF")
     ap.add_argument("--timeout", type=int, default=25)
     ap.add_argument("--delay", type=float, default=1.0)
@@ -48,8 +61,11 @@ def main():
         from pypdf import PdfReader
     except ImportError:
         raise SystemExit("Dependência ausente: instale com `python -m pip install pypdf`.")
+    if args.limit < 1:
+        ap.error("--limit precisa ser pelo menos 1")
+    sample = select_sample(records, args.limit, args.sample_mode)
     results=[]
-    for row in records[:max(0,args.limit)]:
+    for row in sample:
         item={k:row.get(k,"") for k in ("title","author","filename","pdf_url")}
         item.update({"license_matches":[],"license_urls":[],"review_status":"manual_review_required",
                      "training_allowed":False,"embedding_allowed":False,"download_status":"not_started",
@@ -96,7 +112,7 @@ def main():
         results.append(item)
         time.sleep(max(0,args.delay))
     report={"schema_version":1,"generated_at":datetime.now(timezone.utc).isoformat(),
-            "source_catalog":str(src),"catalog_records":len(records),"sample_limit":args.limit,
+            "source_catalog":str(src),"catalog_records":len(records),"sample_limit":args.limit,"sample_mode":args.sample_mode,
             "scanned_or_attempted":len(results),"important":"Resultados são indícios, não parecer jurídico. Nenhuma obra é aprovada automaticamente para treinamento, embeddings ou RAG.",
             "results":results}
     (out/"harunexa_license_audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -106,6 +122,7 @@ def main():
         for r in results:
             x=r.copy(); x["license_matches"]="; ".join(x.get("license_matches",[])); x["license_urls"]="; ".join(x.get("license_urls",[])); w.writerow({k:x.get(k,"") for k in cols})
     print(f"Registros no catálogo: {len(records)}")
+    print(f"Modo de amostragem: {args.sample_mode}")
     print(f"PDFs tentados (limite configurado): {len(results)}")
     print(f"Relatórios: {out/'harunexa_license_audit.json'} e .csv")
     print("ATENÇÃO: treinamento_allowed e embedding_allowed permanecem false em todos os casos.")
