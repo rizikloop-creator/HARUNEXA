@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.import_hf_books import load_allowlist
 from scripts.validate_rights_registry import FIELDS, export_allowlist, validate_registry
 
 
@@ -102,15 +103,19 @@ class RightsRegistryTests(unittest.TestCase):
         self.assertEqual(approved, [])
         self.assertTrue(any("publication_year" in error for error in errors))
 
-    def test_export_contains_only_importer_fields(self):
+    def test_export_preserves_full_review_and_round_trips_into_importer(self):
         path, root = self.write_registry([VALID])
         approved, errors = validate_registry(path)
         self.assertEqual(errors, [])
         destination = root / "allowlist.tsv"
         export_allowlist(approved, destination)
         lines = destination.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(lines[0], "filename\tlicense\tsource_url\tlicense_evidence_url\trights_note\treviewer")
-        self.assertIn("obra.pdf\tPublic-Domain\thttps://arquivo.gov.br/obra", lines[1])
+        self.assertEqual(lines[0], "\t".join(FIELDS))
+        self.assertEqual(len(lines[1].split("\t")), len(FIELDS))
+        imported = load_allowlist(destination)
+        self.assertEqual(imported["obra.pdf"]["author"], VALID["author"])
+        self.assertEqual(imported["obra.pdf"]["reviewed_at"], VALID["reviewed_at"])
+
 
 
 if __name__ == "__main__":
