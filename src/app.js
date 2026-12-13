@@ -1,0 +1,11 @@
+import {generateReply,getEngineStatus,ModelNotConfiguredError} from "./core/engine.js";
+const $=s=>document.querySelector(s),form=$("#chat"),input=$("#prompt"),messages=$("#messages"),welcome=$("#welcome"),send=$("#send");
+const key="harunexa.chat.v1";
+let history=(()=>{try{const x=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(x)?x.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100):[]}catch{return[]}})();
+function save(){try{localStorage.setItem(key,JSON.stringify(history))}catch{$("#hint").textContent="Falha ao salvar histórico local."}}
+function render(){messages.replaceChildren();welcome.hidden=history.length>0;for(const m of history){const el=document.createElement("article");el.className="message "+m.role;const role=document.createElement("div");role.className="role";role.textContent=m.role==="user"?"VOCÊ":"HARUNEXA";const body=document.createElement("div");body.textContent=m.content;el.append(role,body);messages.append(el)}}
+function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);save();render()}
+form.addEventListener("submit",async e=>{e.preventDefault();const content=input.value.trim();if(!content||send.disabled)return;add("user",content);input.value="";send.disabled=true;$("#hint").textContent="Verificando núcleo próprio...";try{const answer=await generateReply(history);if(typeof answer!=="string"||!answer.trim())throw Error("Resposta vazia");add("assistant",answer.trim())}catch(err){add("assistant",err instanceof ModelNotConfiguredError?"Ainda não vou inventar uma resposta: o modelo próprio precisa ser conectado e testado. A interface está pronta para essa integração.":"Ocorreu um erro no núcleo. Consulte o console.");if(!(err instanceof ModelNotConfiguredError))console.error(err)}finally{send.disabled=false;$("#hint").textContent=getEngineStatus().ready?"Núcleo conectado.":"O núcleo próprio será conectado na próxima etapa.";input.focus()}});
+$("#new-chat").addEventListener("click",()=>{history=[];save();render();input.focus()});
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+$("#status").textContent=getEngineStatus().ready?"● Núcleo próprio conectado":"● Núcleo próprio não conectado";render();
