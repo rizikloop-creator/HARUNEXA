@@ -6,7 +6,7 @@ Este arquivo é uma triagem técnica, não uma autorização jurídica. Nenhuma 
 
 | Fonte | Uso potencial | Licença / condição encontrada | Decisão |
 |---|---|---|---|
-| Mozilla Common Voice, português | Transcrições para desenvolver e avaliar ASR; não é a primeira escolha para pré-treino geral de texto | A documentação informa que os datasets de idioma são CC0, salvo datasets de domínio específico com outra licença. Desde a versão 23, download pelo Mozilla Data Collective. Não tentar identificar falantes. | **Candidato para módulo de áudio**, após conferir a licença da versão exata e remover metadados demográficos desnecessários. |
+| Mozilla Common Voice, português | Áudio e transcrições para desenvolver/avaliar ASR; não usar como substituto de corpus de texto geral | O catálogo do Mozilla Data Collective lista Common Voice Scripted Speech 27.0 - Portuguese (locale pt) como CC0-1.0 e 4,85 GB. A documentação diz que, desde 23.0, os datasets são distribuídos exclusivamente pelo Data Collective. Não tentar identificar falantes. | **Candidato para módulo de áudio**, após confirmar a versão/arquivo obtido, os termos aplicáveis e minimizar metadados. Locale pt não equivale automaticamente a pt-BR. |
 | Corpus Carolina (USP) | Português brasileiro contemporâneo, com procedência e metadados | Licenças variadas por documento. Os metadados indicam a licença de cada item; o cabeçalho do corpus está sob CC BY-NC-SA 4.0. | **Candidato condicionado**: só importar documentos cuja licença individual tenha sido validada e cujo uso pretendido seja permitido. Nunca marcar o corpus inteiro com uma licença única. |
 | Wikipédia em português | Conhecimento enciclopédico e avaliação/RAG | Texto de contribuições sob CC BY-SA 4.0 e GFDL conforme os termos da Wikimedia; atribuição e compartilhamento pela mesma licença precisam ser respeitados. | **Não ingerir ainda**: revisar obrigações e implicações para o uso pretendido, mantendo histórico e atribuição por artigo. |
 | ClassiCC-PT | Grande corpus web português para pesquisa de pré-treino | A página pública descreve um corpus enorme de Common Crawl, mas a página consultada não apresenta uma licença clara para o conteúdo subjacente. | **Bloqueado até confirmação documental dos direitos**. O tamanho também é inadequado para o primeiro baseline. |
@@ -46,3 +46,22 @@ Este arquivo é uma triagem técnica, não uma autorização jurídica. Nenhuma 
 - Decisão: **candidata condicionada, não liberada automaticamente para treino**. A ingestão agora exige uma allowlist manual por filename, licença CC0/domínio público validada e nota de revisão. O script também rejeita padrões simples de e-mail, URL e telefone, mas isso não é detecção completa de dados pessoais.
 
 O importador está em `scripts/import_hf_books.py`. Ele mantém todos os segmentos do mesmo arquivo na mesma divisão para evitar vazamento entre treino e validação. Não criar allowlist até verificar a obra e sua tradução na fonte oficial. Não usar a licença do conjunto como prova isolada.
+
+
+## Verificação atualizada das fontes (13/12/2026)
+
+- **Common Voice:** a documentação oficial informa que, a partir da versão 23.0, os datasets são obtidos pelo Mozilla Data Collective. O catálogo atualmente apresenta *Common Voice Scripted Speech 27.0 - Portuguese* (locale `pt`, tarefa ASR) sob CC0-1.0. O idioma `pt` não deve ser rotulado automaticamente como português brasileiro; mantenha o locale e a versão originais nos metadados. A licença CC0 do conjunto não elimina a obrigação de respeitar os termos do serviço e a regra de não tentar identificar participantes.
+- **Corpus Carolina:** a USP confirma que as licenças variam por documento e devem ser lidas nos metadados. A licença CC BY-NC-SA 4.0 do cabeçalho do corpus não substitui a licença de cada texto. Não assumir que todo o corpus é reutilizável para qualquer treinamento.
+- **Biblioteca Comum / BC-TEXTO:** a página institucional da UEL descreve 9.191 livros clássicos e científicos em licenças abertas. Isso é uma indicação institucional positiva sobre o acervo, mas não substitui a identificação da licença, da edição, da tradução e dos direitos do documento específico que será ingerido. A auditoria técnica do projeto permanece amostral e não autoriza lote algum.
+- **Wikipédia:** os termos da Wikimedia descrevem CC BY-SA 4.0 e GFDL para contribuições textuais, com atribuição e requisitos de compartilhamento aplicáveis. A compatibilidade dessas obrigações com o modelo, os artefatos e a distribuição pretendidos precisa ser analisada antes de ingestão; por ora permanece fora da allowlist.
+
+Fontes primárias atualizadas:
+- Common Voice — versões e acesso: https://common-voice.github.io/common-voice-docs/en/datasets/
+- Mozilla Data Collective — catálogo (Portuguese 27.0): https://commonvoice.mozilla.org/en/datasets
+- Common Voice — direitos e CC0: https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/
+- Common Voice — termos legais: https://commonvoice.mozilla.org/en/terms
+- Corpus Carolina — termos de uso: https://sites.usp.br/corpuscarolina/creditos/
+- Biblioteca Comum — descrição institucional do BC-TEXTO: https://projetos.uel.br/bibliotecacomum/
+- Wikimedia — termos de uso/licenciamento: https://foundation.wikimedia.org/wiki/Terms_of_Use
+
+**Limite desta atualização:** foi atualizada a triagem documental, não foram baixados novos corpora nem autorizados dados. Common Voice é candidato separado para ASR; as demais fontes permanecem condicionadas às suas licenças e verificações específicas.
