@@ -85,6 +85,7 @@ def validate_registry(path: Path) -> tuple[list[dict[str, str]], list[str]]:
             filename = (row.get("filename") or "").strip()
             if filename in seen:
                 row_errors.append(f"line {line_number}: duplicate filename {filename}")
+                approved = [item for item in approved if item["filename"] != filename]
             seen.add(filename)
             if row_errors:
                 errors.extend(row_errors)
