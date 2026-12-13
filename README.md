@@ -67,6 +67,10 @@ python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/proces
 
 O importador gera diretamente `train.jsonl`, `validation.jsonl`, `test.jsonl` e `import_manifest.json`. Revise o manifesto e amostras de cada divisão antes de treinar. O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Para o treinamento, use os arquivos gerados diretamente; não misture novamente os segmentos entre divisões.
 
+## Executar pelo iPhone no Google Colab
+
+Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede a allowlist revisada, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
+
 ## Baseline experimental de treinamento
 
 O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
