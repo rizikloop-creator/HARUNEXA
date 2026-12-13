@@ -26,7 +26,7 @@ class TestCreativeCommonsDetection(unittest.TestCase):
 
     def test_text_license_is_separated_from_url_license(self):
         matches, urls, text_matches = detect(
-            "Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/"
+            "Creative Commons BY 4.0 https://creativecommons.org/licenses/by/4.0/"
         )
         self.assertIn("CC-BY", matches)
         self.assertIn("CC-BY", text_matches)
