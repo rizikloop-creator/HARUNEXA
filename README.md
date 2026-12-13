@@ -45,8 +45,23 @@ Divisões aceitas: `train`, `validation` e `test`. O pipeline valida os campos, 
 
 **Importante:** preencher o campo `license` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas.
 
-## Próxima etapa de engenharia
-O pipeline de dados está em fase inicial e ainda precisa ser testado com um corpus real autorizado. Depois disso, a próxima entrega será um baseline pequeno e reproduzível para validar o fluxo de treinamento — não uma promessa de desempenho comparável a modelos gigantes. Um treino pequeno não cria automaticamente uma IA no nível de sistemas de grande escala.
+## Baseline experimental de treinamento
+
+O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch instalado:
+
+```bash
+pip install torch
+python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
+```
+
+Para um teste curto em máquina limitada, reduza os parâmetros, por exemplo:
+```bash
+python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
+```
+
+Os arquivos de treino e validação precisam conter texto suficiente para o contexto escolhido. O script grava um checkpoint apenas quando a perda de validação melhora e gera um arquivo de métricas ao lado dele.
+
+**Limite importante:** esse baseline é um experimento pequeno para verificar o ciclo de treinamento, não um modelo conversacional pronto, nem algo comparável a GPT de grande escala. Ainda precisamos de um corpus real autorizado, tokenizer mais eficiente, treino em hardware adequado, avaliações independentes e iterações de arquitetura. Não iniciar treino com conteúdo cuja licença e origem não tenham sido revisadas.
 
 ## Princípios
 - O modelo próprio permanece como único gerador central de respostas.
