@@ -20,7 +20,8 @@ LICENSE_PATTERNS = [
     ("CC-BY-ND", r"creative\s+commons.{0,80}by[-\s]?nd"),
     ("CC-BY-SA", r"creative\s+commons.{0,80}by[-\s]?sa"),
     ("CC-BY", r"creative\s+commons.{0,80}by(?![-\s]?(?:nc|nd|sa)\b)(?:\b|[-\s])"),
-    ("PUBLIC-DOMAIN", r"\b(public\s+domain|dom[ií]nio\s+p[uú]blico|cc0)\b"),
+    ("CC0", r"\bcc0\b"),
+    ("PUBLIC-DOMAIN-CLAIM", r"\b(public\s+domain|dom[ií]nio\s+p[uú]blico)\b"),
     ("ALL-RIGHTS-RESERVED", r"(todos\s+os\s+direitos\s+reservados|all\s+rights\s+reserved)"),
 ]
 def detect(text):
@@ -108,10 +109,20 @@ def main():
             from io import BytesIO
             reader=PdfReader(BytesIO(payload), strict=False)
             chunks=[]
+            item["pages_total"]=len(reader.pages)
+            extraction_errors=0
             for page in reader.pages:
-                try: chunks.append(page.extract_text() or "")
-                except Exception: pass
+                try:
+                    page_text=page.extract_text() or ""
+                    chunks.append(page_text)
+                    if page_text.strip():
+                        item["pages_text_extracted"] += 1
+                except Exception:
+                    extraction_errors += 1
             full="\n".join(chunks)
+            item["text_extraction_status"]=("partial" if extraction_errors else "complete" if full.strip() else "empty")
+            if extraction_errors and not full.strip():
+                item["error_category"]="text_extraction_failed"
             matches, urls, text_matches=detect(full)
             url_matches=sorted(set(matches)-set(text_matches))
             item["license_matches"]=matches
