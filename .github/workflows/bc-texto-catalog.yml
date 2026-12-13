@@ -1,0 +1,36 @@
+name: HARUNEXA BC-TEXTO catalog metadata
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect catalog metadata only
+        run: |
+          python harunexa_bc_texto_catalogo.py \
+            --out harunexa_bc_texto_catalogo.json \
+            --csv harunexa_bc_texto_catalogo.csv
+
+      - name: Upload metadata report
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-bc-texto-metadata
+          path: |
+            harunexa_bc_texto_catalogo.json
+            harunexa_bc_texto_catalogo.csv
+          if-no-files-found: error
+          retention-days: 14
