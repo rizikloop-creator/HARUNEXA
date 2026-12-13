@@ -74,6 +74,34 @@ class RightsRegistryTests(unittest.TestCase):
         self.assertEqual(approved, [])
         self.assertTrue(any("duplicate filename" in error for error in errors))
 
+    def test_incomplete_tsv_row_is_rejected_without_crashing(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "registry.tsv"
+        header = "\t".join(FIELDS)
+        values = [VALID[field] for field in FIELDS[:-2]]
+        path.write_text(header + "\n" + "\t".join(values) + "\n", encoding="utf-8")
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("incomplete field" in error for error in errors))
+
+    def test_extra_tsv_values_are_rejected(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "registry.tsv"
+        header = "\t".join(FIELDS)
+        values = [VALID[field] for field in FIELDS] + ["unexpected"]
+        path.write_text(header + "\n" + "\t".join(values) + "\n", encoding="utf-8")
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("unexpected extra TSV" in error for error in errors))
+
+    def test_publication_year_must_be_numeric(self):
+        path, _ = self.write_registry([dict(VALID, publication_year="unknown")])
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("publication_year" in error for error in errors))
+
     def test_export_contains_only_importer_fields(self):
         path, root = self.write_registry([VALID])
         approved, errors = validate_registry(path)
