@@ -14,7 +14,7 @@ A auditoria inicial contém 104 ocorrências em 64 documentos (62 no treino, 2 n
 | Caso ambíguo Esaú e Jacó/XLI | 1 | 1 | HOLD; não inferir sinal ausente |
 | Sem conferência visual completa antes deste lote | 42 | 63 | revisão pendente |
 | Novo lote visual deste relatório: Memórias Póstumas/XIV | 1 | 4 | conferência visual assistida concluída; segunda revisão humana ainda pendente |
-| **Pendente após este lote** | **41** | **59** | fac-símile ainda não conferido em 41 documentos |
+| **Pendente após este lote** | **40** | **58** | fac-símile ainda não conferido em 40 documentos |
 | **Total** | — | **104** | contagem integral preservada |
 
 A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes deste lote; o novo caso de 1 documento/4 ocorrências é um subconjunto dessa linha, não uma fonte adicional. A tabela é uma atualização de progresso, não uma aprovação de correção.
@@ -39,11 +39,23 @@ A impressão mostra as duas ocorrências de «linda Marcella», uma na página 5
 
 **Estado:** primeira conferência visual por assistente concluída para 4/4 posições; segunda revisão humana independente pendente. Nenhuma substituição foi aplicada.
 
+## Novo caso conferido: Esaú e Jacó/LIII
+
+A referência de contexto do artefato aponta para a página DjVu 177, página impressa 167. A transcrição da página contém a fala “Venha, suba, cinco minutos apenas, conselheiro” e a imagem do fac-símile mostra o sinal de fechamento » imediatamente após “conselheiro.”.
+
+- [Transcrição da página DjVu 177](https://pt.wikisource.org/wiki/P%C3%A1gina:Esa%C3%BA_e_Jacob.djvu/177)
+- [Imagem do fac-símile — página impressa 167](https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Esa%C3%BA_e_Jacob.djvu/page177-1280px-Esa%C3%BA_e_Jacob.djvu.jpg)
+- Documento: `10f827b826584b47f792de2269567a01c31b4ebcf0bab1b7c8fbb5ef5512f743`
+- Split: train; offset Unicode 2355; offset UTF-8 2414; U+0094.
+- Proposta visual: U+0094 → U+00BB (»).
+
+**Estado:** conferência visual assistida concluída para 1/1 ocorrência; segunda revisão humana independente pendente. Nenhuma alteração foi aplicada ao corpus.
+
 ## HOLD e segunda revisão
 
 - Esaú e Jacó/XLI continua em HOLD. O contexto visual disponível não permite decidir com segurança se existe sinal de fechamento na posição correspondente.
 - Os 40 casos previamente examinados continuam sem a segunda revisão humana independente registrada. Não substituir essa exigência por uma releitura do mesmo assistente.
-- Os 59 casos restantes (41 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em quatro dos 41 documentos restantes há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
+- Os 58 casos restantes (40 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em quatro dos 41 documentos restantes há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
 
 ## Direitos — resultado da verificação disponível
 
