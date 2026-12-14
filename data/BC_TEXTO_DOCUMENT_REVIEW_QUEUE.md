@@ -5,7 +5,7 @@
 ## Base documental preservada
 
 - Catálogo institucional: https://projetos.uel.br/bibliotecacomum/bc-texto/
-- Snapshots originais compactados em `data/bc_texto_author_inventory_snapshot.csv` and `data/bc_texto_20_file_download_attempts_snapshot.csv`; o ZIP contém `bc_texto_author_inventory_snapshot.csv` e `bc_texto_20_file_download_attempts_snapshot.csv`.
+- Snapshots originais preservados separadamente em `data/bc_texto_author_inventory_snapshot.csv` e `data/bc_texto_20_file_download_attempts_snapshot.csv`.
 - Os hashes SHA-256 dos dois CSVs ficam no `summary.json` gerado pelo pipeline e o hash do inventário também fica em cada linha da fila.
 - Geração reproduzível: `scripts/build_bc_texto_review_queue.py`.
 
@@ -30,7 +30,6 @@ A presença no catálogo e a descrição institucional de “licenças abertas�
 ## Regerar e testar
 
 ```bash
-python -m zipfile -e data/bc_texto_source_snapshots.zip data
 python scripts/build_bc_texto_review_queue.py \
   --inventory data/bc_texto_author_inventory_snapshot.csv \
   --attempts data/bc_texto_20_file_download_attempts_snapshot.csv \
