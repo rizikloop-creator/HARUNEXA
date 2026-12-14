@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -85,6 +85,49 @@ def _plain(value) -> str:
     return str(value).strip() if value is not None else ""
 
 
+
+class PageMetadataParser(HTMLParser):
+    """Extract page title, description and visible text as a fallback to JSON-LD."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title_parts = []
+        self.description = ""
+        self.text_parts = []
+        self.in_title = False
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        tag = tag.lower()
+        if tag == "title":
+            self.in_title = True
+        if tag == "meta" and attrs.get("name", "").lower() == "description":
+            self.description = attrs.get("content", "").strip()
+        if tag in {"script", "style", "noscript"}:
+            self.skip_depth += 1
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag == "title":
+            self.in_title = False
+        if tag in {"script", "style", "noscript"} and self.skip_depth:
+            self.skip_depth -= 1
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title_parts.append(data)
+        if not self.skip_depth:
+            self.text_parts.append(data)
+
+    @property
+    def title(self):
+        return " ".join(" ".join(self.title_parts).split())
+
+    @property
+    def visible_text(self):
+        return " ".join(" ".join(self.text_parts).split())
+
+
 def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     parser = JsonLdParser()
     parser.feed(html)
@@ -120,7 +163,57 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
                 "rag_allowed": False,
                 "text_collected": False,
             }
+            record["extraction_method"] = "schema_org_jsonld"
             records.append(record)
+    if records:
+        return records
+
+    # Some live LexML responses omit the documented JSON-LD block. Use only
+    # visible page metadata as a clearly labeled fallback; never infer approval.
+    parsed_url = urlparse(page_url)
+    path = unquote(parsed_url.path)
+    identifier = path.split("/urn/", 1)[1] if "/urn/" in path else ""
+    if parsed_url.hostname not in {"lexml.gov.br", "www.lexml.gov.br"} or not identifier.startswith("urn:lex:"):
+        return []
+    fallback = PageMetadataParser()
+    fallback.feed(html)
+    title = fallback.title
+    if not title or "lei" not in title.lower():
+        return []
+    date_match = re.search(r"\bData\s*[:：]?\s*(\d{2}/\d{2}/\d{4})", fallback.visible_text, re.IGNORECASE)
+    date_value = date_match.group(1) if date_match else ""
+    normalized_title = title.split("::", 1)[0].strip()
+    payload = {
+        "identifier": identifier,
+        "name": normalized_title,
+        "legislation_date": date_value,
+        "description": fallback.description,
+        "source_page_url": page_url,
+    }
+    records.append({
+        "source": "LexML page HTML metadata fallback",
+        "source_page_url": page_url,
+        "identifier": identifier,
+        "name": normalized_title,
+        "legislation_type": "Lei",
+        "legislation_identifier": "",
+        "legislation_date": date_value,
+        "jurisdiction": "Brasil; Federal" if "Brasil" in fallback.visible_text and "Federal" in fallback.visible_text else "",
+        "issuing_authority": "Senado Federal / LexML metadata portal",
+        "in_language": "pt-BR",
+        "canonical_url": page_url,
+        "description": fallback.description,
+        "metadata_sha256": hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "extraction_method": "html_title_and_visible_metadata_fallback",
+        "review_status": "pending_official_version_and_rights_review",
+        "training_allowed": False,
+        "embedding_allowed": False,
+        "rag_allowed": False,
+        "text_collected": False,
+    })
     return records
 
 
