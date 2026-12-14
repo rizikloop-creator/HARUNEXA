@@ -19,10 +19,11 @@ class TestLegislationPDFAudit(unittest.TestCase):
         self.assertFalse(end)
 
     def test_pdf_hosts_are_allowlisted(self):
-        self.assertTrue(allowed_url("https://imprensa2.in.gov.br/documents/a.pdf"))
+        self.assertTrue(allowed_url("https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf"))
         self.assertTrue(allowed_url("https://www2.camara.leg.br/a.pdf"))
+        self.assertFalse(allowed_url("https://bibliotecadigital.mj.gov.br:8443/a.pdf"))
         self.assertFalse(allowed_url("https://example.org/a.pdf"))
-        self.assertFalse(allowed_url("http://imprensa2.in.gov.br/a.pdf"))
+        self.assertFalse(allowed_url("http://bibliotecadigital.mj.gov.br/a.pdf"))
 
     def test_pdf_and_html_text_can_match_token_frequency_despite_layout_changes(self):
         self.assertEqual(token_multiset_jaccard("Art. 1º texto legal", "Art. 1º\ntexto legal"), 1.0)
