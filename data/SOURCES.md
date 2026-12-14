@@ -201,8 +201,9 @@ Todos os registros permanecem pendentes; treinamento, embeddings e RAG seguem de
 - Cartão do dataset declara **CC0-1.0** e identifica o conteúdo como obras de Machado de Assis em domínio público, agregadas de 12 e-books do Project Gutenberg e páginas do Wikisource em português.
 - O arquivo principal publicado tem cerca de 14,6 MB; o cartão informa 13.886.249 caracteres, 2.392.278 palavras e 1.793 textos.
 - SHA-256 do arquivo machado_corpus.jsonl fixado na ingestão: `482c259095423f4baa9e916116ea5a6e41bfe318fa4b35ea6bd7b13ace2061e0`.
-- O importador `training/import_machado_corpus.py` verifica o hash, exige URL HTTPS de origem nos domínios Gutenberg/Wikisource, preserva título, URL, fonte e identificador de documento, deduplica textos e separa por grupo de obra.
-- Registros sem URL individual ou fora dos domínios esperados são rejeitados, não recebem proveniência inventada.
+- O importador `training/import_machado_corpus.py` verifica o hash do dataset e baixa o catálogo Wikisource de um commit fixado do projeto MachadoGPT. Para as páginas diretas, mapeia o título para a página original; para transclusões, registra todas as páginas de scan usadas. Preserva título, URL(s), fonte e identificador de documento.
+- Auditoria executada: **1.744 documentos aceitos** (12 Gutenberg e 1.732 Wikisource), **13.757.074 caracteres**, 2.374.758 palavras e 443 grupos de obra. Foram rejeitados 49 registros (47 textos curtos e 2 duplicados). Divisão sem vazamento por obra: 1.583 treino, 89 validação e 72 teste.
+- Baseline real de 5.000 passos (2 camadas, largura 64, byte-level): perda de validação final 2,0897; teste com byte cross-entropy 2,0981 e byte perplexity 8,15. A geração qualitativa ainda não é texto conversacional coerente; esse checkpoint é experimental e não deve ser apresentado como assistente pronto.
 - **Estado:** candidato de piloto experimental baseado na declaração CC0 do publicador e nas declarações de domínio público das fontes. A auditoria técnica não substitui revisão humana independente dos direitos subjacentes; o registro geral de direitos não foi aprovado nem alterado automaticamente. Não declarar autorização comercial definitiva com base apenas no cartão do dataset.
 
 Referências:
