@@ -26,6 +26,10 @@ class TestExtractLegalDeviceTexts(unittest.TestCase):
         line = '§ 5º Exemplo com 1/3 (um terço) e pontuação final." (NR)'
         self.assertEqual(strip_amendment_wrappers(line), "§ 5º Exemplo com 1/3 (um terço) e pontuação final.")
 
+    def test_removes_curly_quote_before_nr_marker(self):
+        line = "Parágrafo único. Texto integral do dispositivo.” (NR)"
+        self.assertEqual(strip_amendment_wrappers(line), "Parágrafo único. Texto integral do dispositivo.")
+
     def test_preserves_internal_spacing_and_accents(self):
         value = "Parágrafo único. Ação  imediata e proteção."
         self.assertEqual(canonicalize_device_text(value), value)
