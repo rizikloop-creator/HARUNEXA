@@ -193,3 +193,20 @@ Foi criada uma estrutura de eventos jurídicos por dispositivo, ainda em revisã
 - `data/lei_11340_device_events.jsonl` — primeira carga estruturada de eventos (19 registros).
 
 Todos os registros permanecem pendentes; treinamento, embeddings e RAG seguem desativados. Os hashes por dispositivo só serão preenchidos após arquivamento dos documentos oficiais integrais e extração reproduzível dos trechos.
+
+
+## Corpus MachadoGPT — piloto literário (14/12/2026)
+
+- Dataset: https://huggingface.co/datasets/ronenfilho/machado-de-assis-corpus
+- Cartão do dataset declara **CC0-1.0** e identifica o conteúdo como obras de Machado de Assis em domínio público, agregadas de 12 e-books do Project Gutenberg e páginas do Wikisource em português.
+- O arquivo principal publicado tem cerca de 14,6 MB; o cartão informa 13.886.249 caracteres, 2.392.278 palavras e 1.793 textos.
+- SHA-256 do arquivo machado_corpus.jsonl fixado na ingestão: `482c259095423f4baa9e916116ea5a6e41bfe318fa4b35ea6bd7b13ace2061e0`.
+- O importador `training/import_machado_corpus.py` verifica o hash, exige URL HTTPS de origem nos domínios Gutenberg/Wikisource, preserva título, URL, fonte e identificador de documento, deduplica textos e separa por grupo de obra.
+- Registros sem URL individual ou fora dos domínios esperados são rejeitados, não recebem proveniência inventada.
+- **Estado:** candidato de piloto experimental baseado na declaração CC0 do publicador e nas declarações de domínio público das fontes. A auditoria técnica não substitui revisão humana independente dos direitos subjacentes; o registro geral de direitos não foi aprovado nem alterado automaticamente. Não declarar autorização comercial definitiva com base apenas no cartão do dataset.
+
+Referências:
+- Cartão e licença declarada: https://huggingface.co/datasets/ronenfilho/machado-de-assis-corpus
+- Arquivo e hash fixado: https://huggingface.co/datasets/ronenfilho/machado-de-assis-corpus/blob/main/machado_corpus.jsonl
+- Termos/permits do Project Gutenberg: https://www.gutenberg.org/policy/permission.html
+- Política de direitos do Wikisource: https://wikisource.org/wiki/Wikisource:Copyright_policy
