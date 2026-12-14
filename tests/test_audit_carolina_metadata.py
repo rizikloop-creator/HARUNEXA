@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,6 +83,23 @@ class TestCarolinaMetadataAudit(unittest.TestCase):
     def test_invalid_xml_is_held_without_raising(self):
         result = classify_metadata("<TEI>")
         self.assertEqual(result["review_status"], "hold_invalid_or_missing_metadata")
+
+    def test_cli_writes_parseable_json_with_real_trailing_newline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "input.jsonl"
+            output = Path(folder) / "audit.json"
+            source.write_text(json.dumps({"meta": tei(), "text": "ignored"}) + "\\n",
+                              encoding="utf-8")
+            subprocess.run(
+                [sys.executable, "scripts/audit_carolina_metadata.py",
+                 "--input", str(source), "--output", str(output)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            raw = output.read_bytes()
+            self.assertTrue(raw.endswith(b"\\n"))
+            self.assertEqual(json.loads(raw.decode("utf-8"))["records_audited"], 1)
 
     def test_audit_ignores_text_and_never_authorizes_records(self):
         with tempfile.TemporaryDirectory() as folder:
