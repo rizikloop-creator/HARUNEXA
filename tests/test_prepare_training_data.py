@@ -81,7 +81,7 @@ def row(doc_id: str, title: str, split: str, **extra) -> dict:
         "source_label": "Reviewed educational source",
         "language": "pt-BR",
         "split": split,
-        "text": make_text(),
+        "text": make_text() + "\\nIdentificador de amostra exclusivo: " + doc_id + ".",
         "domain": "ptbr_instruction",
         "domain_review_status": "approved",
         "group_id": "group-" + doc_id,
