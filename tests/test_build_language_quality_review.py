@@ -44,6 +44,8 @@ class BlindedReviewTests(unittest.TestCase):
         self.assertEqual(packet["sample_count"], 12)
         self.assertTrue(packet["blind"])
         self.assertNotIn("A1024", json_text(packet))
+        self.assertNotIn("max_new_tokens_by_candidate", packet["generation_conditions"])
+        self.assertTrue(all(row["preference"] is None for row in packet["samples"]))
         self.assertEqual(set(key["mapping"]), {s["sample_id"] for s in packet["samples"]})
         for row in packet["samples"]:
             self.assertIn("Texto do modelo", row["option_A"] + row["option_B"])
