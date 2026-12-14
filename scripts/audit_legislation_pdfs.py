@@ -73,9 +73,19 @@ def extract_act_text(text: str) -> tuple[str, bool, bool]:
         return "", False, False
     tail = text[start.start():]
     end = re.search(r"Bras[ií]lia,\s*7\s*de\s*agosto\s*de\s*2006", tail, re.IGNORECASE)
-    if not end:
-        return normalize_text(tail), True, False
-    return normalize_text(tail[:end.end()]), True, True
+    if end:
+        return normalize_text(tail[:end.end()]), True, True
+    # Some PDF text layers split or omit the date line while retaining the
+    # official signature block. Use the named signatory as a conservative
+    # fallback boundary and include the second signatory when present.
+    signer = re.search(r"LUIZ\s+IN[AÁ]CIO\s+LULA\s+DA\s+SILVA", tail, re.IGNORECASE)
+    if signer:
+        end_pos = signer.end()
+        second_signer = re.search(r"Dilma\s+Rousseff", tail[end_pos:], re.IGNORECASE)
+        if second_signer:
+            end_pos += second_signer.end()
+        return normalize_text(tail[:end_pos]), True, True
+    return normalize_text(tail), True, False
 
 
 def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
