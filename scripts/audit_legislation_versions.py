@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import difflib
 import json
 import re
 import sys
@@ -204,12 +203,15 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             right_text = (output_dir / f"{right['label']}.extracted.txt").read_text(encoding="utf-8").strip()
             left_lines = left_text.splitlines()
             right_lines = right_text.splitlines()
-            matcher = difflib.SequenceMatcher(a=left_lines, b=right_lines, autojunk=True)
+            left_set = set(left_lines)
+            right_set = set(right_lines)
+            union = left_set | right_set
+            line_jaccard = len(left_set & right_set) / len(union) if union else 1.0
             pairwise_comparisons.append({
                 "left": left["label"],
                 "right": right["label"],
                 "exact_normalized_text_match": left["normalized_text_sha256"] == right["normalized_text_sha256"],
-                "line_similarity_ratio": round(matcher.ratio(), 6),
+                "line_set_jaccard_similarity": round(line_jaccard, 6),
                 "left_line_count": len(left_lines),
                 "right_line_count": len(right_lines),
                 "left_only_line_count": len(set(left_lines) - set(right_lines)),
