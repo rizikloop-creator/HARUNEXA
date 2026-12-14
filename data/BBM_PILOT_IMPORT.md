@@ -1,0 +1,51 @@
+# HARUNEXA — importação controlada do piloto BBM/USP
+
+## Situação atual
+
+Os três itens foram conferidos no catálogo institucional da Biblioteca Brasiliana Guita e José Mindlin (USP), e as capas dos PDFs foram comparadas visualmente com os títulos esperados. Isso é uma triagem inicial, não uma revisão editorial integral nem aprovação jurídica do arquivo.
+
+| Obra | PDF no catálogo | Páginas do PDF | Tamanho listado |
+|---|---|---:|---:|
+| Dom Casmurro | 002038_COMPLETO.pdf | 419 | 9,13 MB |
+| Memórias póstumas de Brás Cubas | 002078_COMPLETO.pdf | 405 | 7,53 MB |
+| Quincas Borba | 002113_COMPLETO.pdf | 448 | 9,36 MB |
+
+A extração textual visível do PDF de Dom Casmurro contém uma frase antiga de reserva de direitos na parte inicial. Ela não foi tratada como prova conclusiva de titularidade atual, mas exige que a pessoa revisora confira o contexto da folha. Os registros também exibem uma advertência geral de que os itens são protegidos por direitos autorais salvo indicação em contrário; o campo específico de direitos dos três itens está marcado como domínio público.
+
+A busca textual por “prefácio” e “introdução” não encontrou ocorrências nos três PDFs. Isso não prova ausência de material editorial: a busca pode falhar em páginas escaneadas ou por problemas de reconhecimento de texto. A revisão integral da edição e dos elementos editoriais ainda é necessária.
+
+## Gate de importação
+
+O script scripts/import_bbm_pilot.py foi criado para aceitar apenas os três arquivos exatos e apenas quando houver uma linha completa, aprovada e coerente em data/rights_registry.tsv.
+
+O gate confere novamente:
+- nome exato do arquivo PDF;
+- título, autor e ano da edição;
+- URL exata do PDF no domínio digital.bbm.usp.br;
+- URL do registro institucional como evidência;
+- direitos da obra verificados como domínio público;
+- tradução marcada como não aplicável;
+- licença Public-Domain;
+- permissão expressa para treinamento e decisão humana de aprovação.
+
+A shortlist por si só não autoriza download. Uma linha em outro arquivo, uma licença genérica, o campo de catálogo isolado ou uma aprovação para outra edição não satisfazem o gate.
+
+## Comandos
+
+Primeiro, executar o modo de simulação, que não baixa nada:
+
+    python scripts/import_bbm_pilot.py --candidates data/corpus_pilot_candidates.tsv --registry data/rights_registry.tsv
+
+Somente depois da revisão individual e do preenchimento humano de todas as colunas obrigatórias da linha correspondente:
+
+    pip install -r requirements-data.txt
+
+    python scripts/import_bbm_pilot.py --candidates data/corpus_pilot_candidates.tsv --registry data/rights_registry.tsv --download
+
+O modo de download tem limite de 20 MiB por PDF, exige HTTPS e bloqueia redirecionamento para outro domínio. Os originais são preservados com SHA-256; o texto extraído e o manifesto registram a origem, a revisão de direitos, número de páginas e páginas com texto extraível.
+
+Se o PDF não tiver camada de texto legível, o script interrompe a extração. Não executa OCR automaticamente. Não faz treino, fine-tuning, RAG, embeddings ou publicação de conteúdo. A extração é apenas uma etapa de preparação sujeita à inspeção humana.
+
+## Estado de aprovação
+
+No commit inicial deste fluxo, os três documentos continuam pending_human_review, not_downloaded e not_authorized. Nenhuma linha foi inserida automaticamente no registro de direitos e nenhum arquivo foi baixado.
