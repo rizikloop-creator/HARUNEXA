@@ -42,17 +42,17 @@ class LanguageCorpusAuditTests(unittest.TestCase):
                     "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
                     encoding="utf-8",
                 )
-            # Add a form-feed control character to one train document.
-            train_rows = rows["train"]
-            train_rows[0]["text"] += "\\f"
-            paths["train"].write_text(
-                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in train_rows),
+            # Add a form-feed control character to one validation document.
+            validation_rows = rows["validation"]
+            validation_rows[0]["text"] += "\f"
+            paths["validation"].write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in validation_rows),
                 encoding="utf-8",
             )
             report = audit_corpus(paths, review_samples_per_split=1)
             self.assertEqual(report["total_documents"], 3)
-            train_summary = report["splits"]["train"]
-            self.assertEqual(train_summary["control_codepoint_counts"], {"U+000C FORM FEED": 1})
+            validation_summary = report["splits"]["validation"]
+            self.assertEqual(validation_summary["control_codepoint_counts"], {"U+000C FORM FEED": 1})
             candidates = report["flagged_manual_review_candidates"]
             self.assertEqual(len(candidates), 1)
             self.assertIn("control_characters", candidates[0]["flags"])
