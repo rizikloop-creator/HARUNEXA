@@ -74,3 +74,8 @@ O relatório detalhado está em `training/LINGUISTIC_CORPUS_FINDINGS_2026-12-14.
 
 
 **Ressalva de direitos adicional:** a página primária do Wikisource consultada declara CC BY-SA 4.0 para a transcrição, enquanto o manifesto importado registra CC0-1.0 declarado pelo agregador. A obra subjacente pode ser de domínio público, mas isso não resolve por si só a licença das contribuições/transcrição. Manter `PENDING_INDEPENDENT_HUMAN_REVIEW`; reconciliar licença do agregador e licença visível em cada fonte original antes de treinamento posterior ou distribuição. Achado detalhado em `training/LINGUISTIC_CORPUS_FINDINGS_2026-12-14.md`.
+
+
+## Atualização da revisão C1 — 14/12/2026
+
+A revisão das transcrições públicas para os 64 documentos foi feita; as correspondências de C1 aparecem na camada textual publicada. A conferência visual dos fac-símiles começou, mas está apenas parcial: duas páginas da edição de *Memórias Pósthumas de Braz Cubas* foram verificadas e mostram guillemets (« ») onde a transcrição apresenta U+0093/U+0094. Isso invalida qualquer substituição global por aspas curvas Windows-1252. Não aplicar correções ainda. O relatório atualizado está em [C1_SOURCE_REVIEW_2026-12-14.md](C1_SOURCE_REVIEW_2026-12-14.md). Faltam 62 verificações visuais e recuperar o JSONL original para obter offsets exatos; manter os originais e checkpoints intocados.
