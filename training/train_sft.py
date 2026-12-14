@@ -29,7 +29,7 @@ from training.tokenizer import load_tokenizer
 IGNORE_INDEX = -100
 ALLOWED_LICENSES = {"CC0-1.0", "Public-Domain"}
 REQUIRED_FIELDS = {
-    "id", "language", "messages", "source_id", "license", "rights_status",
+    "id", "group_id", "language", "messages", "source_id", "license", "rights_status",
     "rights_evidence_url", "training_permission", "commercial_use_permission",
     "checkpoint_distribution_permission", "attribution_obligations", "review_status",
     "reviewer", "reviewed_at",
@@ -56,7 +56,7 @@ def validate_conversation(row: Any, line_number: int = 1) -> dict[str, Any]:
     missing = sorted(REQUIRED_FIELDS - row.keys())
     if missing:
         raise ValueError(prefix + "missing fields: " + ", ".join(missing))
-    for field in ("id", "source_id", "license", "rights_status", "reviewer", "reviewed_at", "attribution_obligations"):
+    for field in ("id", "group_id", "source_id", "license", "rights_status", "reviewer", "reviewed_at", "attribution_obligations"):
         if not _nonempty(row.get(field)):
             raise ValueError(prefix + f"{field} must be non-empty text")
     if row["language"] != "pt-BR":
