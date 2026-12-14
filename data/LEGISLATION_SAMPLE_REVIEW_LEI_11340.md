@@ -1,0 +1,61 @@
+# HARUNEXA — amostra documental: Lei nº 11.340/2006
+
+**Identificador:** `urn:lex:br:federal:lei:2006-08-07;11340`  
+**Tipo:** Lei federal  
+**Assinatura:** 07/08/2006  
+**Publicação original:** DOU, Seção 1, 08/08/2006, página 1  
+**Estado HARUNEXA:** `pending_version_content_rights_review`  
+**Treino / embeddings / RAG:** todos desativados.
+
+## Fontes institucionais identificadas
+
+1. **LexML — registro de descoberta:** https://www.lexml.gov.br/urn/urn:lex:br:federal:lei:2006-08-07;11340  
+   Expõe a URN, título, data, ementa, publicação original no DOU e links separados para o texto atualizado no Planalto e publicações originais na Câmara e Senado.
+2. **Câmara dos Deputados — ficha da norma:** https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-norma-pl.html  
+   A ficha distingue “Texto Atualizado (HTML)” de “Texto - Publicação Original” e aponta o DOU de 08/08/2006, Seção 1, página 1.
+3. **Imprensa Nacional — edição original do DOU:** https://imprensa2.in.gov.br/documents/20127/820311/2006-Lei%2BMaria%2Bda%2BPenha.pdf/becdd7a5-c1ea-1249-7aef-94239bfed40d?t=1575416920743&version=1.0  
+   O PDF confirma a edição nº 151, ano CXLIII, de 08/08/2006, Seção 1, e a publicação da Lei nº 11.340/2006.
+4. **Planalto — texto atualizado/consolidado:** https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11340.htm  
+   A versão atual apresenta alterações posteriores, inclusive redação de ementa dada pela Lei nº 15.212/2025. Não é intercambiável com a redação publicada em 2006.
+5. **Senado — registro da norma:** https://legis.senado.gov.br/norma/572125  
+   Identifica a lei e relaciona a publicação original no DOU.
+
+## Resultado preliminar da comparação de versões
+
+- A ficha da Câmara separa explicitamente texto atualizado e publicação original.
+- A edição do DOU confirma a publicação original em 08/08/2006.
+- O texto atual do Planalto registra alterações posteriores; a ementa contém redação dada pela Lei nº 15.212/2025 e o texto apresenta dispositivos incluídos ou alterados por leis posteriores.
+- Portanto, o corpus precisa armazenar **duas entidades documentais distintas**, ligadas pela mesma norma:
+  - `original_2006`: redação efetivamente publicada no DOU;
+  - `consolidated_current`: texto consolidado na data de captura, com referências às leis modificadoras.
+- Não usar a versão consolidada como se fosse o texto de 2006 nem misturar alterações posteriores com o documento histórico.
+
+## Auditoria preliminar
+
+| Dimensão | Resultado | Ação |
+|---|---|---|
+| Identidade | Confirmada por URN, tipo, número e data | Manter como candidata |
+| Publicação original | Referência ao DOU identificada | Extrair somente o ato, não a edição inteira |
+| Versão consolidada | Planalto e Câmara identificam alterações posteriores | Registrar separadamente e datar a captura |
+| Integridade textual | Não concluída por comparação binária/textual integral | Calcular hashes após obter arquivos oficiais separados |
+| Duplicatas | Não avaliado ainda | Comparar hash bruto e texto normalizado entre cópias da mesma versão |
+| Privacidade | O ato normativo é texto geral; o PDF da edição contém outros elementos editoriais e material fora do ato | Isolar o ato; não ingerir a edição completa |
+| Direitos | O ato oficial é uma classe promissora à luz do art. 8º, IV, da Lei 9.610/1998; layout, compilação, anexos e conteúdo de terceiros exigem análise própria | Revisão humana por versão e artefato |
+| Permissões | Nenhuma autorização concedida | Treino=false; embeddings=false; RAG=false |
+
+## Decisão
+
+**PENDENTE — NÃO APROVADO.**
+
+A identificação do ato e de suas fontes é forte o suficiente para continuar a auditoria. Ainda não temos os dois arquivos textuais isolados, hashes calculados por nós, comparação automatizada de integridade nem parecer humano de direitos. O PDF da edição completa do DOU não deve ser ingerido como corpus: a extração visível contém elementos da edição que não fazem parte do texto normativo, incluindo material editorial e anúncios.
+
+## Próximas verificações
+
+1. Obter a publicação original isolada pelo repositório oficial da Câmara ou Senado, além da referência ao DOU.
+2. Obter a versão consolidada separadamente do Planalto.
+3. Comparar os textos com tolerância apenas a diferenças de apresentação; preservar pontuação, artigos, parágrafos, incisos, alíneas, datas e notas de alteração.
+4. Calcular SHA-256 dos arquivos originais e dos textos normalizados, registrando o algoritmo e a versão do extrator.
+5. Auditar PII e conteúdo não normativo no artefato exato que seria armazenado.
+6. Encaminhar a revisão de direitos para aprovação humana documentada.
+
+**Nenhum texto integral foi incorporado ao repositório nesta etapa.**
