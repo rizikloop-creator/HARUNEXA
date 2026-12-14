@@ -8,10 +8,12 @@ on:
       - "scripts/audit_legislation_versions.py"
       - "scripts/audit_legislation_pdfs.py"
       - "scripts/archive_legal_amendment_sources.py"
+      - "scripts/extract_legal_device_texts.py"
       - "tests/test_harvest_legislation_metadata.py"
       - "tests/test_audit_legislation_versions.py"
       - "tests/test_audit_legislation_pdfs.py"
       - "tests/test_archive_legal_amendment_sources.py"
+      - "tests/test_extract_legal_device_texts.py"
       - "data/legislation_metadata_urls.txt"
       - "data/legislation_versions_lei_11340.json"
       - "data/lei_11340_amending_sources.json"
@@ -38,7 +40,7 @@ jobs:
           python -m pip install "pypdf>=5.0" "pymupdf>=1.24" "pytesseract>=0.3.10" "Pillow>=10"
       - name: Run connector and version audit tests
         run: |
-          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions tests.test_audit_legislation_pdfs tests.test_archive_legal_amendment_sources -v
+          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions tests.test_audit_legislation_pdfs tests.test_archive_legal_amendment_sources tests.test_extract_legal_device_texts -v
           python -m compileall -q scripts tests
       - name: Collect LexML metadata only
         run: |
@@ -51,6 +53,12 @@ jobs:
           python scripts/archive_legal_amendment_sources.py \
             --config data/lei_11340_amending_sources.json \
             --output-dir reports/lei-11340-amending-sources
+      - name: Extract amendment device wording with exact source offsets
+        run: |
+          python scripts/extract_legal_device_texts.py \\
+            --registry data/lei_11340_device_events.jsonl \\
+            --sources-dir reports/lei-11340-amending-sources \\
+            --output-dir reports/lei-11340-devices
       - name: Fetch and audit separate official versions
         run: |
           python scripts/audit_legislation_versions.py \
@@ -71,9 +79,16 @@ jobs:
           audit = json.loads(Path("reports/lei-11340/version-audit.json").read_text(encoding="utf-8"))
           pdf_audit = json.loads(Path("reports/lei-11340-pdf/pdf-audit.json").read_text(encoding="utf-8"))
           source_archive = json.loads(Path("reports/lei-11340-amending-sources/source-archive-manifest.json").read_text(encoding="utf-8"))
+          device_extraction = json.loads(Path("reports/lei-11340-devices/device-extraction-manifest.json").read_text(encoding="utf-8"))
           assert source_archive["sources_archived"] == 6, source_archive
           assert source_archive["sources_failed"] == 0, source_archive
           assert source_archive["all_permissions_false"] is True, source_archive
+          assert device_extraction["source_records"] == 19, device_extraction
+          assert device_extraction["records_extracted"] == 19, device_extraction
+          assert device_extraction["records_failed"] == 0, device_extraction
+          assert device_extraction["all_permissions_false"] is True, device_extraction
+          assert all(row["prior_device_text_sha256"] is None for row in device_extraction["entries"]), device_extraction
+          assert sum(row["resulting_device_text_sha256"] is not None for row in device_extraction["entries"]) == 18, device_extraction
           assert metadata["records_collected"] >= 1, metadata
           assert all(
               row["training_allowed"] is False
@@ -123,6 +138,7 @@ jobs:
           path: |
             reports/legislation-metadata.json
             reports/lei-11340-amending-sources/
+            reports/lei-11340-devices/
             reports/lei-11340/
             reports/lei-11340-pdf/
           if-no-files-found: error
