@@ -10,6 +10,8 @@ on:
       - "scripts/archive_legal_amendment_sources.py"
       - "scripts/extract_legal_device_texts.py"
       - "scripts/extract_prior_legal_device_snapshots.py"
+      - "scripts/validate_legal_device_evidence.py"
+      - "tests/test_validate_legal_device_evidence.py"
       - "tests/test_harvest_legislation_metadata.py"
       - "tests/test_audit_legislation_versions.py"
       - "tests/test_audit_legislation_pdfs.py"
@@ -42,7 +44,7 @@ jobs:
           python -m pip install "pypdf>=5.0" "pymupdf>=1.24" "pytesseract>=0.3.10" "Pillow>=10"
       - name: Run connector and version audit tests
         run: |
-          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions tests.test_audit_legislation_pdfs tests.test_archive_legal_amendment_sources tests.test_extract_legal_device_texts tests.test_extract_prior_legal_device_snapshots -v
+          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions tests.test_audit_legislation_pdfs tests.test_archive_legal_amendment_sources tests.test_extract_legal_device_texts tests.test_extract_prior_legal_device_snapshots tests.test_validate_legal_device_evidence -v
           python -m compileall -q scripts tests
       - name: Collect LexML metadata only
         run: |
@@ -73,6 +75,9 @@ jobs:
             --amending-sources-dir reports/lei-11340-amending-sources \
             --versions-dir reports/lei-11340 \
             --output reports/lei-11340-devices/prior-device-snapshots.json
+      - name: Cross-validate registry, extracted texts, prior snapshots and hashes
+        run: |
+          python scripts/validate_legal_device_evidence.py
       - name: Fetch and audit official PDF sources
         run: |
           python scripts/audit_legislation_pdfs.py \
