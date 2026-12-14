@@ -178,7 +178,7 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
         source_label = "LexML page HTML metadata fallback"
         portal_label = "LexML / Senado Federal metadata portal"
     elif host == "legis.senado.leg.br" and path.rstrip("/").startswith("/norma/"):
-        identifier = "senado:" + path.rstrip("/").rsplit("/", 1)[-1]
+        identifier = "senado:" + path.split("/norma/", 1)[1].split("/", 1)[0]
         source_label = "Senado Federal legislation page HTML metadata fallback"
         portal_label = "Senado Federal"
     else:
