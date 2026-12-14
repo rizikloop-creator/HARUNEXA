@@ -15,6 +15,7 @@ Cada linha representa uma conversa completa e revisada. Exemplo estrutural (cont
 ```json
 {
   "id": "ptbr-000001",
+  "group_id": "ptbr-topic-0001",
   "language": "pt-BR",
   "messages": [
     {"role": "user", "content": "Explique um conceito em linguagem simples."},
