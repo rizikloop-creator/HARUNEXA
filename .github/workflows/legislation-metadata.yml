@@ -55,9 +55,9 @@ jobs:
             --output-dir reports/lei-11340-amending-sources
       - name: Extract amendment device wording with exact source offsets
         run: |
-          python scripts/extract_legal_device_texts.py \\
-            --registry data/lei_11340_device_events.jsonl \\
-            --sources-dir reports/lei-11340-amending-sources \\
+          python scripts/extract_legal_device_texts.py \
+            --registry data/lei_11340_device_events.jsonl \
+            --sources-dir reports/lei-11340-amending-sources \
             --output-dir reports/lei-11340-devices
       - name: Fetch and audit separate official versions
         run: |
