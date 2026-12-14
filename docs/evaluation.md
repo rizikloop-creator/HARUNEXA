@@ -24,3 +24,19 @@ python training/benchmark.py --checkpoint checkpoints/harunexa-baseline.pt --dat
 ```
 
 O benchmark é uma medida de previsão do próximo byte. Não mede diretamente qualidade de conversa, conhecimento factual, raciocínio ou segurança. O conjunto `test` deve permanecer congelado e não pode orientar seleção de hiperparâmetros.
+
+## Avaliação de capacidades em pt-BR
+
+O conjunto inicial de fumaça está em `data/evaluation/ptbr_smoke_v1.jsonl`. Ele contém tarefas curtas de compreensão, formato de instruções, resumo, matemática, lógica, conhecimento, calibração de incerteza, resistência a instruções conflitantes, código e segurança.
+
+Gere respostas reproduzíveis para revisão humana:
+
+```bash
+python training/evaluate_tasks.py \
+  --checkpoint checkpoints/harunexa-baseline.pt \
+  --tasks data/evaluation/ptbr_smoke_v1.jsonl \
+  --output reports/ptbr-smoke.json \
+  --device auto --seed 42
+```
+
+O relatório registra SHA-256 do checkpoint e do conjunto, configuração, tokenizer, parâmetros de geração, latência por tarefa, resposta e critérios de revisão. `manual_score` fica vazio deliberadamente: não há pontuação automática nem alegação de acurácia. Um revisor deve avaliar cada resposta contra os critérios e registrar notas. O conjunto é um smoke test pequeno, não representa desempenho geral, não deve entrar no treino e não substitui um teste independente congelado.
