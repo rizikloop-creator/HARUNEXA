@@ -64,11 +64,11 @@ jobs:
 
       - name: Save a qualitative generation sample
         run: |
-          python -m training.generate \\
-            --checkpoint outputs/harunexa-machado-pilot.pt \\
-            --prompt "===== Dom Casmurro (Machado de Assis) =====\\n\\n" \\
-            --max-new-tokens 500 \\
-            --temperature 0.8 \\
+          python -m training.generate \
+            --checkpoint outputs/harunexa-machado-pilot.pt \
+            --prompt "Dom Casmurro, por Machado de Assis:" \
+            --max-new-tokens 500 \
+            --temperature 0.8 \
             --top-k 40 > outputs/harunexa-machado-pilot-generation.txt
 
       - name: Record complete training provenance
@@ -85,7 +85,9 @@ jobs:
             "initialization": "from_scratch",
             "training_data": "Machado de Assis literary corpus; actual source texts, not synthetic smoke data",
             "rights_status": "experimental pilot based on publisher-declared CC0-1.0 and public-domain source claims; independent legal review remains pending; not a commercial-use clearance",
-            "steps": 1500,
+            "steps": checkpoint_payload["step"],
+            "model_config": checkpoint_payload["model_config"],
+            "best_validation_loss": checkpoint_payload["best_validation_loss"],
             "device": "cpu",
             "python": sys.version,
             "platform": platform.platform(),
