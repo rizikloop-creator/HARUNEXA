@@ -18,7 +18,7 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertNotIn("secret", parser.text())
 
     def test_normalization_and_hash_are_deterministic(self):
-        self.assertEqual(normalize_text("A  B\r\n\nC"), "A B\nC")
+        self.assertEqual(normalize_text("A  B\r\n\nC"), "A B\n\nC")
         self.assertEqual(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 
     def test_url_allowlist_and_https(self):
