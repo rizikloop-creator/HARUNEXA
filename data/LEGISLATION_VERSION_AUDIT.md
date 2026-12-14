@@ -28,3 +28,8 @@ O script grava HTML de origem e texto extraído como artefatos de execução, al
 ## Situação
 
 A amostra continua `pending_manual_version_integrity_privacy_and_rights_review`. A coleta precisa ser executada com sucesso em CI e os artefatos examinados antes de declarar hashes ou contagens como resultados.
+
+
+## Comparação entre versões
+
+O relatório também inclui comparação par a par do texto extraído normalizado: igualdade exata, similaridade de sequência e contagens de linhas exclusivas em cada lado. A similaridade é um indicador de triagem, não uma validação jurídica; diferenças devem ser revisadas em nível de artigo e dispositivo.
