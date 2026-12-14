@@ -14,7 +14,7 @@ import torch
 
 from training.data import decode_tokens
 from training.model import HarunexaGPT, ModelConfig
-from training.tokenizer import ByteBPETokenizer
+from training.tokenizer import load_tokenizer
 
 
 def sha256_file(path: Path) -> str:
@@ -88,7 +88,7 @@ def evaluate_tasks(
     model.eval()
 
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
-    tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+    tokenizer = load_tokenizer(tokenizer_meta)
     torch.manual_seed(seed)
     random.seed(seed)
 
