@@ -132,6 +132,12 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def count_mojibake_patterns(text: str) -> int:
+    """Count common UTF-8 decoding artifacts without flagging valid Portuguese Ã accents."""
+    pattern = r"(?:Ã[¡-¿]|Â[¡-¿]|â€[™œž“”–—]|ï¿½)"
+    return len(re.findall(pattern, text))
+
+
 def privacy_signals(text: str) -> dict:
     patterns = {
         "cpf_like": r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?!\d)",
@@ -164,7 +170,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             normalized_bytes = text.encode("utf-8")
             replacement_count = decoded.count("\ufffd")
             control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
-            mojibake_count = len(re.findall(r"Ã.|Â.|â€|ï¿½", text))
+            mojibake_count = count_mojibake_patterns(text)
             senado_metadata = extract_senado_metadata(page_text, final_url) if item.get("source_portal") == "Senado Federal" else None
             entries.append({
                 "label": label,
