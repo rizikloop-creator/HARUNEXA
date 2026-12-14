@@ -66,7 +66,7 @@ def strip_amendment_wrappers(line: str) -> str:
     for pattern in (
         r'["”]\s*\(NR\)(?=\s*Art\.\s*\d+|$)',
         r'["”]\s*Art\.\s*\d+',
-        r'["”]\s*\(NR\).*,
+        r'["”]\\s*\\(NR\\).*$',
     ):
         match = re.search(pattern, text)
         if match:
