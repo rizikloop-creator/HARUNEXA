@@ -70,8 +70,8 @@ class TestLegislationVersionAudit(unittest.TestCase):
 
 
     def test_article_identifiers_include_inline_articles_and_suffix_articles(self):
-        original = "Art. 42. Texto\\n(NR) Art. 43. Texto\\n(NR) Art. 45. Texto\\nArt. 46. Fim"
-        current = "Art. 10-A. Novo\\nArt. 12-B. Novo\\nArt. 46. Fim"
+        original = "Art. 42. Texto\n(NR) Art. 43. Texto\n(NR) Art. 45. Texto\nArt. 46. Fim"
+        current = "Art. 10-A. Novo\nArt. 12-B. Novo\nArt. 46. Fim"
         self.assertEqual(article_identifiers(original), ["42", "43", "45", "46"])
         self.assertEqual(article_identifiers(current), ["10-A", "12-B", "46"])
 
