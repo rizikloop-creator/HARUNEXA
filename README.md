@@ -128,3 +128,8 @@ Os arquivos de treino e validação precisam conter texto suficiente para o cont
 ## Eficiência do treinamento BPE
 
 O treinador agrega documentos UTF-8 exatamente idênticos e preserva a multiplicidade de cada documento como peso nas frequências dos pares. Isso evita reprocessar cópias idênticas a cada merge sem alterar a ordem das merges; um teste compara o resultado com a implementação de referência anterior. O ganho depende da taxa de duplicação do corpus e não deve ser presumido para conjuntos em que quase todos os documentos são únicos. Use tokenizer_compare.py para medir o comportamento na base concreta antes de escolher o vocabulário.
+
+
+## Primeiro corpus-piloto: shortlist documental
+
+A shortlist inicial contém três edições de obras originais de Machado de Assis, com metadados individuais da Biblioteca Brasiliana Guita e José Mindlin (USP) marcando os itens como domínio público. Consulte [a revisão e as condições de aprovação](data/CORPUS_PILOT_SHORTLIST.md). **As três obras ainda estão pendentes de revisão humana; nenhuma foi aprovada, baixada ou incorporada ao corpus.** Não preencher a aprovação automaticamente.
