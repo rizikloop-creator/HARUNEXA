@@ -70,3 +70,12 @@ O parser também foi ajustado para reconhecer os artigos 43 e 45, que aparecem n
 ## Decisão de uso
 
 **PENDENTE — NÃO APROVADO.** O histórico de alterações melhora a identificação das versões, mas não aprova os arquivos para uso. Treinamento, embeddings e RAG continuam bloqueados. O PDF da Biblioteca Digital do Ministério da Justiça informa que os itens do repositório têm direitos reservados salvo indicação em contrário; sua proveniência como cópia da publicação do DOU não é autorização automática de redistribuição ou treinamento.
+
+
+## Primeira carga de eventos por dispositivo
+
+A primeira versão do registro estruturado foi publicada em `data/lei_11340_device_events.jsonl` com 19 eventos de 2025–2026. O modelo usa um registro por dispositivo afetado, não apenas um evento por lei. O caso do art. 22, § 5º é representado por dois eventos distintos: acréscimo pela Lei 15.125/2025 e revogação pela Lei 15.383/2026.
+
+A Mensagem de Veto nº 579/2026 vinculada à Lei 15.455/2026 foi associada com escopo: o veto recai sobre trecho do art. 8º do projeto relacionado ao art. 30-A da LC 150/2015, não sobre o parágrafo único acrescentado ao art. 11 da Lei 11.340/2006.
+
+Esta carga não é o diff histórico completo e ainda não contém hashes calculados por dispositivo. Esses campos só serão preenchidos após arquivamento das publicações oficiais integrais e extração verificável de cada versão. Revisão jurídica e de direitos continua pendente; permissões de treino, embeddings e RAG permanecem false.
