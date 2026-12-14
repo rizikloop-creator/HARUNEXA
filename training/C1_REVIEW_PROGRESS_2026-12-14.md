@@ -1,0 +1,71 @@
+# HARUNEXA — progresso verificável da revisão C1 e direitos
+
+**Data:** 14/12/2026  
+**Base fixada:** SHA-256 482c259095423f4baa9e916116ea5a6e41bfe318fa4b35ea6bd7b13ace2061e0  
+**Evidência:** workflow 49398432451, artefato harunexa-c1-review-evidence
+
+## Situação do lote C1
+
+A auditoria inicial contém 104 ocorrências em 64 documentos (62 no treino, 2 na validação; nenhuma no teste).
+
+| Grupo | Documentos | Ocorrências | Estado |
+|---|---:|---:|---|
+| Correspondências visuais anteriormente assistidas | 21 | 40 | aguardam segunda revisão humana independente |
+| Caso ambíguo Esaú e Jacó/XLI | 1 | 1 | HOLD; não inferir sinal ausente |
+| Sem conferência visual completa antes deste lote | 42 | 63 | revisão pendente |
+| Novo lote visual deste relatório: Memórias Póstumas/XIV | 1 | 4 | conferência visual assistida concluída; segunda revisão humana ainda pendente |
+| **Pendente após este lote** | **41** | **59** | fac-símile ainda não conferido em 41 documentos |
+| **Total** | — | **104** | contagem integral preservada |
+
+A tabela é uma atualização de progresso, não uma aprovação de correção.
+
+## Lote visual conferido: Memórias Póstumas de Brás Cubas, capítulo XIV
+
+Fonte primária de fac-símile: Memórias Pósthumas de Braz Cubas.djvu, páginas DjVu 61 e 62, correspondentes às páginas impressas 57 e 58.
+
+- [Página DjVu 61 / página impressa 57](https://pt.wikisource.org/wiki/P%C3%A1gina:Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu/61)
+- [Imagem do fac-símile, página 57](https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu/page61-1280px-Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu.jpg)
+- [Página DjVu 62 / página impressa 58](https://pt.wikisource.org/wiki/P%C3%A1gina:Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu/62)
+- [Imagem do fac-símile, página 58](https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu/page62-1280px-Mem%C3%B3rias_P%C3%B3sthumas_de_Braz_Cubas.djvu.jpg)
+
+A impressão mostra as duas ocorrências de «linda Marcella», uma na página 57 e outra na página 58. A grafia histórica da edição impressa é Marcella; o corpus tem Marcela. Esta revisão confirma apenas os quatro sinais de pontuação e não propõe modernizar nem reescrever a grafia do corpus.
+
+| Split | Documento | Offset Unicode | Offset UTF-8 | Original | Sinal impresso observado | Proposta |
+|---|---|---:|---:|---|---|---|
+| train | efda743fd3461650b5662d518b7bdc587da80e7fce723338723ff37339229b67 | 1174 | 1204 | U+0093 | « | U+00AB |
+| train | mesmo documento | 1188 | 1219 | U+0094 | » | U+00BB |
+| train | mesmo documento | 2574 | 2637 | U+0093 | « | U+00AB |
+| train | mesmo documento | 2588 | 2652 | U+0094 | » | U+00BB |
+
+**Estado:** primeira conferência visual por assistente concluída para 4/4 posições; segunda revisão humana independente pendente. Nenhuma substituição foi aplicada.
+
+## HOLD e segunda revisão
+
+- Esaú e Jacó/XLI continua em HOLD. O contexto visual disponível não permite decidir com segurança se existe sinal de fechamento na posição correspondente.
+- Os 40 casos previamente examinados continuam sem a segunda revisão humana independente registrada. Não substituir essa exigência por uma releitura do mesmo assistente.
+- Os 59 casos restantes (41 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em cinco há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
+
+## Direitos — resultado da verificação disponível
+
+A página do dataset dataseek/ptbr-books-publicos declara CC0-1.0 para o agregado, mas descreve a coleção como proveniente de fontes públicas agregadas. A página de fac-símile de Wikisource efetivamente examinada traz rodapé CC BY-SA 4.0 para a camada textual da página. A licença CC BY-SA 4.0 permite usos comerciais, mas exige atribuição e, quando aplicável, compartilhamento pela mesma licença; a adequação dessa obrigação para redistribuição dos pesos de um modelo precisa de análise jurídica específica. Não é correto converter o rótulo CC0 do agregador em aprovação automática de cada transcrição.
+
+A Lei 9.610/1998, art. 41, estabelece prazo patrimonial de 70 anos contados de 1º de janeiro do ano seguinte ao falecimento do autor. Machado de Assis faleceu em 1908, então a obra original está em domínio público no Brasil desde 1º de janeiro de 1979. Isso não libera automaticamente contribuições modernas de transcrição, edição, notas, prefácios ou condições contratuais do acervo.
+
+**Decisão operacional:** os 64 documentos continuam em PENDING_INDEPENDENT_HUMAN_REVIEW para o uso pretendido. O validador atual da HARUNEXA aceita somente CC0-1.0 ou Public-Domain e requer permissões explícitas para treinamento, uso comercial e distribuição do checkpoint, além de evidência, atribuição e revisor. A licença CC BY-SA observada não passa automaticamente pelo gate atual. Não declarar os direitos resolvidos sem análise documento a documento e decisão de revisor humano qualificado.
+
+Fontes de referência:
+- [Cartão do dataset agregado](https://huggingface.co/datasets/dataseek/ptbr-books-publicos)
+- [Termos de uso da Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use/pt)
+- [Resumo oficial CC BY-SA 4.0 em português](https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br)
+- [Lei 9.610/1998 — Planalto](https://planalto.gov.br/ccivil_03/leis/l9610.htm)
+
+## Corpus derivado e validação
+
+Ainda não foi criado corpus corrigido porque:
+1. apenas quatro posições adicionais possuem evidência visual registrada neste lote;
+2. a segunda revisão humana continua pendente para todas as quatro posições e para as 40 anteriores;
+3. o caso XLI continua em HOLD;
+4. as demais 59 posições não foram conferidas;
+5. a revisão de direitos dos 64 documentos não foi aprovada.
+
+O corpus original permanece intocado, com o hash fixado acima. Depois das aprovações, o derivado deverá ser gravado em diretório separado, com manifesto por ocorrência contendo documento, split, offset Unicode, offset UTF-8, valor original, valor substituto, página/fac-símile, evidência, revisores e hash antes/depois. A validação exigirá UTF-8 válido, zero ocorrências C1 aprovadas restantes, verificação de offsets, hashes e integridade dos splits, duplicatas e vazamento. Não usar substituição global.
