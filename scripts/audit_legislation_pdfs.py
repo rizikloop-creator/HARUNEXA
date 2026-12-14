@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 from pypdf import PdfReader, PdfWriter
 
-ALLOWED_HOSTS = {"imprensa2.in.gov.br", "www2.camara.leg.br"}
+ALLOWED_HOSTS = {"bibliotecadigital.mj.gov.br", "www2.camara.leg.br"}
 USER_AGENT = "HARUNEXA-LegislationPDFAudit/0.1"
 MAX_BYTES = 12_000_000
 
@@ -25,7 +25,7 @@ def sha256(data: bytes) -> str:
 
 def allowed_url(url: str) -> bool:
     parsed = urlparse(url)
-    return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and not parsed.username and not parsed.password
+    return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and parsed.port in (None, 443) and not parsed.username and not parsed.password
 
 
 def fetch_pdf(url: str) -> tuple[bytes, str]:
@@ -150,21 +150,26 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
             })
     cross_format_comparisons = []
     if html_dir is not None:
-        html_label = "updated_camara_current"
-        html_path = html_dir / f"{html_label}.extracted.txt"
-        if html_path.exists():
-            html_text = html_path.read_text(encoding="utf-8").strip()
-            for entry in entries:
-                if entry["label"] == "updated_camara_current_pdf":
-                    pdf_text = (output_dir / f"{entry['label']}.act.txt").read_text(encoding="utf-8").strip()
-                    cross_format_comparisons.append({
-                        "html_label": html_label,
-                        "pdf_label": entry["label"],
-                        "html_normalized_text_sha256": sha256(html_text.encode("utf-8")),
-                        "pdf_normalized_text_sha256": entry["act_text_sha256"],
-                        "exact_text_match": html_text == pdf_text,
-                        "token_multiset_jaccard_similarity": round(token_multiset_jaccard(html_text, pdf_text), 6),
-                    })
+        html_labels_by_pdf = {
+            "updated_camara_current_pdf": "updated_camara_current",
+            "original_dou_2006_pdf": "original_senado_copy",
+        }
+        for entry in entries:
+            html_label = html_labels_by_pdf.get(entry["label"])
+            if not html_label:
+                continue
+            html_path = html_dir / f"{html_label}.extracted.txt"
+            if html_path.exists():
+                html_text = html_path.read_text(encoding="utf-8").strip()
+                pdf_text = (output_dir / f"{entry['label']}.act.txt").read_text(encoding="utf-8").strip()
+                cross_format_comparisons.append({
+                    "html_label": html_label,
+                    "pdf_label": entry["label"],
+                    "html_normalized_text_sha256": sha256(html_text.encode("utf-8")),
+                    "pdf_normalized_text_sha256": entry["act_text_sha256"],
+                    "exact_text_match": html_text == pdf_text,
+                    "token_multiset_jaccard_similarity": round(token_multiset_jaccard(html_text, pdf_text), 6),
+                })
     report = {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
