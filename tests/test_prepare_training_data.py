@@ -28,6 +28,21 @@ def make_text() -> str:
         "A comparação de qualidade inclui coerência, precisão, gramática e respeito às instruções.",
         "Nenhuma declaração de licença substitui a verificação dos direitos da obra e da edição.",
         "Quando faltam evidências, o registro permanece bloqueado até uma revisão independente.",
+        "O catálogo descreve a procedência de cada item e identifica a versão consultada.",
+        "Uma equipe diferente verifica os metadados antes de liberar qualquer documento.",
+        "A organização dos arquivos mantém os identificadores estáveis durante a preparação.",
+        "O relatório registra quantidades aceitas, recusadas e encaminhadas para análise humana.",
+        "As cópias derivadas recebem um hash próprio e apontam para o original preservado.",
+        "A revisão editorial distingue erros de digitalização das características legítimas da época.",
+        "O sistema separa textos explicativos, narrativas, diálogos e materiais de referência.",
+        "Os responsáveis documentam todas as alterações para permitir uma auditoria posterior.",
+        "A equipe compara os resultados com amostras reservadas que nunca foram usadas no ajuste.",
+        "A curadoria evita misturar documentos de origem incerta com materiais autorizados.",
+        "Cada conjunto precisa de objetivos claros e critérios definidos antes da ingestão.",
+        "Os metadados regionais não devem ser inferidos apenas pela língua declarada na fonte.",
+        "Uma obra antiga pode conter expressões diferentes das usadas no português atual.",
+        "As decisões de preparação devem conservar o contexto histórico e a autoria original.",
+        "O material de validação mede generalização e permanece separado do material de treino.",
     ]
     return " ".join(sentences)
 
