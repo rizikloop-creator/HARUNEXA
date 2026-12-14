@@ -143,3 +143,11 @@ Foram localizados para inspeção individual: Memórias póstumas de Brás Cubas
 - Revisão HARUNEXA: [PROJECT_GUTENBERG_SOURCE_REVIEW.md](PROJECT_GUTENBERG_SOURCE_REVIEW.md)
 
 **Estado:** 0 eBooks aprovados; qualquer uso depende de confirmar a lei brasileira, a obra/edição exata, os termos da transcrição e a separação de elementos editoriais.
+
+### Atualização de gates de uso comercial e pesos (14/12/2026)
+
+A revisão das condições oficiais da BBM/USP identificou aviso de uso não comercial e restrição à republicação sem autorização expressa nos arquivos da Brasiliana Digital; as normas institucionais também exigem autorização formal para uso comercial de reproduções. A shortlist BBM está, portanto, em HOLD para o uso pretendido pela HARUNEXA até resposta escrita. O campo “Domínio Público” da obra original não resolve as condições aplicáveis ao objeto digital.
+
+O Project Gutenberg também não é uma licença global simples: seus termos distinguem texto subjacente, licença/marca e redistribuição, e exigem que usuários fora dos EUA verifiquem a legislação local. Continua sem nenhum eBook aprovado.
+
+A prioridade operacional passa a ser o recorte DOU/INLABS, porque os textos que forem efetivamente atos oficiais podem enquadrar-se no art. 8º, IV, da Lei 9.610/1998. Isso não libera automaticamente matérias com conteúdo de terceiros nem resolve privacidade, qualidade ou a situação do conjunto de dados. O snapshot auditado continua com 0 registros aprovados; os candidatos automáticos precisam de revisão por registro e amostras humanas. Nenhum dado deve ser importado para treino até a conclusão dessas etapas.
