@@ -61,6 +61,7 @@ class PdfAuditTests(unittest.TestCase):
 
         self.assertEqual(report["sampled_page_numbers"], [1, 3, 5])
         self.assertEqual(report["page_count"], 5)
+        self.assertNotIn("source_path", report)
         self.assertEqual(report["empty_pages"], 1)
         self.assertEqual(report["pages"][0]["page_index_zero_based"], 0)
         self.assertEqual(report["pages"][0]["snippet"], "A" * 20)
