@@ -12,6 +12,7 @@ from pathlib import Path
 
 import torch
 
+from training.chat_format import format_prompt
 from training.data import decode_tokens
 from training.model import HarunexaGPT, ModelConfig
 from training.tokenizer import load_tokenizer
@@ -94,10 +95,13 @@ def evaluate_tasks(
 
     results = []
     for task in tasks:
+        # Match the exact conversation prefix used by SFT training.
+        # A bare question would evaluate the SFT checkpoint out of format.
+        formatted_prompt = format_prompt([{"role": "user", "content": task["prompt"]}])
         prompt_tokens = (
-            tokenizer.encode(task["prompt"], add_eos=False)
+            tokenizer.encode(formatted_prompt, add_eos=False)
             if tokenizer is not None
-            else [byte + 1 for byte in task["prompt"].encode("utf-8")]
+            else [byte + 1 for byte in formatted_prompt.encode("utf-8")]
         )
         if not prompt_tokens:
             raise ValueError(f"task {task['id']} has an empty encoded prompt")
@@ -143,6 +147,7 @@ def evaluate_tasks(
         },
         "task_count": len(results),
         "results": results,
+        "prompt_format": "training.chat_format.format_prompt; canonical system prompt plus one user message",
         "evaluation_policy": (
             "Outputs are unscored. A human reviewer must score each task against review_criteria. "
             "This smoke set is not a representative test set and must not be used as training data."
