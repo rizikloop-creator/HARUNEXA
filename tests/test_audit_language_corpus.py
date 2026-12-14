@@ -52,11 +52,11 @@ class LanguageCorpusAuditTests(unittest.TestCase):
             report = audit_corpus(paths, review_samples_per_split=1)
             self.assertEqual(report["total_documents"], 3)
             validation_summary = report["splits"]["validation"]
-            self.assertEqual(validation_summary["control_codepoint_counts"], {"U+000C FORM FEED": 1})
+            self.assertEqual(validation_summary["control_codepoint_counts"], {"U+000C UNNAMED": 1})
             candidates = report["flagged_manual_review_candidates"]
             self.assertEqual(len(candidates), 1)
             self.assertIn("control_characters", candidates[0]["flags"])
-            self.assertIn("U+000C FORM FEED", candidates[0]["control_codepoints"])
+            self.assertIn("U+000C UNNAMED", candidates[0]["control_codepoints"])
             self.assertEqual(report["cross_split_exact_duplicate_content_count"], 1)
             self.assertEqual(len(report["manual_review_candidates"]), 3)
             self.assertEqual(report["decision"], "manual_language_and_source_review_required")
