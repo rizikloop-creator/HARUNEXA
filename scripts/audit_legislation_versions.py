@@ -284,6 +284,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
         "errors": errors,
         "exact_normalized_text_duplicate_groups": duplicate_groups,
         "pairwise_version_comparisons": pairwise_comparisons,
+        "article_structure_comparison": article_structure_comparison,
         "integrity_summary": {
             "sources_requested": len(config["versions"]),
             "sources_fetched": len(entries),
