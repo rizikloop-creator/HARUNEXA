@@ -84,3 +84,17 @@ A licença CC0 declarada pelo publicador é relevante, mas não elimina o dever 
 ### BC-TEXTO sample audit
 
 The UEL catalogue is a candidate source, not an approved corpus. See [the dedicated review](BC_TEXTO_SOURCE_REVIEW.md) for the institutional claims, the catalogue snapshot discrepancy, and the 50-record audit. All 50 sampled entries still require manual review; none were cleared for training or embeddings. Keep per-document approval mandatory.
+
+
+### Corpus Carolina (USP/C4AI) — revisão documental em 13/12/2026
+
+O Corpus Carolina é a candidata prioritária para triagem por documento por ser PT-BR contemporâneo e expor metadados TEI com procedência e licença de origem. O cartão atual identifica a versão v2.0.1 e as taxonomias dat, jud, leg, pub, soc, uni e wik. A licença CC BY 4.0 identificada na página do dataset cobre os cabeçalhos do Corpus Carolina; os textos subjacentes mantêm licenças múltiplas e precisam ser revisados individualmente. O campo TEI de licença tem URL de origem, e o campo availability registra a condição de acesso.
+
+A categoria pub no quadro do cartão tem 26 instâncias (~4,5 MB), mas o nome da categoria não é autorização jurídica. A coleção v1.2 contém exemplos dentro dessa taxonomia com CC BY-NC e CC BY-SA, além de CC0 e declarações de domínio público. Portanto, o filtro HARUNEXA continua limitado a CC0-1.0 e Public-Domain, com revisão humana para cada item; nenhuma obra foi aprovada nesta pesquisa.
+
+- Cartão oficial: https://huggingface.co/datasets/carolina-c4ai/corpus-carolina
+- Termos e versões: https://sites.usp.br/corpuscarolina/corpus/
+- Coleção v1.2 com licenças por registro: https://corpuscarolina.ime.usp.br/pt-br/corpus/1_2_Ada/collection
+- Auditoria e plano: [CAROLINA_SOURCE_REVIEW.md](CAROLINA_SOURCE_REVIEW.md)
+
+O script scripts/audit_carolina_metadata.py analisa somente o campo meta de JSONL local, ignora o texto, não baixa a coleção e nunca autoriza treino ou embeddings. A página oficial recomenda observar as licenças específicas de cada documento. O contato lavihd@usp.br foi identificado como ponto de contato no cartão; nenhum pedido de esclarecimento é considerado enviado.
