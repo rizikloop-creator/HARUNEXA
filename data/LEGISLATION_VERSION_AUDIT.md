@@ -62,3 +62,8 @@ A coleta HTML anterior foi concluída com três páginas oficiais, sem falhas e 
 ### Ajuste da fonte original do DOU
 
 O endpoint legado de PDF hospedado em `imprensa2.in.gov.br` falhou na resolução DNS no runner do GitHub. Não tratamos essa falha como coleta concluída. A fonte original foi substituída no pipeline pelo visualizador oficial da Imprensa Nacional (`pesquisa.in.gov.br`) para a página 1 do DOU de 08/08/2006, que é a página indicada na ficha da norma. A versão atual consolidada continua obtida como PDF oficial da Câmara. A coleta do DOU por esse visualizador precisa passar no CI; se a página não expuser o texto no HTML bruto, a publicação original continuará pendente até encontrarmos um endpoint oficial estável.
+
+
+### Resultado da tentativa de capturar a página do DOU
+
+A página de consulta do DOU em `pesquisa.in.gov.br` respondeu sem texto extraível no HTML bruto do runner. Por isso, ela não é usada como fonte de texto neste pipeline. O registro oficial do DOU continua como evidência de proveniência, enquanto a cópia do texto original é obtida da página institucional da Câmara, conferida pela publicação do Senado. O PDF original da edição do DOU não foi obtido: o host legado `imprensa2.in.gov.br` falhou por DNS. O único PDF efetivamente coletado nesta etapa é o PDF oficial do texto consolidado da Câmara. Não declarar que há um PDF original separado enquanto não houver download verificável.
