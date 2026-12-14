@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/rizikloop-creator/HARUNEXA/main/data/LEGAL_DEVICE_REGISTRY.schema.json",
+  "title": "HARUNEXA Legal Device Event",
+  "description": "One auditable event affecting one specific provision of a legal instrument. This schema records evidence; it does not determine legal validity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "target_law",
+    "device",
+    "event",
+    "status",
+    "hashes",
+    "verification",
+    "veto",
+    "revocation",
+    "permissions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "record_id": {
+      "type": "string",
+      "pattern": "^HNX-[A-Z0-9-]+$"
+    },
+    "target_law": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "urn",
+        "title",
+        "number",
+        "year"
+      ],
+      "properties": {
+        "urn": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1900
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "article",
+        "paragraph",
+        "inciso",
+        "alinea",
+        "item",
+        "stable_key"
+      ],
+      "properties": {
+        "article": {
+          "type": "string",
+          "minLength": 1
+        },
+        "paragraph": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inciso": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "alinea": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stable_key": {
+          "type": "string",
+          "pattern": "^art-[0-9]+[a-z0-9-]*"
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_type",
+        "operation",
+        "amending_norm",
+        "publication",
+        "effectivity",
+        "summary",
+        "related_event_ids"
+      ],
+      "properties": {
+        "event_type": {
+          "enum": [
+            "addition",
+            "amendment",
+            "repeal",
+            "veto",
+            "regulation",
+            "judicial_interpretation"
+          ]
+        },
+        "operation": {
+          "enum": [
+            "insert",
+            "replace",
+            "revoke",
+            "veto",
+            "regulate",
+            "interpret"
+          ]
+        },
+        "amending_norm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "number",
+            "year",
+            "promulgation_date",
+            "official_text_url"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "lei",
+                "decreto",
+                "decreto-lei",
+                "acordao",
+                "emenda",
+                "other"
+              ]
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "year": {
+              "type": "integer",
+              "minimum": 1900
+            },
+            "promulgation_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "official_text_url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gazette",
+            "section",
+            "publication_date",
+            "issue",
+            "page",
+            "column",
+            "senado_index_url"
+          ],
+          "properties": {
+            "gazette": {
+              "const": "Diário Oficial da União"
+            },
+            "section": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "publication_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "issue": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "page": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "column": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "senado_index_url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "effectivity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "date",
+            "basis"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "confirmed_from_amending_text",
+                "metadata_only",
+                "unknown",
+                "not_applicable"
+              ]
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "basis": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "related_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "status": {
+      "const": "pending_human_review"
+    },
+    "hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_artifact_sha256",
+        "prior_device_text_sha256",
+        "resulting_device_text_sha256",
+        "canonicalization",
+        "hash_status"
+      ],
+      "properties": {
+        "source_artifact_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "prior_device_text_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resulting_device_text_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "canonicalization": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hash_status": {
+          "enum": [
+            "pending_source_archive",
+            "pending_device_extraction",
+            "computed_and_verified"
+          ]
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_text_status",
+        "source_archived",
+        "publication_checked",
+        "legal_review_status",
+        "rights_review_status",
+        "reviewer",
+        "reviewed_at"
+      ],
+      "properties": {
+        "source_text_status": {
+          "enum": [
+            "official_full_text_inspected",
+            "official_index_only",
+            "not_checked"
+          ]
+        },
+        "source_archived": {
+          "type": "boolean"
+        },
+        "publication_checked": {
+          "type": "boolean"
+        },
+        "legal_review_status": {
+          "enum": [
+            "not_started",
+            "in_progress",
+            "approved",
+            "rejected"
+          ]
+        },
+        "rights_review_status": {
+          "enum": [
+            "not_started",
+            "in_progress",
+            "approved",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "veto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "message_url",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "none_identified_for_device",
+            "vetoed_device",
+            "partial_veto_other_device_in_amending_norm",
+            "unknown"
+          ]
+        },
+        "message_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "revocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "effective_date",
+        "source_url",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_applicable",
+            "revoked_by_this_event",
+            "revocation_status_unknown"
+          ]
+        },
+        "effective_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "source_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "training_allowed",
+        "embedding_allowed",
+        "rag_allowed"
+      ],
+      "properties": {
+        "training_allowed": {
+          "const": false
+        },
+        "embedding_allowed": {
+          "const": false
+        },
+        "rag_allowed": {
+          "const": false
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}
