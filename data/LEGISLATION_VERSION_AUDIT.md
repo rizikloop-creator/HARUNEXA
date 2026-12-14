@@ -32,7 +32,7 @@ A amostra continua `pending_manual_version_integrity_privacy_and_rights_review`.
 
 ## Comparação entre versões
 
-O relatório também inclui comparação par a par do texto extraído normalizado: igualdade exata, similaridade de sequência e contagens de linhas exclusivas em cada lado. A similaridade é um indicador de triagem, não uma validação jurídica; diferenças devem ser revisadas em nível de artigo e dispositivo.
+O relatório também inclui comparação par a par do texto extraído normalizado: igualdade exata, similaridade Jaccard de conjuntos de linhas e contagens de linhas exclusivas em cada lado. A similaridade é um indicador de triagem, não uma validação jurídica; diferenças devem ser revisadas em nível de artigo e dispositivo.
 
 
 ## Metadados do Senado e LexML
