@@ -58,3 +58,16 @@ O status “Domínio Público” exibido no catálogo é evidência por item, n�
 5. só então executar scripts/validate_rights_registry.py e a preparação de corpus.
 
 A HARUNEXA não deve preencher a aprovação em nome do revisor. Por isso, esta shortlist não cria allowlist, não cria JSONL de treino e não autoriza o download automático. O piloto recomendado é limitado a estas três edições, após a revisão, com extração de texto e inspeção de amostras. Separar treino/validação/teste por obra, nunca por trecho aleatório da mesma obra.
+
+## Atualização de compatibilidade de uso (14/12/2026)
+
+**Decisão atual: HOLD para treinamento comercial e distribuição de checkpoint.** A página oficial “Orientações para o uso” da Brasiliana Digital, anexada ao PDF digitalizado, estabelece uso da obra apenas para fins não comerciais e pede que o conteúdo não seja republicado na internet sem autorização expressa. As normas oficiais da BBM também dizem que uso comercial de reprodução exige formalização de pedido e autorização da Direção.
+
+Isso conflita com o requisito atual da HARUNEXA de comprovar explicitamente uso comercial e distribuição dos pesos derivados. A marcação “Domínio Público” nos registros sustenta a triagem sobre a obra original, mas não resolve sozinha as condições de reprodução/uso do objeto digital e seus arquivos. Portanto, as três edições não podem ser consideradas aprovadas nem baixadas pelo importador para o uso pretendido enquanto a BBM não esclarecer por escrito se autoriza download local, extração textual, pré-treinamento, eventual uso comercial do modelo e distribuição dos pesos.
+
+Fontes oficiais:
+- Orientações da Brasiliana Digital reproduzidas nos próprios PDFs.
+- Normas e Funcionamento da BBM, seção 4.2: https://bibliotecamindlin.usp.br/pt-br/normas-e-funcionamento/
+- Lei 9.610/1998, arts. 8º, 14, 22, 28, 29 e 41: https://www.gov.br/propriedade-intelectual/pt-br/legislacao/direitos-autorais/legislacao-nacional/lei-9610.pdf
+
+Não confundir domínio público da obra original com autorização irrestrita sobre a reprodução digital, imagens, elementos editoriais ou condições contratuais do repositório. A shortlist fica preservada como documentação bibliográfica, mas não é o caminho ativo de ingestão até esclarecimento institucional.
