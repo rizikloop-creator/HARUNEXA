@@ -74,3 +74,24 @@ A página de consulta do DOU em `pesquisa.in.gov.br` respondeu sem texto extraí
 Na execução bem-sucedida de 14/12/2026, o PDF oficial consolidado da Câmara (16 páginas) foi baixado e teve o início e a assinatura do ato localizados. O SHA-256 do PDF de origem é `a16edc730007e87e3a1661f7d3db6d689744d638fa361debdb1fdfe574bc8002`; o SHA-256 do texto isolado é `c2a8bd2586801f7de72e352af95b168ea917f41b7f38a584a2b8a125189e1e54`. O texto extraído do PDF e o texto consolidado HTML não são byte a byte idênticos após normalização, mas tiveram Jaccard de multiconjunto de palavras igual a `1.0`, indicando mesmas ocorrências de tokens apesar de diferenças de quebra/estrutura. Essa métrica não substitui comparação artigo por artigo.
 
 O manifesto persistente de hashes está em `data/LEGISLATION_11340_HASH_MANIFEST.tsv`. A publicação original está representada por HTML oficial da Câmara e cópia de conferência do Senado. O PDF original da edição DOU não foi obtido devido à indisponibilidade DNS do host legado; não o tratamos como baixado. A consulta dinâmica do DOU também não entregou texto extraível no runner. O DOU continua como referência de publicação, não como arquivo binário validado nesta execução.
+
+
+## Fonte alternativa institucional do PDF original do DOU — 14/12/2026
+
+Foi encontrada uma cópia PDF de quatro páginas na Biblioteca Digital do Ministério da Justiça e Segurança Pública:
+- Registro bibliográfico: https://bibliotecadigital.mj.gov.br/handle/1/1399
+- Arquivo: https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf
+- O registro identifica publicação em 08/08/2006, Diário Oficial da União, Seção 1, página 1.
+- A extração do PDF confirma o cabeçalho do DOU, ano CXLIII, nº 151, e o texto da Lei nº 11.340/2006. O ato se encerra na página impressa 4; a página também contém o início de outro ato após a assinatura da Lei 11.340. Portanto, o pipeline deve isolar apenas o texto da lei e não tratar as quatro páginas como um corpus homogêneo.
+
+**Ressalva de direitos:** o registro da Biblioteca Digital informa que os itens do repositório são protegidos por copyright, salvo indicação em contrário. O arquivo serve como cópia institucional de conferência da publicação oficial; isso não concede automaticamente permissão de redistribuição, treinamento ou embeddings. A revisão de direitos continua obrigatória.
+
+O pipeline agora inclui essa URL em allowlist HTTPS restrita e calcula hash do PDF bruto e do texto isolado. Também compara a extração do PDF original com a publicação HTML original do Senado, além da comparação HTML/PDF do texto consolidado da Câmara. A execução do workflow atualizado precisa confirmar o download e os valores de hash antes de registrar resultados.
+
+## Comparação estrutural dos artigos
+
+O parser de marcadores foi corrigido para reconhecer artigos que aparecem na mesma linha após o fechamento de redações alteradas, como os artigos 43 e 45 na extração da Câmara. Foi adicionado um mapa de identificadores únicos de artigos entre a cópia original do Senado e a consolidação atual da Câmara. O relatório distingue artigos mantidos, adicionados e ausentes; isso é apenas comparação estrutural e não determina revogação, vigência ou efeito jurídico.
+
+A execução anterior registrou Jaccard de multiconjunto de palavras de 1,000000 entre a publicação original da Câmara e a cópia original do Senado (4.103 ocorrências compartilhadas). Os hashes normalizados são diferentes por layout e extração; portanto, não são duplicatas exatas. Entre o texto original da Câmara e o consolidado atual, o Jaccard de multiconjunto foi 0,572088. O consolidado HTML e PDF tiveram Jaccard 1,000000.
+
+**Todas as permissões permanecem false.** O arquivo da Biblioteca Digital e os textos oficiais continuam pendentes de revisão humana de integridade, privacidade e direitos.
