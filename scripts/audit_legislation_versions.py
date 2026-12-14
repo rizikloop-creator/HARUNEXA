@@ -113,6 +113,19 @@ def extract_act_text(page_text: str) -> tuple[str, bool, bool]:
     return normalize_text(tail), True, False
 
 
+
+def article_identifiers(text: str) -> list[str]:
+    """Return unique article identifiers for this law, including inline Art. 43/45."""
+    matches = re.findall(
+        r"(?:^|\\n|\\(NR\\)\\s*)Art\\.\\s*(\\d+(?:-[A-Z])?)\\s*[º°o.]?",
+        text,
+        re.MULTILINE,
+    )
+    identifiers = {value for value in matches if int(value.split("-")[0]) <= 46}
+    return sorted(identifiers, key=lambda value: (int(value.split("-")[0]), value))
+
+
+
 def extract_senado_metadata(page_text: str, source_url: str) -> dict | None:
     heading = re.search(
         r"LEI\s*N[º°o]\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
@@ -245,6 +258,22 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
     for entry in entries:
         by_hash.setdefault(entry["normalized_text_sha256"], []).append(entry["label"])
     duplicate_groups = [labels for labels in by_hash.values() if len(labels) > 1]
+    original_entry = next((x for x in entries if x["label"] == "original_senado_copy"), None)
+    current_entry = next((x for x in entries if x["label"] == "updated_camara_current"), None)
+    article_structure_comparison = None
+    if original_entry and current_entry:
+        original_ids = set(original_entry["article_identifiers"])
+        current_ids = set(current_entry["article_identifiers"])
+        article_structure_comparison = {
+            "baseline_original_label": original_entry["label"],
+            "current_consolidated_label": current_entry["label"],
+            "original_article_identifiers": sorted(original_ids, key=lambda value: (int(value.split("-")[0]), value)),
+            "current_article_identifiers": sorted(current_ids, key=lambda value: (int(value.split("-")[0]), value)),
+            "retained_article_identifiers": sorted(original_ids & current_ids, key=lambda value: (int(value.split("-")[0]), value)),
+            "added_article_identifiers": sorted(current_ids - original_ids, key=lambda value: (int(value.split("-")[0]), value)),
+            "missing_article_identifiers": sorted(original_ids - current_ids, key=lambda value: (int(value.split("-")[0]), value)),
+            "note": "Structural marker comparison only; does not determine legal effect, revocation, or whether provisions remain in force.",
+        }
     return {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
