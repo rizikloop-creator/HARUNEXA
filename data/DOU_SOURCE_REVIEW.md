@@ -48,6 +48,16 @@ Este recorte tem valor como **complemento formal/jurídico-administrativo**. Nã
 
 A avaliação pt-BR de 30 tarefas continua congelada e fora do treinamento.
 
+
+## 6. Ferramentas de auditoria preparadas
+
+- `scripts/audit_dou_records.py`: varre um JSONL exportado, detecta sinalizadores de privacidade/qualidade e problemas de origem sem gravar o corpo das matérias no relatório.
+- `scripts/fetch_and_audit_dou.py`: baixa somente o Parquet fixado, valida tamanho, SHA-256 e total de linhas, cria JSONL temporário dentro de diretório temporário e gera o relatório sem texto.
+- `notebooks/harunexa_dou_source_audit.ipynb`: execução pelo Google Colab.
+- `.github/workflows/dou-source-audit.yml`: execução manual pelo GitHub Actions, com relatório como artefato temporário de 14 dias.
+
+Essas ferramentas não preenchem o registro de direitos e não marcam documentos como aprovados. O primeiro relatório precisa ser analisado por humano antes de qualquer importação.
+
 ## 5. Condições antes de aprovar
 
 - Fixar o snapshot e verificar hash do Parquet antes de ler os dados.
