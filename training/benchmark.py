@@ -13,6 +13,7 @@ import torch
 import torch.nn.functional as F
 
 from training.data import load_token_stream
+from training.tokenizer import ByteBPETokenizer
 from training.model import HarunexaGPT, ModelConfig
 
 
@@ -89,13 +90,16 @@ def main() -> None:
         config = ModelConfig(**checkpoint["model_config"])
         model = HarunexaGPT(config).to(device)
         model.load_state_dict(checkpoint["model_state_dict"])
-        tokens = torch.tensor(load_token_stream(args.data), dtype=torch.long)
+        tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
+        tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+        tokens = torch.tensor(load_token_stream(args.data, tokenizer), dtype=torch.long)
         metrics = benchmark(model, tokens, device)
     except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
         parser.error(f"benchmark failed: {exc}")
 
     report = {
-        "benchmark": "harunexa-byte-stream-v1",
+        "benchmark": "harunexa-token-stream-v2",
+        "tokenizer_type": checkpoint.get("tokenizer", {}).get("type", "utf8-byte"),
         "checkpoint_sha256": sha256_file(args.checkpoint),
         "data_sha256": sha256_file(args.data),
         "checkpoint_step": checkpoint.get("step"),
