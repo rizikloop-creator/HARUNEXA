@@ -17,5 +17,19 @@
       "url": "https://legis.senado.leg.br/norma/572125/publicacao/15732035",
       "source_portal": "Senado Federal"
     }
+  ],
+  "pdf_versions": [
+    {
+      "label": "original_dou_2006_pdf",
+      "version_kind": "original_dou_publication_issue",
+      "url": "https://imprensa2.in.gov.br/documents/20127/820311/2006-Lei%2BMaria%2Bda%2BPenha.pdf/becdd7a5-c1ea-1249-7aef-94239bfed40d?t=1575416920743&version=1.0",
+      "source_portal": "Imprensa Nacional"
+    },
+    {
+      "label": "updated_camara_current_pdf",
+      "version_kind": "current_consolidated_text",
+      "url": "https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-normaatualizada-pl.pdf",
+      "source_portal": "Câmara dos Deputados"
+    }
   ]
 }
