@@ -94,12 +94,14 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--warmup-steps", type=int, default=0, help="Linear learning-rate warmup steps")
+    parser.add_argument("--min-learning-rate", type=float, default=0.0, help="Cosine-decay floor learning rate")
     parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--eval-batches", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda or mps")
-    parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="byte")
+    parser.add_argument("--tokenizer", choices=("byte", "bpe", "fast-bpe"), default="byte", help="byte, legacy Python BPE, or fast Rust-backed byte-level BPE")
     parser.add_argument("--tokenizer-vocab-size", type=int, default=2048)
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     args = parser.parse_args()
@@ -108,6 +110,10 @@ def main() -> None:
         parser.error("steps, batch-size, eval-interval and eval-batches must be positive")
     if args.learning_rate <= 0:
         parser.error("learning-rate must be positive")
+    if args.warmup_steps < 0 or args.warmup_steps >= args.steps:
+        parser.error("warmup-steps must be non-negative and smaller than steps")
+    if args.min_learning_rate < 0 or args.min_learning_rate > args.learning_rate:
+        parser.error("min-learning-rate must be between zero and learning-rate")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -116,15 +122,24 @@ def main() -> None:
 
     device = choose_device(args.device)
     tokenizer = None
-    if args.tokenizer == "bpe":
+    if args.tokenizer in {"bpe", "fast-bpe"}:
         if args.tokenizer_vocab_size < VOCAB_SIZE or args.tokenizer_min_frequency < 2:
             parser.error("BPE vocab size must be >= 257 and min frequency >= 2")
-        # Learn merges only from the training split to avoid validation leakage.
-        tokenizer = ByteBPETokenizer.train(
-            load_texts(args.train),
-            vocab_size=args.tokenizer_vocab_size,
-            min_frequency=args.tokenizer_min_frequency,
-        )
+        # Learn tokenizer only from the training split to avoid validation leakage.
+        training_texts = load_texts(args.train)
+        if args.tokenizer == "fast-bpe":
+            from training.fast_tokenizer import FastByteBPETokenizer
+            tokenizer = FastByteBPETokenizer.train(
+                training_texts,
+                vocab_size=args.tokenizer_vocab_size,
+                min_frequency=args.tokenizer_min_frequency,
+            )
+        else:
+            tokenizer = ByteBPETokenizer.train(
+                training_texts,
+                vocab_size=args.tokenizer_vocab_size,
+                min_frequency=args.tokenizer_min_frequency,
+            )
         tokenizer_path = args.output.with_suffix(".tokenizer.json")
         tokenizer.save(tokenizer_path)
         vocab_size = tokenizer.vocab_size
@@ -170,6 +185,15 @@ def main() -> None:
     best_validation = math.inf
     with metrics_path.open("w", encoding="utf-8") as metrics_file:
         for step in range(1, args.steps + 1):
+            if args.warmup_steps and step <= args.warmup_steps:
+                current_lr = args.learning_rate * step / args.warmup_steps
+            else:
+                decay_steps = max(1, args.steps - args.warmup_steps)
+                progress = min(1.0, max(0.0, (step - args.warmup_steps) / decay_steps))
+                cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+                current_lr = args.min_learning_rate + (args.learning_rate - args.min_learning_rate) * cosine
+            for parameter_group in optimizer.param_groups:
+                parameter_group["lr"] = current_lr
             x, y = sample_batch(train_tokens, args.batch_size, args.block_size, device)
             _, loss = model(x, y)
             optimizer.zero_grad(set_to_none=True)
@@ -188,6 +212,7 @@ def main() -> None:
                     "validation_loss": scores["validation"],
                     "validation_perplexity": math.exp(min(scores["validation"], 20)),
                     "elapsed_seconds": round(time.time() - started, 2),
+                    "learning_rate": current_lr,
                 }
                 metrics_file.write(json.dumps(record) + "\n")
                 metrics_file.flush()
@@ -208,7 +233,8 @@ def main() -> None:
                             "output": str(args.output), "steps": args.steps,
                             "batch_size": args.batch_size, "block_size": args.block_size,
                             "layers": args.layers, "heads": args.heads, "width": args.width,
-                            "dropout": args.dropout, "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
+                            "dropout": args.dropout, "learning_rate": args.learning_rate, "warmup_steps": args.warmup_steps,
+                            "min_learning_rate": args.min_learning_rate, "weight_decay": args.weight_decay,
                             "eval_interval": args.eval_interval, "eval_batches": args.eval_batches,
                             "seed": args.seed, "device": str(device),
                             "tokenizer": args.tokenizer,

@@ -153,3 +153,17 @@ class ByteBPETokenizer:
     @classmethod
     def load(cls, path: Path) -> "ByteBPETokenizer":
         return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+
+
+
+def load_tokenizer(data: dict):
+    """Load a checkpoint tokenizer while preserving byte-level legacy compatibility."""
+    tokenizer_type = data.get("type", "utf8-byte")
+    if tokenizer_type == "utf8-byte":
+        return None
+    if tokenizer_type == "byte-bpe":
+        return ByteBPETokenizer.from_dict(data)
+    if tokenizer_type == "fast-byte-bpe":
+        from training.fast_tokenizer import FastByteBPETokenizer
+        return FastByteBPETokenizer.from_dict(data)
+    raise ValueError(f"unsupported checkpoint tokenizer type: {tokenizer_type}")

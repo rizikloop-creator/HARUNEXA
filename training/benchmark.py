@@ -12,8 +12,8 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from training.data import load_token_stream
-from training.tokenizer import ByteBPETokenizer
+from training.data import load_texts, load_token_stream
+from training.tokenizer import load_tokenizer
 from training.model import HarunexaGPT, ModelConfig
 
 
@@ -26,7 +26,7 @@ def sha256_file(path: Path) -> str:
 
 
 @torch.inference_mode()
-def benchmark(model, tokens: torch.Tensor, device: torch.device) -> dict:
+def benchmark(model, tokens: torch.Tensor, device: torch.device, normalization_bytes: int | None = None) -> dict:
     """Score every next-byte target exactly once using deterministic contiguous windows."""
     if tokens.ndim != 1 or tokens.numel() < 2:
         raise ValueError("benchmark data must contain at least two tokens")
@@ -57,8 +57,10 @@ def benchmark(model, tokens: torch.Tensor, device: torch.device) -> dict:
     elapsed = time.perf_counter() - started
     return {
         "targets_scored": total_targets,
-        "mean_byte_cross_entropy": mean_loss,
-        "byte_perplexity": math.exp(min(mean_loss, 20)),
+        "mean_token_cross_entropy": mean_loss,
+        "token_perplexity": math.exp(min(mean_loss, 20)),
+        "bits_per_byte": (total_loss / math.log(2) / normalization_bytes) if normalization_bytes else None,
+        "normalization_bytes": normalization_bytes,
         "elapsed_seconds": round(elapsed, 6),
         "targets_per_second": round(total_targets / elapsed, 3) if elapsed else None,
     }
@@ -91,14 +93,16 @@ def main() -> None:
         model = HarunexaGPT(config).to(device)
         model.load_state_dict(checkpoint["model_state_dict"])
         tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
-        tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+        tokenizer = load_tokenizer(tokenizer_meta)
+        texts = load_texts(args.data)
         tokens = torch.tensor(load_token_stream(args.data, tokenizer), dtype=torch.long)
-        metrics = benchmark(model, tokens, device)
+        normalization_bytes = sum(len(text.encode("utf-8")) for text in texts)
+        metrics = benchmark(model, tokens, device, normalization_bytes)
     except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
         parser.error(f"benchmark failed: {exc}")
 
     report = {
-        "benchmark": "harunexa-token-stream-v2",
+        "benchmark": "harunexa-token-stream-v3",
         "tokenizer_type": checkpoint.get("tokenizer", {}).get("type", "utf8-byte"),
         "checkpoint_sha256": sha256_file(args.checkpoint),
         "data_sha256": sha256_file(args.data),

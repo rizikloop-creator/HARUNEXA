@@ -8,6 +8,12 @@ on:
       - "training/train.py"
       - "training/model.py"
       - "training/data.py"
+      - "training/tokenizer.py"
+      - "training/fast_tokenizer.py"
+      - "training/generate.py"
+      - "training/generation_suite.py"
+      - "training/benchmark.py"
+      - "requirements-training.txt"
   workflow_dispatch:
 
 permissions:
@@ -43,17 +49,21 @@ jobs:
             --output outputs/harunexa-machado-pilot.pt \
             --steps 5000 \
             --batch-size 8 \
-            --block-size 128 \
+            --block-size 256 \
             --layers 4 \
             --heads 4 \
             --width 128 \
             --dropout 0.1 \
             --learning-rate 0.0003 \
+            --warmup-steps 200 \
+            --min-learning-rate 0.00003 \
             --eval-interval 500 \
-            --eval-batches 12 \
+            --eval-batches 24 \
             --seed 42 \
             --device cpu \
-            --tokenizer byte
+            --tokenizer fast-bpe \
+            --tokenizer-vocab-size 1024 \
+            --tokenizer-min-frequency 2
 
       - name: Evaluate on held-out works
         run: |
@@ -62,14 +72,15 @@ jobs:
             --data data/machado_assis_candidate/test.jsonl \
             --output outputs/harunexa-machado-pilot-test.json
 
-      - name: Save a qualitative generation sample
+      - name: Generate reproducible Portuguese continuations
         run: |
-          python -m training.generate \
+          python -m training.generation_suite \
             --checkpoint outputs/harunexa-machado-pilot.pt \
-            --prompt "Dom Casmurro, por Machado de Assis:" \
-            --max-new-tokens 500 \
+            --output outputs/harunexa-machado-generation-suite.json \
+            --seed 42 \
+            --max-new-tokens 350 \
             --temperature 0.8 \
-            --top-k 40 > outputs/harunexa-machado-pilot-generation.txt
+            --top-k 50
 
       - name: Record complete training provenance
         run: |
@@ -88,6 +99,7 @@ jobs:
             "steps": checkpoint_payload["step"],
             "model_config": checkpoint_payload["model_config"],
             "best_validation_loss": checkpoint_payload["best_validation_loss"],
+            "tokenizers_version": __import__("tokenizers").__version__,
             "device": "cpu",
             "python": sys.version,
             "platform": platform.platform(),
@@ -110,7 +122,8 @@ jobs:
             outputs/harunexa-machado-pilot.pt
             outputs/harunexa-machado-pilot.metrics.jsonl
             outputs/harunexa-machado-pilot-test.json
-            outputs/harunexa-machado-pilot-generation.txt
+            outputs/harunexa-machado-generation-suite.json
+            outputs/harunexa-machado-pilot.tokenizer.json
             outputs/harunexa-machado-pilot-provenance.json
             outputs/machado-corpus-audit.json
             data/machado_assis_candidate/manifest.json

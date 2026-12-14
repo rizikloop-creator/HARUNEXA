@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 
 from training.data import BYTE_OFFSET, decode_tokens
-from training.tokenizer import ByteBPETokenizer
+from training.tokenizer import load_tokenizer
 from training.model import HarunexaGPT, ModelConfig
 
 
@@ -27,7 +27,7 @@ def load_model(checkpoint_path: Path, device: torch.device):
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
-    tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+    tokenizer = load_tokenizer(tokenizer_meta)
     return model, tokenizer
 
 
@@ -38,6 +38,7 @@ def main() -> None:
     parser.add_argument("--max-new-tokens", type=int, default=120)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducible sampling")
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
 
@@ -67,6 +68,9 @@ def main() -> None:
     if not prompt_ids:
         parser.error("prompt cannot be empty")
     tokens = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
     with torch.inference_mode():
         generated = model.generate(
             tokens,
