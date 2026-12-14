@@ -7,7 +7,7 @@ from scripts.validate_legal_device_registry import validate_records
 
 def sample_record():
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "record_id": "HNX-TEST-ART-1-ADD-001",
         "target_law": {"urn": "urn:test", "title": "Lei de teste", "number": 1, "year": 2000},
         "device": {"article": "1", "paragraph": None, "inciso": None, "alinea": None, "item": None, "stable_key": "art-1"},
@@ -19,10 +19,11 @@ def sample_record():
             "summary": "Dispositivo incluído.", "related_event_ids": []
         },
         "status": "pending_human_review",
-        "hashes": {"source_artifact_sha256": None, "prior_device_text_sha256": None, "resulting_device_text_sha256": None, "canonicalization": "NFC/LF", "hash_status": "pending_source_archive"},
+        "hashes": {"source_artifact_sha256": None, "prior_device_text_sha256": None, "resulting_device_text_sha256": None, "source_disposition_text_sha256": None, "canonicalization": "NFC/LF", "hash_status": "pending_source_archive"},
         "verification": {"source_text_status": "official_full_text_inspected", "source_archived": False, "publication_checked": True, "legal_review_status": "not_started", "rights_review_status": "not_started", "reviewer": None, "reviewed_at": None},
         "veto": {"status": "none_identified_for_device", "message_url": None, "notes": ""},
         "revocation": {"status": "not_applicable", "effective_date": None, "source_url": None, "notes": ""},
+        "extraction": {"method_version": "1.0.0-line-anchored-exact", "source_file": "sample.visible.txt", "source_line_number": 1, "source_char_start": 0, "source_char_end": 10, "extracted_text_sha256": null, "extracted_text_role": "resulting_wording_from_amending_publication", "prior_text_status": "device_absent_before_event"},
         "permissions": {"training_allowed": False, "embedding_allowed": False, "rag_allowed": False}
     }
 
