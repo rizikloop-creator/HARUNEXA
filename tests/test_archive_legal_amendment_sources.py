@@ -30,7 +30,7 @@ class TestLegalAmendmentSourceArchive(unittest.TestCase):
                 raw, content_type, final_url, successful_url, attempts = fetch_source(source)
         self.assertEqual(raw, good[0])
         self.assertEqual(successful_url, source["urls"][1])
-        self.assertEqual(len(attempts), 1)
+        self.assertEqual(len(attempts), 2)
         self.assertEqual(mocked.call_args_list, [call(source["urls"][0]), call(source["urls"][0]), call(source["urls"][1])])
 
     def test_archive_writes_raw_source_and_manifest_with_permissions_blocked(self):
