@@ -77,7 +77,7 @@ O relatório sem o corpo das matérias foi guardado como artifact do Actions por
 
 ## 6. Ferramentas de auditoria preparadas
 
-- `scripts/audit_dou_records.py`: varre um JSONL exportado, detecta sinalizadores de privacidade/qualidade e problemas de origem sem gravar o corpo das matérias no relatório.
+- `scripts/audit_dou_records.py`: varre um JSONL exportado, detecta sinalizadores de privacidade/origem e mede qualidade textual (duplicatas normalizadas, contagem de palavras/caracteres, mojibake, caracteres de controle e textos muito curtos) sem gravar o corpo das matérias no relatório.
 - `scripts/fetch_and_audit_dou.py`: baixa somente o Parquet fixado, valida tamanho, SHA-256 e total de linhas, cria JSONL temporário dentro de diretório temporário e gera o relatório sem texto.
 - `notebooks/harunexa_dou_source_audit.ipynb`: execução pelo Google Colab.
 - `.github/workflows/dou-source-audit.yml`: execução manual pelo GitHub Actions, com relatório como artefato temporário de 14 dias.
