@@ -349,7 +349,8 @@ def prepare_corpus(data_dir: Path, rights_registry: Path | None, output_dir: Pat
         "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in review_queue),
         encoding="utf-8",
     )
-    expected_splits = all(len(eligible[s]) > 0 for s in SPLITS)
+    split_minimums = {"train": 100, "validation": 20, "test": 20}
+    split_minimums_met = all(len(eligible[s]) >= split_minimums[s] for s in SPLITS)
     rights_decision = source_manifest.get("rights_decision", "unknown")
     report = {
         "pipeline": "harunexa-training-readiness-v1",
@@ -362,8 +363,9 @@ def prepare_corpus(data_dir: Path, rights_registry: Path | None, output_dir: Pat
         "input_splits": {s: len(rows_by_split[s]) for s in SPLITS},
         "eligible_splits": clean_manifests,
         "review_queue": {"records": len(review_queue), "sha256": sha256_text(review_path.read_text(encoding="utf-8"))},
-        "training_ready_for_ptbr_assistant": bool(expected_splits and counts["eligible_documents"] >= 100),
-        "minimum_document_policy": {"train": 100, "validation": 20, "test": 20},
+        "training_ready_for_ptbr_assistant": bool(split_minimums_met),
+        "minimum_document_policy": split_minimums,
+        "minimum_document_policy_met": split_minimums_met,
         "target_profile": "ptbr_assistant",
         "decisions": [
             "No source text is overwritten; derived text is a separate copy with original and derived hashes.",
