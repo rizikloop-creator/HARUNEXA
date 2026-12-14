@@ -74,6 +74,12 @@ jobs:
           assert audit["integrity_summary"]["all_document_headings_found"] is True, audit
           assert audit["integrity_summary"]["all_permissions_false"] is True, audit
           assert len(audit["senado_metadata_records"]) == 1, audit["senado_metadata_records"]
+          structure = audit["article_structure_comparison"]
+          assert structure is not None, audit
+          assert len(structure["original_article_identifiers"]) == 46, structure
+          assert len(structure["current_article_identifiers"]) >= 57, structure
+          assert len(structure["added_article_identifiers"]) >= 11, structure
+          assert structure["missing_article_identifiers"] == [], structure
           assert pdf_audit["integrity_summary"]["sources_fetched"] == 2, pdf_audit
           assert pdf_audit["integrity_summary"]["sources_failed"] == 0, pdf_audit
           assert pdf_audit["integrity_summary"]["all_document_headings_found"] is True, pdf_audit
