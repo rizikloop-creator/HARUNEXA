@@ -81,3 +81,21 @@ Ainda não foi criado corpus corrigido porque:
 5. a revisão de direitos dos 64 documentos não foi aprovada.
 
 O corpus original permanece intocado, com o hash fixado acima. Depois das aprovações, o derivado deverá ser gravado em diretório separado, com manifesto por ocorrência contendo documento, split, offset Unicode, offset UTF-8, valor original, valor substituto, página/fac-símile, evidência, revisores e hash antes/depois. A validação exigirá UTF-8 válido, zero ocorrências C1 aprovadas restantes, verificação de offsets, hashes e integridade dos splits, duplicatas e vazamento. Não usar substituição global.
+
+
+## Mapeamento inicial das 59 ocorrências pendentes — lote Esaú e Jacó
+
+A extração do CSV original foi repetida por `work_title`, preservando os offsets e os contextos. Foram identificados quatro documentos com intervalos de páginas DjVu candidatos já registrados em `source_urls`:
+
+| Capítulo | Ocorrências | Intervalo DjVu indicado pelo CSV | Estado do alinhamento |
+|---|---:|---:|---|
+| LXXI | 1 | 232–233 | intervalo candidato; página exata ainda não confirmada |
+| LXXIII | 1 | 238–240 | intervalo candidato; página exata ainda não confirmada |
+| XCIX | 2 | 310–312 | intervalo candidato; página exata ainda não confirmada |
+| C | 1 | 313–315 | intervalo candidato; página exata ainda não confirmada |
+
+A edição de referência identificada para o arquivo é H. Garnier, Rio de Janeiro, 1904. A consulta às páginas individuais e às miniaturas de fac-símile falhou nesta sessão (páginas não acessíveis pelo visualizador). Portanto, os intervalos acima são apenas pistas de localização extraídas do CSV: não foram convertidos em página impressa, não houve inspeção visual e nenhuma ocorrência foi aprovada.
+
+Próxima ação técnica: obter acesso direto ao arquivo DjVu/PDF original ou a uma cópia espelhada verificável, localizar cada contexto pelo texto OCR/transcrição da página e abrir a imagem correspondente. Até isso ocorrer, as cinco ocorrências permanecem pendentes. Não inferir paginação impressa por simples subtração do índice DjVu.
+
+**Resultado deste lote:** 5/59 ocorrências mapeadas até um intervalo candidato; 0/5 com imagem visualmente conferida; 0 correções aplicadas.
