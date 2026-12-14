@@ -9,7 +9,7 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [x] Testes iniciais do núcleo e pipeline de CI.
 - [x] Primeiro pipeline de validação, deduplicação e separação de corpus JSONL.
 - [ ] Auditoria de fontes, licenças, consentimento e privacidade de um corpus real.
-- [ ] Tokenizer e baseline causal treinável.
+- [x] Tokenizer BPE versionado e baseline causal treinável (ainda sem treino real em corpus aprovado).
 - [ ] Avaliação linguística pt-BR, factualidade, instruções e robustez.
 - [ ] Memória RAG local com proveniência e referências.
 - [ ] Visão local e transcrição local de áudio.
@@ -87,6 +87,15 @@ python training/train.py --train data/processed/train.jsonl --valid data/process
 # Novo treinamento com BPE aprendido apenas no conjunto train:
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
 ```
+
+
+Para comparar tamanhos de vocabulário sem contaminar a avaliação, use o mesmo conjunto de treino para aprender cada tokenizer e mantenha validação/teste apenas para medição:
+
+```bash
+python training/tokenizer_compare.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --test data/processed/test.jsonl --vocab-sizes 1024 2048 4096 8192 --output tokenizer-comparison.json
+```
+
+O relatório registra hashes dos arquivos, tempo de aprendizado, tamanho real do vocabulário, tokens por documento, bytes por token e velocidade de codificação. Isso mede compressão e custo do tokenizer — não determina sozinho qual vocabulário produz o melhor modelo. A escolha final exige treinar modelos comparáveis e avaliar perda e tarefas em dados nunca usados no ajuste.
 
 Para avaliar um checkpoint em um fluxo completo de validação ou teste, sem amostragem aleatória, execute:
 
