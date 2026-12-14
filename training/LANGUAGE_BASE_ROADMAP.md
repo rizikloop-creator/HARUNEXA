@@ -62,3 +62,12 @@ Pré-treinamento literário não ensina automaticamente a obedecer instruções,
 - Não declarar revisão humana concluída sem registros preenchidos.
 - Não aprovar direitos sem evidência suficiente nem incluir em treinamento documentos em HOLD.
 - Preservar os checkpoints e suas proveniências; novos experimentos devem ser versionados e reproduzíveis.
+
+
+## Achado linguístico de 14/12/2026 — prioridade atual
+
+A auditoria do corpus identificou 104 ocorrências de controles C1 em 64 documentos (62 no treino e 2 na validação): U+0092, U+0093, U+0094, U+0096 e U+0097. Esses valores são compatíveis com aspas e travessões Windows-1252 decodificados incorretamente. A página de origem [Quincas Borba/CXXXVIII no Wikisource](https://pt.wikisource.org/wiki/Quincas_Borba/CXXXVIII) mostra pontuação corrompida na própria transcrição; portanto, pelo menos parte do problema é upstream, não introduzido pelo importador. A tabela de mapeamento Unicode está documentada em https://static-scripts.sil.org/cms/sites/nrsi/download/unicodeword/unicodeissuesinword97-2000.pdf#page=8.
+
+O relatório detalhado está em `training/LINGUISTIC_CORPUS_FINDINGS_2026-12-14.md`. A auditoria completa encontrou 0 vazamentos de IDs e 0 duplicatas exatas entre splits. Os 402 documentos sinalizados não são 402 erros: há sobreposição entre categorias e o limite de 1.000 caracteres é um filtro de inspeção, não uma reprovação automática.
+
+**Próximo passo obrigatório:** revisar as 64 ocorrências C1 contra as fontes originais; construir um corpus derivado experimental que mantenha o original, o hash, o índice e cada transformação; corrigir apenas pontuação confirmada; manter qualquer caso duvidoso em HOLD. Só após validação humana comparar a versão derivada com o corpus original. Não modernizar grafia histórica e não retreinar ainda.
