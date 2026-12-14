@@ -1,0 +1,126 @@
+name: HARUNEXA synthetic smoke training
+
+on:
+  push:
+    paths:
+      - "training/build_synthetic_smoke_corpus.py"
+      - "training/train.py"
+      - "training/model.py"
+      - "training/data.py"
+      - "training/tokenizer.py"
+      - ".github/workflows/synthetic-smoke-training.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
+
+      - name: Build original synthetic corpus
+        run: python training/build_synthetic_smoke_corpus.py --output data/synthetic_smoke
+
+      - name: Validate split isolation and corpus manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("data/synthetic_smoke")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["third_party_sources"] == []
+          assert manifest["not_a_legal_approval"] is True
+          assert manifest["not_a_general_capability_corpus"] is True
+          ids = {}
+          for split in ("train", "validation", "test"):
+              rows = [json.loads(x) for x in (root / f"{split}.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+              assert rows, f"{split} is empty"
+              ids[split] = {r["document_id"] for r in rows}
+              assert all(r["split"] == split for r in rows)
+          assert not (ids["train"] & ids["validation"])
+          assert not (ids["train"] & ids["test"])
+          assert not (ids["validation"] & ids["test"])
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Train a small experimental model from scratch
+        run: |
+          python training/train.py \
+            --train data/synthetic_smoke/train.jsonl \
+            --valid data/synthetic_smoke/validation.jsonl \
+            --output outputs/harunexa-synthetic-smoke.pt \
+            --steps 100 \
+            --batch-size 4 \
+            --block-size 64 \
+            --layers 2 \
+            --heads 2 \
+            --width 64 \
+            --dropout 0.1 \
+            --learning-rate 0.0003 \
+            --eval-interval 20 \
+            --eval-batches 8 \
+            --seed 42 \
+            --device cpu \
+            --tokenizer byte
+
+      - name: Evaluate on held-out test documents
+        run: |
+          python training/benchmark.py \
+            --checkpoint outputs/harunexa-synthetic-smoke.pt \
+            --data data/synthetic_smoke/test.jsonl \
+            --output outputs/harunexa-synthetic-smoke-test.json
+
+      - name: Write training provenance
+        run: |
+          python - <<'PY'
+          import hashlib, json, platform, sys
+          from pathlib import Path
+          root = Path("data/synthetic_smoke")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          checkpoint = Path("outputs/harunexa-synthetic-smoke.pt")
+          report = {
+            "model": "HARUNEXA experimental decoder-only causal Transformer",
+            "initialization": "from_scratch",
+            "purpose": "synthetic smoke test only; not a production model and not trained on the audited book/DOU datasets",
+            "seed": 42,
+            "steps": 100,
+            "device": "cpu",
+            "python": sys.version,
+            "platform": platform.platform(),
+            "corpus_manifest": manifest,
+            "checkpoint": {
+              "path": str(checkpoint),
+              "bytes": checkpoint.stat().st_size,
+              "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+            }
+          }
+          Path("outputs/training-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload experimental checkpoint and reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: harunexa-synthetic-smoke-training
+          path: |
+            outputs/harunexa-synthetic-smoke.pt
+            outputs/harunexa-synthetic-smoke.metrics.jsonl
+            outputs/harunexa-synthetic-smoke-test.json
+            outputs/training-provenance.json
+            data/synthetic_smoke/manifest.json
+          if-no-files-found: error
+          retention-days: 30
