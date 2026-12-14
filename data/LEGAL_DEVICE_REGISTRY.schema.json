@@ -16,11 +16,12 @@
     "verification",
     "veto",
     "revocation",
-    "permissions"
+    "permissions",
+    "extraction"
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "record_id": {
       "type": "string",
@@ -278,7 +279,8 @@
         "prior_device_text_sha256",
         "resulting_device_text_sha256",
         "canonicalization",
-        "hash_status"
+        "hash_status",
+        "source_disposition_text_sha256"
       ],
       "properties": {
         "source_artifact_sha256": {
@@ -312,6 +314,13 @@
             "pending_device_extraction",
             "computed_and_verified"
           ]
+        },
+        "source_disposition_text_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     },
@@ -459,6 +468,57 @@
     },
     "notes": {
       "type": "string"
+    },
+    "extraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method_version",
+        "source_file",
+        "source_line_number",
+        "source_char_start",
+        "source_char_end",
+        "extracted_text_sha256",
+        "extracted_text_role",
+        "prior_text_status"
+      ],
+      "properties": {
+        "method_version": {
+          "const": "1.0.0-line-anchored-exact"
+        },
+        "source_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_line_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_char_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_char_end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "extracted_text_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "extracted_text_role": {
+          "enum": [
+            "resulting_wording_from_amending_publication",
+            "explicit_repeal_marker"
+          ]
+        },
+        "prior_text_status": {
+          "enum": [
+            "device_absent_before_event",
+            "prior_snapshot_pending"
+          ]
+        }
+      }
     }
   }
 }
