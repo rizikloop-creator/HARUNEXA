@@ -183,3 +183,13 @@ A primeira amostra documental selecionada é a [Lei nº 11.340/2006 — revisão
 - [Auditoria preliminar das alterações da Lei 11.340/2006](LEGISLATION_11340_CHANGELOG_PRELIMINARY.md) — mapa de eventos legislativos/judiciais e dispositivos segundo a ficha oficial do Senado; não é parecer jurídico nem autorização de uso.
 
 - [Manifesto SHA-256 da Lei 11.340/2006](LEGISLATION_11340_HASH_MANIFEST.tsv) — hashes de origem e extrações de conferência, com permissões de uso mantidas desativadas.
+
+
+## Registro jurídico por dispositivo — Lei nº 11.340/2006
+
+Foi criada uma estrutura de eventos jurídicos por dispositivo, ainda em revisão humana:
+- `data/LEGAL_DEVICE_REGISTRY.md` — documentação e política de hashes.
+- `data/LEGAL_DEVICE_REGISTRY.schema.json` — esquema do registro.
+- `data/lei_11340_device_events.jsonl` — primeira carga estruturada de eventos (19 registros).
+
+Todos os registros permanecem pendentes; treinamento, embeddings e RAG seguem desativados. Os hashes por dispositivo só serão preenchidos após arquivamento dos documentos oficiais integrais e extração reproduzível dos trechos.
