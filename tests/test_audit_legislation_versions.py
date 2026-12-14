@@ -2,6 +2,7 @@ import unittest
 
 from scripts.audit_legislation_versions import (
     VisibleTextParser,
+    extract_act_text,
     allowed_url,
     normalize_text,
     privacy_signals,
@@ -32,6 +33,22 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertEqual(result["cpf_like"], 1)
         self.assertEqual(result["email_like"], 1)
         self.assertNotIn("123.456.789-09", str(result))
+
+
+    def test_extracts_only_the_act_between_heading_and_signature(self):
+        page = "Menu\nLEI Nº 11.340, DE 7 DE AGOSTO DE 2006\nArt. 1º texto legal\nBrasília, 7 de agosto de 2006; assinatura\nRodapé"
+        act, start_found, end_found = extract_act_text(page)
+        self.assertTrue(start_found)
+        self.assertTrue(end_found)
+        self.assertIn("Art. 1º texto legal", act)
+        self.assertNotIn("Menu", act)
+        self.assertNotIn("Rodapé", act)
+
+    def test_missing_signature_is_flagged(self):
+        act, start_found, end_found = extract_act_text("LEI Nº 11.340, DE 7 DE AGOSTO DE 2006 Art. 1º texto")
+        self.assertTrue(start_found)
+        self.assertFalse(end_found)
+        self.assertIn("Art. 1º texto", act)
 
 
 if __name__ == "__main__":
