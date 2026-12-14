@@ -171,7 +171,7 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     # Some live LexML responses omit the documented JSON-LD block. Use only
     # visible page metadata as a clearly labeled fallback; never infer approval.
     parsed_url = urlparse(page_url)
-    path = unquote(parsed_url.path)
+    path = unquote(parsed_url.path + ((";" + parsed_url.params) if parsed_url.params else ""))
     identifier = path.split("/urn/", 1)[1] if "/urn/" in path else ""
     if parsed_url.hostname not in {"lexml.gov.br", "www.lexml.gov.br"} or not identifier.startswith("urn:lex:"):
         return []
