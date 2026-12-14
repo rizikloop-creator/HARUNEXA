@@ -207,11 +207,16 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             right_set = set(right_lines)
             union = left_set | right_set
             line_jaccard = len(left_set & right_set) / len(union) if union else 1.0
+            left_tokens = set(re.findall(r"\w+", left_text.lower(), re.UNICODE))
+            right_tokens = set(re.findall(r"\w+", right_text.lower(), re.UNICODE))
+            token_union = left_tokens | right_tokens
+            token_jaccard = len(left_tokens & right_tokens) / len(token_union) if token_union else 1.0
             pairwise_comparisons.append({
                 "left": left["label"],
                 "right": right["label"],
                 "exact_normalized_text_match": left["normalized_text_sha256"] == right["normalized_text_sha256"],
                 "line_set_jaccard_similarity": round(line_jaccard, 6),
+                "token_set_jaccard_similarity": round(token_jaccard, 6),
                 "left_line_count": len(left_lines),
                 "right_line_count": len(right_lines),
                 "left_only_line_count": len(set(left_lines) - set(right_lines)),
@@ -264,6 +269,20 @@ def main():
         "duplicate_groups": len(report["exact_normalized_text_duplicate_groups"]),
         "comparisons": report["pairwise_version_comparisons"],
         "senado_metadata_records": report["senado_metadata_records"],
+        "source_checks": [
+            {
+                "label": row["label"],
+                "raw_sha256": row["raw_sha256"],
+                "normalized_text_sha256": row["normalized_text_sha256"],
+                "document_start_found": row["document_start_found"],
+                "document_end_found": row["document_end_found"],
+                "article_marker_count": row["article_marker_count"],
+                "privacy_signals": row["privacy_signals"],
+                "replacement_character_count": row["replacement_character_count"],
+                "mojibake_pattern_count": row["mojibake_pattern_count"],
+            }
+            for row in report["entries"]
+        ],
         "all_permissions_false": report["integrity_summary"]["all_permissions_false"],
         "report": str(report_path),
     }))
