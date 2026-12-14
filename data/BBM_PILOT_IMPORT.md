@@ -66,3 +66,8 @@ Exemplo para relatório com nove páginas distribuídas:
     python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/dom-casmurro.json
 
 O guia completo está em [PDF_SAMPLE_AUDIT.md](PDF_SAMPLE_AUDIT.md). A saída serve como triagem técnica e não substitui a revisão humana da edição, dos elementos editoriais, dos direitos ou da fidelidade do texto.
+
+
+## Revisão humana obrigatória antes da aprovação
+
+Antes de preencher data/rights_registry.tsv, consulte o [pacote de revisão humana](BBM_PILOT_REVIEW_PACK.md) e a ficha individual da edição: [Dom Casmurro](BBM_REVIEW_DOM_CASMURRO.md), [Memórias póstumas de Brás Cubas](BBM_REVIEW_MEMORIAS_POSTUMAS.md) ou [Quincas Borba](BBM_REVIEW_QUINCAS_BORBA.md). As fichas registram diferenças entre paginação catalogada e páginas PDF, conferência da identidade do exemplar e revisão separada de prefácios, notas, ilustrações e outros elementos editoriais. Todos os estados permanecem pendentes até uma decisão humana documentada. O catálogo marcar “Domínio Público” não preenche nem substitui essa decisão.
