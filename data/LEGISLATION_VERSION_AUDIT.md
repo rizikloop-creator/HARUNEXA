@@ -40,3 +40,20 @@ O relatório também inclui comparação par a par do texto extraído normalizad
 A coleta LexML usa a página de registro URN e preserva o método de extração no registro. A identificação do Senado é extraída da página institucional da publicação original, que também é coletada como uma das três versões/fontes de comparação. O identificador de norma do Senado é derivado do caminho `/norma/{id}`, enquanto título e data são conferidos no cabeçalho oficial da publicação. Isso evita uma segunda requisição ao endpoint geral de ficha quando o próprio registro da publicação já oferece o vínculo estável da norma.
 
 A extração de texto agora tenta isolar o ato entre o cabeçalho oficial da Lei nº 11.340/2006 e a assinatura de promulgação. O relatório preserva separadamente o hash bruto da página, o hash do texto visível da página e o hash do texto do ato isolado. Comparações de versões e detecção de duplicatas usam o texto isolado, não menus e elementos de navegação. Se o cabeçalho ou a assinatura não forem encontrados, isso fica explicitamente sinalizado para revisão; não há aprovação automática.
+
+
+## Coleta de PDFs oficiais
+
+A auditoria foi ampliada para baixar dois PDFs oficiais separados:
+- Publicação original: edição do Diário Oficial da União de 08/08/2006, hospedada pela Imprensa Nacional. O PDF de origem é a edição oficial, não um PDF recortado da lei; o pipeline guarda o arquivo original e também gera um PDF derivado com as páginas que abrangem o ato, além de texto extraído limitado ao cabeçalho e à assinatura.
+- Texto consolidado atual: PDF fornecido pela página oficial da Câmara dos Deputados, separado da publicação original. A própria página distingue o link do texto atualizado do link de publicação original.
+
+O novo script `scripts/audit_legislation_pdfs.py` verifica HTTPS e allowlist de hosts, assinatura PDF, tamanho máximo, leitura estrita com pypdf, número de páginas, SHA-256 do arquivo de origem e do texto isolado, limites do ato, caracteres inválidos e sinais heurísticos de privacidade. As fontes e derivados ficam apenas nos artefatos temporários do Actions, não no corpus.
+
+## Comparação lexical refinada e detector de encoding
+
+A comparação agora registra Jaccard por conjunto de linhas, por conjunto de palavras e por multiconjunto de palavras (preserva frequência dos termos). São medidas de triagem, não equivalência jurídica. O detector de mojibake foi ajustado para não sinalizar acentos portugueses válidos como o Ã de “situação”; testes cobrem acentuação correta e uma sequência corrompida conhecida.
+
+## Estado de decisão
+
+A coleta HTML anterior foi concluída com três páginas oficiais, sem falhas e com extração dos três atos. A coleta de PDFs foi adicionada e precisa passar pela execução atual do workflow antes de seus resultados serem considerados confirmados. Até lá, todas as permissões continuam false. Mesmo após a execução, a classificação permanece pendente de revisão humana do texto original contra o PDF do DOU, do consolidado, da privacidade e dos direitos.
