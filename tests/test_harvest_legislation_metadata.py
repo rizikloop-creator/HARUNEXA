@@ -61,5 +61,24 @@ class TestLegislationMetadataHarvest(unittest.TestCase):
         )
 
 
+    def test_uses_labeled_lexml_html_fallback_when_jsonld_is_missing(self):
+        html = """<html><head><title>Lei nº 11.340, de 7 de Agosto de 2006 - Lei Maria da Penha :: Legislação</title>
+        <meta name="description" content="Norma federal brasileira"></head>
+        <body><div>Localidade Brasil Autoridade Federal Título Lei nº 11.340</div>
+        <div>Data 07/08/2006 Nome Uniforme urn:lex:br:federal:lei:2006-08-07;11340</div>
+        </body></html>"""
+        rows = extract_legislation_metadata(
+            html,
+            "https://www.lexml.gov.br/urn/urn:lex:br:federal:lei:2006-08-07;11340",
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["identifier"], "urn:lex:br:federal:lei:2006-08-07;11340")
+        self.assertEqual(rows[0]["legislation_date"], "07/08/2006")
+        self.assertEqual(rows[0]["extraction_method"], "html_title_and_visible_metadata_fallback")
+        self.assertFalse(rows[0]["training_allowed"])
+        self.assertFalse(rows[0]["embedding_allowed"])
+        self.assertFalse(rows[0]["rag_allowed"])
+
+
 if __name__ == "__main__":
     unittest.main()
