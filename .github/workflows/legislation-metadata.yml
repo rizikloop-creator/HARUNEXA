@@ -80,7 +80,7 @@ jobs:
           pdf_audit = json.loads(Path("reports/lei-11340-pdf/pdf-audit.json").read_text(encoding="utf-8"))
           source_archive = json.loads(Path("reports/lei-11340-amending-sources/source-archive-manifest.json").read_text(encoding="utf-8"))
           device_extraction = json.loads(Path("reports/lei-11340-devices/device-extraction-manifest.json").read_text(encoding="utf-8"))
-          assert source_archive["sources_archived"] == 6, source_archive
+          assert source_archive["sources_archived"] == 7, source_archive
           assert source_archive["sources_failed"] == 0, source_archive
           assert source_archive["all_permissions_false"] is True, source_archive
           assert device_extraction["source_records"] == 19, device_extraction
