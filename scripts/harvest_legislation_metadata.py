@@ -189,6 +189,8 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     if not title or "lei" not in title.lower():
         return []
     date_match = re.search(r"\bData\s*[:：]?\s*(\d{2}/\d{2}/\d{4})", fallback.visible_text, re.IGNORECASE)
+    if not date_match:
+        date_match = re.search(r"\bde\s+(\d{2}/\d{2}/\d{4})", title, re.IGNORECASE)
     date_value = date_match.group(1) if date_match else ""
     normalized_title = title.split("::", 1)[0].strip()
     payload = {
