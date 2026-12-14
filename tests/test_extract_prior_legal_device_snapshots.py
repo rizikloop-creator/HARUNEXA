@@ -13,8 +13,8 @@ from scripts.extract_prior_legal_device_snapshots import (
 
 class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
     def test_extract_line_preserves_offsets_and_hashes_text(self):
-        source = 'Header\\n"Art. 12-C. Prior wording:\\nNext line\\n'
-        result = extract_line(source, r'^"?Art\\. 12-C\\.')
+        source = 'Header\n"Art. 12-C. Prior wording:\nNext line\n'
+        result = extract_line(source, r'^"?Art\. 12-C\.')
         expected = "Art. 12-C. Prior wording:"
         self.assertEqual(result["device_text"], expected)
         self.assertEqual(result["source_line_number"], 2)
@@ -46,8 +46,8 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
             versions.mkdir()
 
             prior_lines = {
-                "lei_15125_2025.visible.txt": 'Header\\n§ 5º Texto que será revogado.\\n',
-                "lei_14188_2021.visible.txt": 'Header\\n"Art. 12-C. Redação anterior:\\n',
+                "lei_15125_2025.visible.txt": 'Header\n§ 5º Texto que será revogado.\n',
+                "lei_14188_2021.visible.txt": 'Header\n"Art. 12-C. Redação anterior:\n',
             }
             for name, value in prior_lines.items():
                 (amending / name).write_text(value, encoding="utf-8")
@@ -68,7 +68,7 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
                 encoding="utf-8",
             )
             (versions / "original_camara_2006.extracted.txt").write_text(
-                "Header\\n§ 4º Redação original do parágrafo.\\n",
+                "Header\n§ 4º Redação original do parágrafo.\n",
                 encoding="utf-8",
             )
             (versions / "version-audit.json").write_text(
@@ -109,7 +109,7 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
             ]
             registry = root / "registry.jsonl"
             registry.write_text(
-                "".join(json.dumps(x) + "\\n" for x in records),
+                "".join(json.dumps(x) + "\n" for x in records),
                 encoding="utf-8",
             )
 
