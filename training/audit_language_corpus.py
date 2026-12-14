@@ -134,6 +134,7 @@ def summarize_values(values: list[float]) -> dict[str, float]:
 def audit_split(path: Path, expected_split: str) -> dict[str, Any]:
     docs = []
     flags_counter: Counter[str] = Counter()
+    control_codepoints: Counter[str] = Counter()
     parse_errors = 0
     malformed_rows = 0
     missing_metadata = Counter()
@@ -157,6 +158,12 @@ def audit_split(path: Path, expected_split: str) -> dict[str, Any]:
 
             text = row["text"]
             flags, metrics = inspect_text(text)
+            control_codes = Counter(
+                f"U+{ord(ch):04X} {unicodedata.name(ch, 'UNNAMED')}"
+                for ch in text
+                if unicodedata.category(ch) == "Cc" and ch not in "\\n\\r\\t"
+            )
+            control_codepoints.update(control_codes)
             document_id = str(row.get("document_id", "")).strip()
             if not document_id:
                 flags.append("missing_document_id")
@@ -183,6 +190,7 @@ def audit_split(path: Path, expected_split: str) -> dict[str, Any]:
                 "source_label": row.get("source_label"),
                 "language": row.get("language"),
                 "flags": flags,
+                "control_codepoints": dict(sorted(control_codes.items())),
                 "metrics": metrics,
             })
 
@@ -205,6 +213,7 @@ def audit_split(path: Path, expected_split: str) -> dict[str, Any]:
         "malformed_rows": malformed_rows,
         "flagged_documents": flagged_docs,
         "flag_counts": dict(sorted(flags_counter.items())),
+        "control_codepoint_counts": dict(sorted(control_codepoints.items())),
         "missing_metadata_counts": dict(sorted(missing_metadata.items())),
         "language_metadata_counts": dict(sorted(language_values.items())),
         "source_label_counts": dict(sorted(source_values.items())),
@@ -234,6 +243,7 @@ def audit_corpus(paths: dict[str, Path], review_samples_per_split: int = 10) -> 
 
     split_summaries = {}
     review_samples = []
+    flagged_review_candidates = []
     total_documents = 0
     flagged_documents = 0
     for split, report in reports.items():
@@ -245,6 +255,28 @@ def audit_corpus(paths: dict[str, Path], review_samples_per_split: int = 10) -> 
         split_summaries[split] = report
 
         eligible = sorted(records, key=lambda item: (item["document_id"] or "", item["line"]))
+        priority_flags = {
+            "control_characters", "unicode_replacement_character",
+            "zero_width_characters", "html_tags_present", "html_entities_present",
+            "tokens_mixing_letters_and_digits", "high_repeated_fourgram_ratio",
+            "many_very_long_sentences", "low_alphabetic_ratio",
+        }
+        flagged_eligible = [
+            item for item in records
+            if priority_flags.intersection(item["flags"])
+        ]
+        for item in sorted(flagged_eligible, key=lambda x: (x["document_id"] or "", x["line"])):
+            flagged_review_candidates.append({
+                "split": split,
+                "document_id": item["document_id"],
+                "work_title": item["work_title"],
+                "source_urls": item["source_urls"],
+                "source_label": item["source_label"],
+                "language": item["language"],
+                "flags": item["flags"],
+                "control_codepoints": item["control_codepoints"],
+                "metrics": item["metrics"],
+            })
         if eligible:
             count = min(review_samples_per_split, len(eligible))
             indices = [
@@ -274,6 +306,7 @@ def audit_corpus(paths: dict[str, Path], review_samples_per_split: int = 10) -> 
         "cross_split_exact_duplicate_content_digests": duplicate_digests,
         "splits": split_summaries,
         "manual_review_candidates": review_samples,
+        "flagged_manual_review_candidates": flagged_review_candidates,
         "decision": "manual_language_and_source_review_required",
         "limitations": [
             "No full text is copied into this report; review candidates include source metadata and metrics only.",
