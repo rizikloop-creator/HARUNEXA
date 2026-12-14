@@ -68,6 +68,16 @@ O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. In
 
 Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede o registro de direitos preenchido, valida as 15 colunas, exporta a allowlist, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
 
+## Auditoria de fontes candidatas para o primeiro corpus
+
+Antes de treinar, consulte:
+- [Revisão legal/técnica do Corpus Carolina](data/CAROLINA_SOURCE_REVIEW.md). Há divergência de versão e licença do cabeçalho; nenhum item aprovado.
+- [Revisão do recorte Diário Oficial da União](data/DOU_SOURCE_REVIEW.md). A fonte declara CC0 e tem base promissora para atos oficiais, mas requer auditoria de privacidade e revisão humana.
+- [Auditoria do DOU no Google Colab](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_dou_source_audit.ipynb). Baixa somente um Parquet de 30 MB fixado por commit e SHA-256, gera relatório sem copiar o texto e não autoriza treino.
+- [Procedimento de auditoria do DOU](docs/dou_audit.md).
+
+**Estado atual: nenhum documento dessas fontes foi aprovado para treinamento.** A auditoria e a revisão humana precisam anteceder a geração do primeiro checkpoint.
+
 ## Baseline experimental de treinamento
 
 O treinador e o decoder-only causal já estão implementados. O tokenizer legado usa bytes UTF-8 (257 IDs incluindo EOS). Também há um tokenizer BPE próprio com fallback para bytes, que aprende merges somente no conjunto de treino e registra a tabela no checkpoint. Checkpoints antigos continuam usando o tokenizer de bytes original. O modelo usa o vocabulário do tokenizer selecionado (bytes UTF-8 no modo legado ou BPE com fallback para bytes), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via \`scaled_dot_product_attention\`):
