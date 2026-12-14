@@ -15,7 +15,7 @@ class TestLegalAmendmentSourceArchive(unittest.TestCase):
         self.assertFalse(allowed("http://www.planalto.gov.br/lei.htm"))
 
     def test_archive_writes_raw_source_and_manifest_with_permissions_blocked(self):
-        raw = b"<html><body><h1>LEI NÂº 15.411, DE 20 DE MAIO DE 2026</h1><p>Art. 2Âº Esta Lei entra em vigor.</p></body></html>"
+        raw = "<html><body><h1>LEI Nº 15.411, DE 20 DE MAIO DE 2026</h1><p>Art. 2º Esta Lei entra em vigor.</p></body></html>".encode("utf-8")
         config = {"sources":[{
             "label":"lei_15411_2026","number":15411,"year":2026,
             "url":"https://www.planalto.gov.br/teste.htm",
