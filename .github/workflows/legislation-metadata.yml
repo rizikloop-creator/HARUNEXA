@@ -90,6 +90,7 @@ jobs:
           })
           PY
       - name: Upload source pages, extracted text, hashes and audit report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: harunexa-lei-11340-source-audit
@@ -99,4 +100,3 @@ jobs:
             reports/lei-11340-pdf/
           if-no-files-found: error
           retention-days: 14
-          if: always()
