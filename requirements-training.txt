@@ -1,2 +1,4 @@
 # Optional dependency for training the experimental causal model.
 torch>=2.0
+tokenizers>=0.20
+numpy>=1.26
