@@ -53,12 +53,12 @@ O fluxo correto começa pelo cadastro por documento, não por uma allowlist pree
 2. Confirme edição, autoria, tradução, origem, licença e permissão para o uso pretendido. Se houver dúvida, não aprove.
 3. Gere a allowlist somente pelo validador:
 
-    python scripts/validate_rights_registry.py --registry rights_registry.tsv --export-allowlist allowlist.tsv
+    python scripts/validate_rights_registry.py --registry data/rights_registry.tsv --export-allowlist data/allowlist.tsv
 
 4. Instale a dependência e execute o importador:
 
     pip install -r requirements-data.txt
-    python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
+    python scripts/import_hf_books.py --allowlist data/allowlist.tsv --output data/processed
 
 O exportador mantém os 15 campos da revisão. O importador lê o mesmo formato, revalida todos os campos, preserva a revisão completa no manifesto e resolve o conjunto do Hugging Face para um SHA de commit imutável. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
 
