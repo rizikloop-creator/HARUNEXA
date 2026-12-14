@@ -1,23 +1,33 @@
 {
-  "schema_version": "1.0.0",
-  "purpose": "Archive exact official full-text HTML for the amending laws that affect Lei 11.340/2006. This is source preservation, not legal approval.",
+  "schema_version": "1.1.0",
+  "purpose": "Archive official publication-original texts for amendments affecting Lei 11.340/2006. Each source remains pending human review and excluded from training, embeddings and RAG.",
   "sources": [
     {
       "label": "lei_15125_2025",
       "number": 15125,
       "year": 2025,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15125.htm",
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2025/lei-15125-24-abril-2025-797344-publicacaooriginal-175181-pl.html",
+        "https://legis.senado.leg.br/norma/40595397/publicacao/40596049",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15125.htm"
+      ],
       "devices": [
         "art-22-par-5"
       ],
       "publication_date": "2025-04-25",
-      "publication_page": "3"
+      "publication_page": "3",
+      "publication_column": "2",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     },
     {
       "label": "lei_15383_2026",
       "number": 15383,
       "year": 2026,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15383.htm",
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2026/lei-15383-9-abril-2026-798938-publicacaooriginal-178826-pl.html",
+        "https://legis.senado.leg.br/norma/43036753/publicacao/43037083",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15383.htm"
+      ],
       "devices": [
         "art-12-d",
         "art-12-d-inc-i",
@@ -34,52 +44,74 @@
         "art-39-par-unico"
       ],
       "publication_date": "2026-04-10",
-      "publication_page": "1"
+      "publication_page": "1",
+      "publication_column": "1",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     },
     {
       "label": "lei_15411_2026",
       "number": 15411,
       "year": 2026,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15411.htm",
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2026/lei-15411-20-maio-2026-799134-publicacaooriginal-179394-pl.html",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15411.htm"
+      ],
       "devices": [
         "art-12-c-caput"
       ],
       "publication_date": "2026-05-21",
-      "publication_page": "1"
+      "publication_page": "1",
+      "publication_column": "1",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     },
     {
       "label": "lei_15412_2026",
       "number": 15412,
       "year": 2026,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15412.htm",
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2026/lei-15412-20-maio-2026-799135-publicacaooriginal-179395-pl.html",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15412.htm"
+      ],
       "devices": [
         "art-22-par-4",
         "art-22-par-10"
       ],
       "publication_date": "2026-05-21",
-      "publication_page": "2"
+      "publication_page": "2",
+      "publication_column": "1",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     },
     {
       "label": "lei_15438_2026",
       "number": 15438,
       "year": 2026,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15438.htm",
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2026/lei-15438-18-junho-2026-799371-publicacaooriginal-179994-pl.html",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15438.htm"
+      ],
       "devices": [
         "art-16-a"
       ],
       "publication_date": "2026-06-19",
-      "publication_page": "1"
+      "publication_page": "1",
+      "publication_column": "2",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     },
     {
       "label": "lei_15455_2026",
       "number": 15455,
       "year": 2026,
-      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15455.htm",
+      "urls": [
+        "https://legis.senado.leg.br/norma/43476361/publicacao/43479292",
+        "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15455.htm"
+      ],
       "devices": [
         "art-11-par-unico"
       ],
       "publication_date": "2026-07-02",
-      "publication_page": "1"
+      "publication_page": "1",
+      "publication_column": "2",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     }
   ]
 }
