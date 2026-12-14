@@ -10,10 +10,12 @@ from pathlib import Path
 import torch
 
 from training.data import BYTE_OFFSET, decode_tokens
+from training.tokenizer import ByteBPETokenizer
 from training.model import HarunexaGPT, ModelConfig
 
 
-def load_model(checkpoint_path: Path, device: torch.device) -> HarunexaGPT:
+def load_model(checkpoint_path: Path, device: torch.device):
+    
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"checkpoint not found: {checkpoint_path}")
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
@@ -24,7 +26,9 @@ def load_model(checkpoint_path: Path, device: torch.device) -> HarunexaGPT:
     model = HarunexaGPT(config).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
-    return model
+    tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
+    tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+    return model, tokenizer
 
 
 def main() -> None:
@@ -54,12 +58,12 @@ def main() -> None:
         device = torch.device(args.device)
 
     try:
-        model = load_model(args.checkpoint, device)
+        model, tokenizer = load_model(args.checkpoint, device)
     except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
         parser.error(f"could not load HARUNEXA checkpoint: {exc}")
 
-    # Byte IDs are offset by one; zero is reserved for EOS.
-    prompt_ids = [byte + BYTE_OFFSET for byte in args.prompt.encode("utf-8")]
+    # Legacy checkpoints keep byte IDs; BPE checkpoints carry their exact merge table.
+    prompt_ids = tokenizer.encode(args.prompt, add_eos=False) if tokenizer else [byte + BYTE_OFFSET for byte in args.prompt.encode("utf-8")]
     if not prompt_ids:
         parser.error("prompt cannot be empty")
     tokens = torch.tensor([prompt_ids], dtype=torch.long, device=device)
@@ -70,7 +74,7 @@ def main() -> None:
             temperature=args.temperature,
             top_k=args.top_k,
         )
-    print(decode_tokens(generated[0].tolist()))
+    print(tokenizer.decode(generated[0].tolist()) if tokenizer else decode_tokens(generated[0].tolist()))
 
 
 if __name__ == "__main__":
