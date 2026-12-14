@@ -32,32 +32,29 @@ USER_AGENT = "HARUNEXA-LegislationVersionAudit/0.1 (metadata-and-integrity revie
 class VisibleTextParser(HTMLParser):
     """Extract visible text while excluding page chrome and executable content."""
     SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "button"}
-    SKIP_HINTS = ("menu", "nav", "breadcrumb", "sidebar", "toolbar", "cookie", "accessibility")
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.skip_depth = 0
+        self.skip_stack: list[str] = []
         self.parts: list[str] = []
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        hint = " ".join([attrs.get("id", ""), attrs.get("class", "")]).lower()
-        should_skip = tag.lower() in self.SKIP_TAGS or any(x in hint for x in self.SKIP_HINTS)
-        if self.skip_depth:
-            self.skip_depth += 1
-        elif should_skip:
-            self.skip_depth = 1
-        elif tag.lower() in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
+        tag = tag.lower()
+        if tag in self.SKIP_TAGS:
+            self.skip_stack.append(tag)
+        elif not self.skip_stack and tag in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if self.skip_depth:
-            self.skip_depth -= 1
-        elif tag.lower() in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
+        tag = tag.lower()
+        if tag in self.skip_stack:
+            index = len(self.skip_stack) - 1 - self.skip_stack[::-1].index(tag)
+            self.skip_stack = self.skip_stack[:index]
+        elif not self.skip_stack and tag in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
             self.parts.append("\n")
 
     def handle_data(self, data):
-        if not self.skip_depth:
+        if not self.skip_stack:
             self.parts.append(data)
 
     def text(self):
