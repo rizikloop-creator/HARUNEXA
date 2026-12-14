@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/private-sft-experiment.yml"
       - "training/train_sft.py"
+      - "training/evaluate_tasks.py"
       - "requirements-training.txt"
       - "data/conversations/approved_private/**"
   workflow_dispatch:
