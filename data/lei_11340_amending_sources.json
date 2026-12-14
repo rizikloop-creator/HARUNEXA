@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Archive exact official full-text HTML for the amending laws that affect Lei 11.340/2006. This is source preservation, not legal approval.",
+  "sources": [
+    {
+      "label": "lei_15125_2025",
+      "number": 15125,
+      "year": 2025,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15125.htm",
+      "devices": [
+        "art-22-par-5"
+      ],
+      "publication_date": "2025-04-25",
+      "publication_page": "3"
+    },
+    {
+      "label": "lei_15383_2026",
+      "number": 15383,
+      "year": 2026,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15383.htm",
+      "devices": [
+        "art-12-d",
+        "art-12-d-inc-i",
+        "art-12-d-inc-ii",
+        "art-12-d-par-unico",
+        "art-22-inc-viii",
+        "art-22-par-5",
+        "art-22-par-6",
+        "art-22-par-7",
+        "art-22-par-8",
+        "art-22-par-9",
+        "art-24-a-par-4",
+        "art-35-par-unico",
+        "art-39-par-unico"
+      ],
+      "publication_date": "2026-04-10",
+      "publication_page": "1"
+    },
+    {
+      "label": "lei_15411_2026",
+      "number": 15411,
+      "year": 2026,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15411.htm",
+      "devices": [
+        "art-12-c-caput"
+      ],
+      "publication_date": "2026-05-21",
+      "publication_page": "1"
+    },
+    {
+      "label": "lei_15412_2026",
+      "number": 15412,
+      "year": 2026,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15412.htm",
+      "devices": [
+        "art-22-par-4",
+        "art-22-par-10"
+      ],
+      "publication_date": "2026-05-21",
+      "publication_page": "2"
+    },
+    {
+      "label": "lei_15438_2026",
+      "number": 15438,
+      "year": 2026,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15438.htm",
+      "devices": [
+        "art-16-a"
+      ],
+      "publication_date": "2026-06-19",
+      "publication_page": "1"
+    },
+    {
+      "label": "lei_15455_2026",
+      "number": 15455,
+      "year": 2026,
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15455.htm",
+      "devices": [
+        "art-11-par-unico"
+      ],
+      "publication_date": "2026-07-02",
+      "publication_page": "1"
+    }
+  ]
+}
