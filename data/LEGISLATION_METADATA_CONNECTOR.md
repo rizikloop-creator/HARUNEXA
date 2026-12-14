@@ -43,3 +43,8 @@ A lista é deliberadamente pequena e contém apenas uma página de norma identif
 6. Revisar termos, privacidade e direitos por ato. Nenhum registro fica aprovado automaticamente.
 
 **Decisão:** etapa de conector em desenvolvimento; não iniciar ingestão textual, embeddings, RAG ou treinamento nesta fase.
+
+
+## Resultado da primeira coleta automatizada e adaptação
+
+A execução real confirmou que a página LexML servida ao runner não apresentou o bloco JSON-LD documentado na resposta HTTP recebida, apesar da documentação institucional indicar esse formato. O conector foi adaptado para usar um fallback estritamente limitado aos metadados visíveis da página (título, descrição, data e identificador da URL), com `extraction_method` explicitando o método. Esse fallback também foi implementado para a ficha de legislação do Senado. Ele não baixa texto integral e não usa ementas longas como texto de treino. A próxima execução exige pelo menos dois registros (LexML e Senado), e as permissões continuam todas falsas. O uso do fallback não prova que a API SIGEN foi consumida: o adaptador SIGEN continua pendente de validação do Swagger.
