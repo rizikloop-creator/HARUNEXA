@@ -149,3 +149,8 @@ Exemplo:
 
     pip install -r requirements-data.txt
     python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/auditoria.json
+
+
+## Ajuste conversacional em português brasileiro
+
+O pipeline de SFT supervisionado está preparado em [docs/CONVERSATIONAL_SFT_PTBR.md](docs/CONVERSATIONAL_SFT_PTBR.md), com esquema JSONL validado, bloqueio de direitos/revisão e gravação de checkpoint separado. **Nenhum SFT foi iniciado**: o conjunto conversacional pt-BR ainda precisa ser criado, revisado e aprovado, e a qualidade linguística do checkpoint-base ainda não passou pelo gate humano.
