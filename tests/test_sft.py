@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import torch
@@ -11,7 +13,8 @@ from training.chat_format import format_prompt
 from training.model import HarunexaGPT, ModelConfig
 from training.train_sft import (
     IGNORE_INDEX, assert_disjoint_splits, collate_examples,
-    load_sft_examples, prepare_example, validate_conversation,
+    load_sft_examples, main as train_sft_main, prepare_example, sha256_file,
+    validate_conversation,
 )
 
 
@@ -79,6 +82,48 @@ class SFTDataTests(unittest.TestCase):
         self.assertEqual(len(example["input_ids"]), len(example["target_ids"]))
         self.assertIn(IGNORE_INDEX, example["target_ids"])
         self.assertTrue(any(token != IGNORE_INDEX for token in example["target_ids"]))
+
+    def test_one_step_sft_writes_separate_checkpoint_and_preserves_base(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = ModelConfig(
+                vocab_size=257, block_size=64, n_layer=1, n_head=2, n_embd=16, dropout=0.0
+            )
+            base_model = HarunexaGPT(config)
+            base_path = root / "base.pt"
+            torch.save({
+                "model_state_dict": base_model.state_dict(),
+                "model_config": config.to_dict(),
+                "step": 10,
+                "tokenizer": {"type": "utf8-byte"},
+            }, base_path)
+            before_sha = sha256_file(base_path)
+
+            train_path = root / "train.jsonl"
+            valid_path = root / "valid.jsonl"
+            train_row = approved_row("train-1", user="Explique água.", answer="Água é H2O.")
+            valid_row = approved_row("valid-1", user="O que é o Sol?", answer="O Sol é uma estrela.")
+            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            output_path = root / "sft.pt"
+
+            arguments = [
+                "train_sft", "--checkpoint", str(base_path),
+                "--train", str(train_path), "--valid", str(valid_path),
+                "--output", str(output_path), "--steps", "1",
+                "--batch-size", "1", "--eval-interval", "1", "--device", "cpu",
+            ]
+            with patch.object(sys, "argv", arguments):
+                train_sft_main()
+
+            self.assertTrue(output_path.is_file())
+            self.assertEqual(sha256_file(base_path), before_sha)
+            result = torch.load(output_path, map_location="cpu", weights_only=True)
+            self.assertEqual(result["base_checkpoint_sha256"], before_sha)
+            self.assertEqual(result["task"], "supervised-fine-tuning-pt-BR-conversations-v1")
+            self.assertEqual(result["sft_data"]["train_examples"], 1)
+            self.assertEqual(result["sft_data"]["validation_examples"], 1)
+            self.assertTrue(output_path.with_suffix(".metrics.jsonl").is_file())
 
     def test_collation_and_masked_model_loss_are_finite(self):
         rows = [
