@@ -112,3 +112,6 @@ O publicador informa que o texto não passou por limpeza de PII e pode conter UR
 - INLABS: https://inlabs.in.gov.br/
 
 **Estado:** 0 registros aprovados pela HARUNEXA. Revisão de conteúdo oficial por registro, privacidade, qualidade e conferência humana ainda obrigatórias.
+
+
+Auditoria completa do snapshot fixado do DOU executada em GitHub Actions em 14/12/2026: 20.124 registros examinados; 18.718 passaram apenas nos filtros automáticos básicos para revisão humana; 1.406 ficaram retidos por sinalizadores/metadados; 0 aprovados para treino. Não houve IDs de matéria duplicados. Sinalizadores por registro: termos de contexto sensível 1.201; telefone 120; CPF formatado 32; e-mail 0. As categorias se sobrepõem e exigem revisão contextual. Todos os registros permanecem sem permissão de treino/embeddings. Detalhes, snapshot e limites em [DOU_SOURCE_REVIEW.md](DOU_SOURCE_REVIEW.md).
