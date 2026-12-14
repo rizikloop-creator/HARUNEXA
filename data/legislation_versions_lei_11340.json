@@ -20,6 +20,12 @@
   ],
   "pdf_versions": [
     {
+      "label": "original_dou_2006_pdf",
+      "version_kind": "original_dou_publication_2006_excerpt",
+      "url": "https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf",
+      "source_portal": "Ministério da Justiça e Segurança Pública — Biblioteca Digital (registro identifica DOU, Seção 1, 08/08/2006, p. 1)"
+    },
+    {
       "label": "updated_camara_current_pdf",
       "version_kind": "current_consolidated_text",
       "url": "https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-normaatualizada-pl.pdf",
