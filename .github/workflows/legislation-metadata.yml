@@ -1,15 +1,24 @@
-name: HARUNEXA legislation metadata connector
+name: HARUNEXA legislation source and version audit
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "scripts/harvest_legislation_metadata.py"
+      - "scripts/audit_legislation_versions.py"
+      - "tests/test_harvest_legislation_metadata.py"
+      - "tests/test_audit_legislation_versions.py"
+      - "data/legislation_metadata_urls.txt"
+      - "data/legislation_versions_lei_11340.json"
+      - ".github/workflows/legislation-metadata.yml"
 
 permissions:
   contents: read
 
 jobs:
-  metadata-only:
+  metadata-and-version-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -17,38 +26,52 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Run metadata connector unit tests
-        run: python -m unittest tests.test_harvest_legislation_metadata -v
-      - name: Collect one explicitly selected LexML metadata record
+      - name: Run connector and version audit tests
+        run: |
+          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions -v
+          python -m compileall -q scripts tests
+      - name: Collect LexML metadata only
         run: |
           python scripts/harvest_legislation_metadata.py \
             --urls-file data/legislation_metadata_urls.txt \
             --output reports/legislation-metadata.json \
             --delay 1
-      - name: Enforce metadata-only permissions
+      - name: Fetch and audit separate official versions
+        run: |
+          python scripts/audit_legislation_versions.py \
+            --config data/legislation_versions_lei_11340.json \
+            --output-dir reports/lei-11340
+      - name: Enforce pending-only corpus permissions and complete fetch
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("reports/legislation-metadata.json").read_text(encoding="utf-8"))
-          assert report["records_collected"] >= 1, report
+          metadata = json.loads(Path("reports/legislation-metadata.json").read_text(encoding="utf-8"))
+          audit = json.loads(Path("reports/lei-11340/version-audit.json").read_text(encoding="utf-8"))
+          assert metadata["records_collected"] >= 1, metadata
           assert all(
               row["training_allowed"] is False
               and row["embedding_allowed"] is False
               and row["rag_allowed"] is False
-              and row["text_collected"] is False
-              for row in report["records"]
+              for row in metadata["records"]
           )
+          assert audit["integrity_summary"]["sources_fetched"] == 3, audit
+          assert audit["integrity_summary"]["sources_failed"] == 0, audit
+          assert audit["integrity_summary"]["all_permissions_false"] is True, audit
           print({
-              "records": report["records_collected"],
-              "errors": report["errors_count"],
+              "metadata_records": metadata["records_collected"],
+              "version_sources": audit["integrity_summary"]["sources_fetched"],
+              "exact_duplicate_groups": audit["exact_normalized_text_duplicate_groups"],
+              "decision": audit["decision"],
               "permissions": "all false",
           })
           PY
-      - name: Upload metadata-only manifest
+      - name: Upload source pages, extracted text, hashes and audit report
         uses: actions/upload-artifact@v7
         with:
-          name: harunexa-legislation-metadata
-          path: reports/legislation-metadata.json
+          name: harunexa-lei-11340-source-audit
+          path: |
+            reports/legislation-metadata.json
+            reports/lei-11340/
           if-no-files-found: error
           retention-days: 14
