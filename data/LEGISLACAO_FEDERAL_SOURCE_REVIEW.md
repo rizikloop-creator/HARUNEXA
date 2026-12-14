@@ -103,3 +103,6 @@ A página institucional do projeto LexML informa que o Senado publica metadados 
 O SIGEN tem serviços oficiais documentados para pesquisa e detalhamento por URN/código/tipo-número-ano. O Swagger do serviço de pesquisa foi localizado, mas seu esquema OpenAPI não ficou legível nesta auditoria; por isso, o conector ainda não faz chamadas SIGEN. O SRU do LexML também permanece desligado até que o endpoint e a resposta XML sejam verificados de ponta a ponta. Não usar HTTP 200 isoladamente como prova de resposta válida.
 
 Todos os metadados gerados ficam com `training_allowed=false`, `embedding_allowed=false` e `rag_allowed=false`. Nenhum texto legal é obtido por esse script.
+
+
+A primeira amostra documental selecionada é a [Lei nº 11.340/2006 — revisão de versões e fontes](LEGISLATION_SAMPLE_REVIEW_LEI_11340.md). O registro permanece pendente; nenhuma permissão foi concedida.
