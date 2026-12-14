@@ -76,7 +76,7 @@ jobs:
       - name: Generate reproducible Portuguese continuations
         run: |
           python -m training.generation_suite \
-            --checkpoint outputs/harunexa-machado-pilot.pt \
+            --checkpoint outputs/harunexa-machado-duration-15k.pt \
             --output outputs/harunexa-machado-duration-15k-generation.json \
             --prompt-data data/machado_assis_candidate/test.jsonl \
             --prompt-count 3 \
@@ -125,7 +125,7 @@ jobs:
         with:
           name: harunexa-machado-duration-15k
           path: |
-            outputs/harunexa-machado-pilot.pt
+            outputs/harunexa-machado-duration-15k.pt
             outputs/harunexa-machado-duration-15k.metrics.jsonl
             outputs/harunexa-machado-duration-15k-test.json
             outputs/harunexa-machado-duration-15k-generation.json
