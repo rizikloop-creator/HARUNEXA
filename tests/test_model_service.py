@@ -1,0 +1,90 @@
+import unittest
+
+import torch
+
+from training.model import ModelConfig
+from training.serve import (
+    EngineConfigurationError,
+    HarunexaEngine,
+    InvalidRequestError,
+    format_prompt,
+    load_engine,
+    validate_generation_options,
+    validate_messages,
+)
+
+
+class ByteTokenizerStub:
+    vocab_size = 257
+
+    def encode(self, text, add_eos=False):
+        return [byte + 1 for byte in text.encode("utf-8")]
+
+    def decode(self, token_ids):
+        return bytes(token - 1 for token in token_ids if token).decode("utf-8", errors="replace")
+
+
+class FakeModel:
+    def __init__(self):
+        self.config = type("Config", (), {"block_size": 64, "vocab_size": 257})()
+        self.training = False
+        self.received = None
+
+    def eval(self):
+        self.training = False
+        return self
+
+    def train(self, mode=True):
+        self.training = mode
+        return self
+
+    def generate(self, tokens, **kwargs):
+        self.received = kwargs
+        suffix = torch.tensor([[ord("O") + 1, ord("K") + 1, 0]], dtype=torch.long, device=tokens.device)
+        return torch.cat((tokens, suffix), dim=1)
+
+
+class ModelServiceTests(unittest.TestCase):
+    def test_validates_messages_and_role_contract(self):
+        rows = validate_messages([{"role": "user", "content": "Olá"}])
+        self.assertEqual(rows[0]["role"], "user")
+        with self.assertRaises(InvalidRequestError):
+            validate_messages([{"role": "tool", "content": "não permitido"}])
+        with self.assertRaises(InvalidRequestError):
+            validate_messages([{"role": "assistant", "content": "sem usuário"}])
+
+    def test_validates_generation_bounds(self):
+        self.assertEqual(
+            validate_generation_options({"max_new_tokens": 10, "temperature": 0.7, "top_k": 20}),
+            {"max_new_tokens": 10, "temperature": 0.7, "top_k": 20},
+        )
+        with self.assertRaises(InvalidRequestError):
+            validate_generation_options({"max_new_tokens": 999})
+
+    def test_prompt_format_preserves_latest_user_message(self):
+        prompt = format_prompt([{"role": "user", "content": "Explique a memória"}])
+        self.assertIn("Você é HARUNEXA", prompt)
+        self.assertIn("USUÁRIO:", prompt)
+        self.assertTrue(prompt.endswith("HARUNEXA:"))
+
+    def test_engine_calls_model_and_returns_only_generated_tokens(self):
+        model = FakeModel()
+        engine = HarunexaEngine(
+            model, ByteTokenizerStub(), ModelConfig(vocab_size=257, block_size=64, n_layer=1, n_head=1, n_embd=8),
+            checkpoint_sha256="a" * 64, checkpoint_step=3, model_id="unit-test", device=torch.device("cpu"),
+        )
+        result = engine.generate([{"role": "user", "content": "Responda"}], {"max_new_tokens": 3})
+        self.assertEqual(result["response"], "OK")
+        self.assertEqual(result["model_id"], "unit-test")
+        self.assertEqual(result["checkpoint_step"], 3)
+        self.assertEqual(model.received["max_new_tokens"], 3)
+        self.assertFalse(model.training)
+
+    def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):
+        from pathlib import Path
+        with self.assertRaises(EngineConfigurationError):
+            load_engine(Path(__file__), expected_sha256="0" * 64)
+
+
+if __name__ == "__main__":
+    unittest.main()
