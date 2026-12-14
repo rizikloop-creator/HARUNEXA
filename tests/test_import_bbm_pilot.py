@@ -92,5 +92,33 @@ class BBMPilotGateTests(unittest.TestCase):
             load_candidate_manifest(self.candidates)
 
 
+class ExtractionQualityTests(unittest.TestCase):
+    def test_flags_sparse_text_pages_for_manual_review(self):
+        from scripts.import_bbm_pilot import assess_extracted_pages
+
+        report = assess_extracted_pages(["Texto curto", "", ""])
+        self.assertEqual(report["page_count"], 3)
+        self.assertEqual(report["empty_pages"], 2)
+        self.assertIn("low_page_text_coverage_review_scanned_pages", report["warnings"])
+        self.assertTrue(report["requires_human_sample_review"])
+
+    def test_reports_replacement_and_duplicate_pages(self):
+        from scripts.import_bbm_pilot import assess_extracted_pages
+
+        report = assess_extracted_pages(["abc\ufffd", "abc\ufffd"])
+        self.assertEqual(report["replacement_characters"], 2)
+        self.assertEqual(report["duplicate_nonempty_pages"], 1)
+        self.assertIn("replacement_characters_detected_review_encoding", report["warnings"])
+        self.assertIn("duplicate_extracted_pages_review_possible_repetition", report["warnings"])
+
+    def test_good_text_still_requires_human_review(self):
+        from scripts.import_bbm_pilot import assess_extracted_pages
+
+        page = " ".join(["texto"] * 600)
+        report = assess_extracted_pages([page, page + " diferente"])
+        self.assertEqual(report["warnings"], [])
+        self.assertTrue(report["requires_human_sample_review"])
+
+
 if __name__ == "__main__":
     unittest.main()
