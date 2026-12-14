@@ -89,7 +89,7 @@ A segunda auditoria percorreu o mesmo Parquet fixado, com as verificações de p
 - IDs `id_materia` duplicados: **0**.
 - Textos idênticos após normalização de espaços, Unicode e caixa: **7**.
 - Resultado automatizado: **18.193 candidate_for_human_review** e **1.931 hold_review_required**.
-- Sinalizadores: 1.201 ocorrências de termos relacionados a contexto sensível; 554 trechos com sequência de caractere repetido; 120 telefones; 32 CPFs em formato reconhecível; 23 caracteres de controle inesperados; 7 textos duplicados normalizados. As categorias se sobrepõem e podem representar falsos positivos; não somar os valores para calcular total de registros.
+- Sinalizadores: 1.201 registros sinalizados por termos relacionados a contexto sensível; 554 registros com sequência de caractere repetido; 120 registros com telefone; 32 com CPF em formato reconhecível; 23 com caractere de controle inesperado; 7 textos duplicados normalizados. As categorias se sobrepõem e podem representar falsos positivos; não somar os valores para calcular total de registros.
 - Domínio dos PDFs: os 20.124 links apontam para `pesquisa.in.gov.br`.
 
 ### Divergência no campo n_words
