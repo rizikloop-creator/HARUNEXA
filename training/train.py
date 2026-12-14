@@ -12,7 +12,8 @@ from pathlib import Path
 
 import torch
 
-from training.data import EOS_ID, VOCAB_SIZE, load_token_stream
+from training.data import EOS_ID, VOCAB_SIZE, load_texts, load_token_stream
+from training.tokenizer import ByteBPETokenizer
 from training.model import HarunexaGPT, ModelConfig
 
 
@@ -98,6 +99,9 @@ def main() -> None:
     parser.add_argument("--eval-batches", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda or mps")
+    parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="byte")
+    parser.add_argument("--tokenizer-vocab-size", type=int, default=2048)
+    parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     args = parser.parse_args()
 
     if min(args.steps, args.batch_size, args.eval_interval, args.eval_batches) < 1:
@@ -111,13 +115,28 @@ def main() -> None:
         torch.cuda.manual_seed_all(args.seed)
 
     device = choose_device(args.device)
-    train_tokens = torch.tensor(load_token_stream(args.train), dtype=torch.long)
-    valid_tokens = torch.tensor(load_token_stream(args.valid), dtype=torch.long)
+    tokenizer = None
+    if args.tokenizer == "bpe":
+        if args.tokenizer_vocab_size < VOCAB_SIZE or args.tokenizer_min_frequency < 2:
+            parser.error("BPE vocab size must be >= 257 and min frequency >= 2")
+        # Learn merges only from the training split to avoid validation leakage.
+        tokenizer = ByteBPETokenizer.train(
+            load_texts(args.train),
+            vocab_size=args.tokenizer_vocab_size,
+            min_frequency=args.tokenizer_min_frequency,
+        )
+        tokenizer_path = args.output.with_suffix(".tokenizer.json")
+        tokenizer.save(tokenizer_path)
+        vocab_size = tokenizer.vocab_size
+    else:
+        vocab_size = VOCAB_SIZE
+    train_tokens = torch.tensor(load_token_stream(args.train, tokenizer), dtype=torch.long)
+    valid_tokens = torch.tensor(load_token_stream(args.valid, tokenizer), dtype=torch.long)
     if train_tokens.numel() < args.block_size + 2 or valid_tokens.numel() < args.block_size + 2:
         parser.error("train and validation files each need at least block-size + 2 tokens")
 
     config = ModelConfig(
-        vocab_size=VOCAB_SIZE,
+        vocab_size=vocab_size,
         block_size=args.block_size,
         n_layer=args.layers,
         n_head=args.heads,
@@ -142,7 +161,9 @@ def main() -> None:
         "train_tokens": train_tokens.numel(),
         "validation_tokens": valid_tokens.numel(),
         "config": config.to_dict(),
-        "warning": "Experimental byte-level baseline; not a production or GPT-scale model.",
+        "tokenizer": args.tokenizer,
+        "tokenizer_vocab_size": vocab_size,
+        "warning": "Experimental baseline; not a production or GPT-scale model.",
     }, ensure_ascii=False), flush=True)
 
     started = time.time()
@@ -181,7 +202,7 @@ def main() -> None:
                         "step": step,
                         "best_validation_loss": best_validation,
                         "seed": args.seed,
-                        "tokenizer": {"type": "utf8-byte", "vocab_size": VOCAB_SIZE, "eos_id": EOS_ID},
+                        "tokenizer": tokenizer.to_dict() if tokenizer is not None else {"type": "utf8-byte", "vocab_size": VOCAB_SIZE, "eos_id": EOS_ID},
                         "training_args": {
                             "train": str(args.train), "valid": str(args.valid),
                             "output": str(args.output), "steps": args.steps,
@@ -190,6 +211,9 @@ def main() -> None:
                             "dropout": args.dropout, "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
                             "eval_interval": args.eval_interval, "eval_batches": args.eval_batches,
                             "seed": args.seed, "device": str(device),
+                            "tokenizer": args.tokenizer,
+                            "tokenizer_vocab_size": vocab_size,
+                            "tokenizer_min_frequency": args.tokenizer_min_frequency,
                         },
                     })
 
