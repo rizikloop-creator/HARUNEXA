@@ -57,3 +57,8 @@ A comparação agora registra Jaccard por conjunto de linhas, por conjunto de pa
 ## Estado de decisão
 
 A coleta HTML anterior foi concluída com três páginas oficiais, sem falhas e com extração dos três atos. A coleta de PDFs foi adicionada e precisa passar pela execução atual do workflow antes de seus resultados serem considerados confirmados. Até lá, todas as permissões continuam false. Mesmo após a execução, a classificação permanece pendente de revisão humana do texto original contra o PDF do DOU, do consolidado, da privacidade e dos direitos.
+
+
+### Ajuste da fonte original do DOU
+
+O endpoint legado de PDF hospedado em `imprensa2.in.gov.br` falhou na resolução DNS no runner do GitHub. Não tratamos essa falha como coleta concluída. A fonte original foi substituída no pipeline pelo visualizador oficial da Imprensa Nacional (`pesquisa.in.gov.br`) para a página 1 do DOU de 08/08/2006, que é a página indicada na ficha da norma. A versão atual consolidada continua obtida como PDF oficial da Câmara. A coleta do DOU por esse visualizador precisa passar no CI; se a página não expuser o texto no HTML bruto, a publicação original continuará pendente até encontrarmos um endpoint oficial estável.
