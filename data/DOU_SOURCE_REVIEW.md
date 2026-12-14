@@ -75,6 +75,37 @@ O sinalizador de contexto sensível pode produzir falsos positivos. Telefones e 
 
 O relatório sem o corpo das matérias foi guardado como artifact do Actions por 14 dias. O Parquet/JSONL bruto permaneceu em diretório temporário e não foi adicionado ao Git.
 
+
+## 7. Auditoria automatizada ampliada — resultado consolidado (14/12/2026)
+
+**Execução:** [GitHub Actions run 49192488248](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49192488248), conclusão success, commit do executor `c2d79920ac66eb3d0153b732096f163def3be3de`.
+
+A segunda auditoria percorreu o mesmo Parquet fixado, com as verificações de privacidade, origem, integridade e qualidade textual ampliadas:
+
+- Registros lidos: **20.124**; erros de JSON: **0**.
+- Texto examinado em memória: **75.633.413 caracteres**.
+- Comprimento real do texto: mínimo 500, mediana 1.570, máximo 120.797 caracteres.
+- Contagem publicada de caracteres (`n_chars`) coincide exatamente com o texto em todos os registros: diferença mínima/mediana/máxima **0**.
+- IDs `id_materia` duplicados: **0**.
+- Textos idênticos após normalização de espaços, Unicode e caixa: **7**.
+- Resultado automatizado: **18.193 candidate_for_human_review** e **1.931 hold_review_required**.
+- Sinalizadores: 1.201 ocorrências de termos relacionados a contexto sensível; 554 trechos com sequência de caractere repetido; 120 telefones; 32 CPFs em formato reconhecível; 23 caracteres de controle inesperados; 7 textos duplicados normalizados. As categorias se sobrepõem e podem representar falsos positivos; não somar os valores para calcular total de registros.
+- Domínio dos PDFs: os 20.124 links apontam para `pesquisa.in.gov.br`.
+
+### Divergência no campo n_words
+
+A contagem publicada de palavras apresenta diferença em relação à contagem simples por `str.split()`: mínimo -297, mediana +57, máximo +6.104. O cartão do dataset não documenta o algoritmo de tokenização usado em `n_words`. Por isso, essa diferença permanece como **diagnóstico**, não como bloqueio nem como prova de texto corrompido. A contagem de caracteres, que coincide exatamente, é uma métrica independente. Não filtrar documentos apenas pelo delta de `n_words` até entender o método do publicador.
+
+### O que os estados significam
+
+`candidate_for_human_review` significa apenas que o auditor não encontrou os bloqueios heurísticos configurados. Não confirma que a matéria inteira seja um ato oficial, que não tenha conteúdo de terceiros ou que esteja sem dados pessoais não detectáveis. Os 1.931 itens retidos precisam ser triados por motivo; os candidatos também precisam de revisão documental e editorial.
+
+**Permissão de uso continua: zero documentos aprovados.** Em todas as linhas, `training_allowed=false` e `embedding_allowed=false`. Nenhum texto foi adicionado ao corpus de treinamento.
+
+Foi preparada uma planilha CSV com amostra estratificada de 100 registros (40 candidatos sem sinalizador, 25 retidos por sinalizadores de privacidade, 20 retidos por qualidade e 15 retidos por outros motivos), com IDs, títulos, links e campos vazios de revisão humana. A amostra não contém o corpo das matérias. Ela serve para revisar fonte PDF, natureza do ato, conteúdo de terceiros, privacidade e integridade textual antes de tomar qualquer decisão.
+
+O relatório completo sem texto, entregue pelo Actions como artifact temporário, contém métricas e indicadores por registro. O Parquet e JSONL bruto permaneceram em diretório temporário e não foram adicionados ao Git.
+
 ## 6. Ferramentas de auditoria preparadas
 
 - `scripts/audit_dou_records.py`: varre um JSONL exportado, detecta sinalizadores de privacidade/origem e mede qualidade textual (duplicatas normalizadas, contagem de palavras/caracteres, mojibake, caracteres de controle e textos muito curtos) sem gravar o corpo das matérias no relatório.
@@ -95,4 +126,4 @@ Essas ferramentas não preenchem o registro de direitos e não marcam documentos
 - Separar treino/validação/teste por matéria/origem; nunca por parágrafos aleatórios da mesma matéria.
 - Registrar a revisão humana no fluxo de direitos antes de copiar qualquer texto para o conjunto de treino.
 
-**Estado atual: 0 documentos aprovados pela HARUNEXA.** A declaração CC0 e a base legal tornam a fonte promissora, mas a auditoria de privacidade, conteúdo por registro e revisão humana ainda não foram executadas. Nenhum texto desta fonte foi ingerido ou treinado nesta etapa.
+**Estado atual: 0 documentos aprovados pela HARUNEXA.** A declaração CC0 e a base legal tornam a fonte promissora, mas cada registro ainda precisa de revisão jurídica/editorial humana. Nenhum texto desta fonte foi ingerido ou treinado nesta etapa.
