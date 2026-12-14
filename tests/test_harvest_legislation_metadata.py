@@ -80,5 +80,18 @@ class TestLegislationMetadataHarvest(unittest.TestCase):
         self.assertFalse(rows[0]["rag_allowed"])
 
 
+    def test_extracts_senado_metadata_from_official_page_without_jsonld(self):
+        html = """<html><head><title>Lei nº 11.340 de 07/08/2006 - Legislação Federal</title></head>
+        <body><div>Lei nº 11.340 de 07/08/2006 Ementa Brasil Federal</div></body></html>"""
+        rows = extract_legislation_metadata(html, "https://legis.senado.leg.br/norma/572125")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["identifier"], "senado:572125")
+        self.assertEqual(rows[0]["legislation_date"], "07/08/2006")
+        self.assertEqual(rows[0]["source_portal"], "Senado Federal")
+        self.assertFalse(rows[0]["training_allowed"])
+        self.assertFalse(rows[0]["embedding_allowed"])
+        self.assertFalse(rows[0]["rag_allowed"])
+
+
 if __name__ == "__main__":
     unittest.main()
