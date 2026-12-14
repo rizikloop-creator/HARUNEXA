@@ -11,9 +11,6 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
-import pytesseract
-import fitz
-from PIL import Image
 
 from pypdf import PdfReader, PdfWriter
 
@@ -93,6 +90,10 @@ def extract_act_text(text: str) -> tuple[str, bool, bool]:
 
 def extract_pdf_pages_text(raw: bytes, reader: PdfReader, item: dict) -> tuple[list[str], dict]:
     if item.get("extraction_method") == "tesseract_por":
+        import fitz
+        import pytesseract
+        from PIL import Image
+
         document = fitz.open(stream=raw, filetype="pdf")
         page_texts = []
         for page in document:
