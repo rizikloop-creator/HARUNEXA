@@ -33,3 +33,10 @@ A amostra continua `pending_manual_version_integrity_privacy_and_rights_review`.
 ## Comparação entre versões
 
 O relatório também inclui comparação par a par do texto extraído normalizado: igualdade exata, similaridade de sequência e contagens de linhas exclusivas em cada lado. A similaridade é um indicador de triagem, não uma validação jurídica; diferenças devem ser revisadas em nível de artigo e dispositivo.
+
+
+## Metadados do Senado e LexML
+
+A coleta LexML usa a página de registro URN e preserva o método de extração no registro. A identificação do Senado é extraída da página institucional da publicação original, que também é coletada como uma das três versões/fontes de comparação. O identificador de norma do Senado é derivado do caminho `/norma/{id}`, enquanto título e data são conferidos no cabeçalho oficial da publicação. Isso evita uma segunda requisição ao endpoint geral de ficha quando o próprio registro da publicação já oferece o vínculo estável da norma.
+
+A extração de texto agora tenta isolar o ato entre o cabeçalho oficial da Lei nº 11.340/2006 e a assinatura de promulgação. O relatório preserva separadamente o hash bruto da página, o hash do texto visível da página e o hash do texto do ato isolado. Comparações de versões e detecção de duplicatas usam o texto isolado, não menus e elementos de navegação. Se o cabeçalho ou a assinatura não forem encontrados, isso fica explicitamente sinalizado para revisão; não há aprovação automática.
