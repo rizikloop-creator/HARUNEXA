@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 from scripts.validate_legal_device_registry import validate_records
 
@@ -27,6 +28,12 @@ def sample_record():
 
 
 class TestLegalDeviceRegistry(unittest.TestCase):
+    def test_repository_dataset_passes(self):
+        dataset = Path(__file__).resolve().parents[1] / "data" / "lei_11340_device_events.jsonl"
+        records, errors = validate_records(dataset.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(errors, [])
+        self.assertEqual(len(records), 19)
+
     def test_valid_pending_record(self):
         records, errors = validate_records([json.dumps(sample_record())])
         self.assertEqual(len(records), 1)
