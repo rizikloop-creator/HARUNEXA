@@ -18,8 +18,8 @@ class ModelConfig:
     dropout: float = 0.1
 
     def validate(self) -> None:
-        if self.vocab_size != 257:
-            raise ValueError("this baseline uses the fixed 257-token byte vocabulary")
+        if self.vocab_size < 257:
+            raise ValueError("vocab_size must include EOS and all 256 byte fallback tokens")
         if self.block_size < 8 or self.n_layer < 1 or self.n_head < 1:
             raise ValueError("block_size must be >= 8 and layer/head counts must be positive")
         if self.n_embd < 8 or self.n_embd % self.n_head:
