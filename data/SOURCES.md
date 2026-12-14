@@ -154,3 +154,19 @@ A prioridade operacional passa a ser o recorte DOU/INLABS, porque os textos que 
 
 
 Resultado da auditoria ampliada do DOU (run 49192488248, 14/12/2026): 20.124 registros; 75.633.413 caracteres; zero JSON inválido; zero IDs de matéria duplicados; 7 textos duplicados após normalização. Comprimento do texto mediano 1.570 caracteres. `n_chars` coincide exatamente com o texto. `n_words` difere da contagem por espaços (mediana +57), mas o publicador não documenta o método; essa diferença foi mantida apenas como diagnóstico e não bloqueia registros. Estado do auditor: 18.193 candidatos à revisão humana e 1.931 retidos. Sinalizadores sobrepostos: 1.201 termos de contexto sensível, 554 sequências longas repetidas, 120 telefones, 32 CPFs formatados e 23 caracteres de controle. **Aprovação humana: 0 registros**; todas as permissões de treino/embeddings permanecem false. Consulte `data/DOU_SOURCE_REVIEW.md`.
+
+
+## Nova rota investigada: legislação federal oficial (13–14/12/2026)
+
+O Portal da Legislação/REFLEGIS da Presidência da República, os serviços web do Senado/SIGEN e o LexML oferecem rotas institucionais para localizar atos normativos e metadados. O art. 8º, IV, da Lei 9.610/1998 exclui os próprios atos oficiais da proteção autoral; a Lei 14.129/2021, art. 29, trata da livre utilização de dados públicos disponibilizados, observada a LGPD. Isso não libera automaticamente comentários, compilações, anexos de terceiros, dados pessoais ou qualquer conteúdo presente nos portais.
+
+**Decisão:** candidata prioritária para auditoria controlada de um subcorpus formal/jurídico, mas **não aprovada para treino**. A próxima etapa é amostrar atos identificáveis, comparar a versão com a publicação oficial, verificar privacidade, integridade e termos aplicáveis e documentar cada registro. Não baixar em massa nem criar allowlist nesta fase.
+
+- REFLEGIS: https://www4.planalto.gov.br/legislacao/portal-legis/busca-avancada
+- Senado/SIGEN: https://www12.senado.leg.br/dados-abertos/legislativo/legislacao
+- LexML: https://projeto.lexml.gov.br/transparencia/dados-abertos
+- Revisão completa: [LEGISLACAO_FEDERAL_SOURCE_REVIEW.md](LEGISLACAO_FEDERAL_SOURCE_REVIEW.md)
+
+**Outra constatação de triagem:** o item MEC Livros “O caminho da porta” (registro 300000136) exibe “Domínio Público: Sim”, mas a ficha do antigo portal Domínio Público indica como edição de referência *Teatro de Machado de Assis*, Martins Fontes, 2003. Essa edição moderna precisa de análise própria e não será usada como atalho para aprovar o texto. O registro permanece em HOLD até a identificação da edição digital e a comprovação de direitos de todos os elementos incluídos.
+
+Fontes: https://meclivros.mec.gov.br/search/view-work?id=300000136 e https://dominiopublico.mec.gov.br/pesquisa/DetalheObraDownload.do?co_midia=2&co_obra=17459
