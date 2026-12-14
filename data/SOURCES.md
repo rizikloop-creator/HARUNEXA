@@ -211,3 +211,27 @@ Referências:
 - Arquivo e hash fixado: https://huggingface.co/datasets/ronenfilho/machado-de-assis-corpus/blob/main/machado_corpus.jsonl
 - Termos/permits do Project Gutenberg: https://www.gutenberg.org/policy/permission.html
 - Política de direitos do Wikisource: https://wikisource.org/wiki/Wikisource:Copyright_policy
+
+
+## Candidata prioritária para expansão multilíngue com filtro pt — PleIAs Common Corpus (14/12/2026)
+
+- Cartão: https://huggingface.co/datasets/PleIAs/common_corpus
+- O publicador descreve 69.907 registros em cerca de 4,49 TB, com campos por documento como `identifier`, `collection`, `open type`, `license`, `date`, `title`, `creator`, `language`, `word_count`, `token_count` e `text`.
+- O cartão afirma que os materiais são não protegidos por direitos autorais ou licenciados abertamente, com uso comercial e não comercial, e que a maioria dos documentos tem URL original disponível nos metadados. A licença é documentada em nível de documento; portanto, não se deve aplicar uma única licença ao corpus inteiro.
+- **Potencial:** buscar apenas linhas de língua portuguesa e, dentro delas, filtrar por `open type=public_domain` ou licenças livres específicas compatíveis com a política HARUNEXA. Preservar licença, identificador, criador, título, coleção, data e URL de origem.
+- **Limites conhecidos:** o cartão é multilíngue e não informa o volume exato de português nem confirma que o código de língua seja sempre `pt`/ `por`; o visor público não funciona por limite de 300 MB por consulta. O tamanho de 4,49 TB torna inadequado baixar o conjunto inteiro. O publicador declara ter feito mitigação de PII, mas reconhece que existe risco em parte dos dados administrativos e históricos.
+- **Decisão HARUNEXA:** `priority_candidate_pending_audit`. Nenhum dado foi baixado, nenhum idioma/registro foi aprovado e não há allowlist. Antes de importar, fazer uma consulta remota pequena de metadados, confirmar o código de língua real e a proporção pt, enumerar licenças e coleções portuguesas, inspecionar amostras de cada fonte, verificar se há URL de origem por linha e fixar uma revisão imutável. Só então preparar uma allowlist por documento e obter revisão humana.
+
+Referências consultadas:
+- Cartão oficial, campos, provenance, licenças e PII: https://huggingface.co/datasets/PleIAs/common_corpus
+- Relatório ICLR 2026 associado ao cartão: https://iclr.cc
+
+### Candidata distinta: PleIAs Portuguese-PD
+
+- Cartão: https://huggingface.co/datasets/PleIAs/Portuguese-PD
+- O publicador descreve 7.840 títulos, cerca de 672,2 milhões de palavras, de várias bibliotecas digitais e instituições patrimoniais. A versão consultada contém somente publicações anteriores a 1884 como critério conservador de triagem; o conjunto usa texto OCR e é de aproximadamente 3,32 GB.
+- **Decisão HARUNEXA:** candidato secundário, não aprovado. A língua portuguesa não garante que o conteúdo seja português brasileiro; o critério de data de publicação, isoladamente, não substitui a verificação da data de morte do autor, tradução, edição e direitos no Brasil. Exigir a proveniência e licença no nível de cada documento antes de qualquer ingestão.
+
+Referências:
+- Cartão e método de curadoria: https://huggingface.co/datasets/PleIAs/Portuguese-PD
+- Arquivos publicados: https://huggingface.co/datasets/PleIAs/Portuguese-PD/tree/main
