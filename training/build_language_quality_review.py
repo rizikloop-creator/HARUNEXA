@@ -85,6 +85,7 @@ def build_packet(
             "scores": {name: None for name in REVIEW_DIMENSIONS},
             "critical_errors": [],
             "review_notes": "",
+            "preference": None,
         })
         answer_key[sample_id] = {
             "option_A": label_b if swap else label_a,
@@ -102,10 +103,7 @@ def build_packet(
             "temperature": config_a.get("temperature"),
             "top_k": config_a.get("top_k"),
             "base_seed": config_a.get("base_seed"),
-            "max_new_tokens_by_candidate": {
-                label_a: config_a.get("max_new_tokens"),
-                label_b: config_b.get("max_new_tokens"),
-            },
+            "output_budget": "max_new_tokens differs slightly between tokenizers to approximate comparable byte output; exact byte equality is not claimed",
         },
         "scale": {
             "1": "Inaceitável: falhas graves e frequentes",
@@ -133,8 +131,16 @@ def build_packet(
         "evaluation": packet["evaluation"],
         "blind_seed": blind_seed,
         "candidate_metadata": {
-            label_a: {"checkpoint_sha256": sha_a, "checkpoint_report": report_a.get("checkpoint")},
-            label_b: {"checkpoint_sha256": sha_b, "checkpoint_report": report_b.get("checkpoint")},
+            label_a: {
+                "checkpoint_sha256": sha_a,
+                "checkpoint_report": report_a.get("checkpoint"),
+                "generation_config": config_a,
+            },
+            label_b: {
+                "checkpoint_sha256": sha_b,
+                "checkpoint_report": report_b.get("checkpoint"),
+                "generation_config": config_b,
+            },
         },
         "mapping": answer_key,
     }
