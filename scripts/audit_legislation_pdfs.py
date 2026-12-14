@@ -55,6 +55,14 @@ def normalize_text(text: str) -> str:
     return text.strip()
 
 
+def token_multiset_jaccard(left: str, right: str) -> float:
+    from collections import Counter
+    left_counts = Counter(re.findall(r"\w+", left.lower(), re.UNICODE))
+    right_counts = Counter(re.findall(r"\w+", right.lower(), re.UNICODE))
+    union = sum((left_counts | right_counts).values())
+    return sum((left_counts & right_counts).values()) / union if union else 1.0
+
+
 def extract_act_text(text: str) -> tuple[str, bool, bool]:
     start = re.search(
         r"LEI\s*N[º°o]\s*[-–.]?\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
@@ -70,7 +78,7 @@ def extract_act_text(text: str) -> tuple[str, bool, bool]:
     return normalize_text(tail[:end.end()]), True, True
 
 
-def audit(config: dict, output_dir: Path) -> dict:
+def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     entries, errors = [], []
     for item in config.get("pdf_versions", []):
@@ -140,12 +148,30 @@ def audit(config: dict, output_dir: Path) -> dict:
                 "exact_text_match": left["act_text_sha256"] == right["act_text_sha256"],
                 "token_multiset_jaccard_similarity": round(sum((ca & cb).values()) / union, 6) if union else 1.0,
             })
+    cross_format_comparisons = []
+    if html_dir is not None:
+        html_label = "updated_camara_current"
+        html_path = html_dir / f"{html_label}.extracted.txt"
+        if html_path.exists():
+            html_text = html_path.read_text(encoding="utf-8").strip()
+            for entry in entries:
+                if entry["label"] == "updated_camara_current_pdf":
+                    pdf_text = (output_dir / f"{entry['label']}.act.txt").read_text(encoding="utf-8").strip()
+                    cross_format_comparisons.append({
+                        "html_label": html_label,
+                        "pdf_label": entry["label"],
+                        "html_normalized_text_sha256": sha256(html_text.encode("utf-8")),
+                        "pdf_normalized_text_sha256": entry["act_text_sha256"],
+                        "exact_text_match": html_text == pdf_text,
+                        "token_multiset_jaccard_similarity": round(token_multiset_jaccard(html_text, pdf_text), 6),
+                    })
     report = {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "entries": entries,
         "errors": errors,
         "pairwise_comparisons": pairs,
+        "cross_format_comparisons": cross_format_comparisons,
         "integrity_summary": {
             "sources_requested": len(config.get("pdf_versions", [])),
             "sources_fetched": len(entries),
@@ -164,9 +190,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--html-dir")
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    report = audit(config, Path(args.output_dir))
+    report = audit(config, Path(args.output_dir), Path(args.html_dir) if args.html_dir else None)
     print(json.dumps({"integrity_summary": report["integrity_summary"], "errors": report["errors"], "entries": [{"label": x["label"], "page_count": x["page_count"], "start": x["document_start_found"], "end": x["document_end_found"]} for x in report["entries"]]}, ensure_ascii=False))
     return 0 if report["integrity_summary"]["sources_failed"] == 0 else 1
 
