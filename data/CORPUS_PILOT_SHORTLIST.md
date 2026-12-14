@@ -32,6 +32,22 @@ Os três registros indicam Machado de Assis como autor e não apresentam traduto
 - Memórias póstumas — metadados BBM/USP: https://digital.bbm.usp.br/handle/bbm/4826?locale=pt_BR
 - Quincas Borba — metadados BBM/USP: https://digital.bbm.usp.br/handle/bbm/5251
 
+## Conferência preliminar dos PDFs
+
+Os links dos arquivos associados foram abertos e as páginas de título foram conferidas visualmente:
+
+| Obra | Arquivo exato | Páginas do PDF | Tamanho informado no catálogo |
+|---|---|---:|---:|
+| Dom Casmurro | 002038_COMPLETO.pdf | 419 | 9,13 MB |
+| Memórias póstumas de Brás Cubas | 002078_COMPLETO.pdf | 405 | 7,53 MB |
+| Quincas Borba | 002113_COMPLETO.pdf | 448 | 9,36 MB |
+
+As capas visíveis correspondem aos títulos esperados. No texto indexado do PDF de Dom Casmurro aparece uma antiga frase de reserva de direitos na parte inicial. Ela precisa ser verificada no contexto da página e não foi interpretada como uma conclusão jurídica sobre a situação atual. Os registros digitais também exibem um aviso geral de direitos autorais aplicável a itens salvo indicação em contrário; os campos específicos dos três registros estão marcados como domínio público.
+
+A busca automática por “prefácio” e “introdução” não retornou ocorrências nos três PDFs. Isso não prova que não exista material editorial: páginas escaneadas e falhas de reconhecimento podem não aparecer na busca. Esta conferência não é uma leitura integral página por página e não aprova nenhum arquivo para treinamento.
+
+O script scripts/import_bbm_pilot.py agora exige uma linha humana aprovada para o nome exato do PDF, título, autor, ano, URL do arquivo e URL do registro institucional. O modo padrão é somente simulação. O download exige o parâmetro explícito --download e o arquivo passa por limite de tamanho, verificação de domínio, SHA-256 e tentativa de extração da camada de texto. OCR não é executado automaticamente. Detalhes: data/BBM_PILOT_IMPORT.md.
+
 ## Limites e decisão
 
 O status “Domínio Público” exibido no catálogo é evidência por item, não uma autorização genérica para qualquer arquivo que use o mesmo título. Antes de importar:
