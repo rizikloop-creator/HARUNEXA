@@ -27,7 +27,7 @@ from training.model import HarunexaGPT, ModelConfig
 from training.tokenizer import load_tokenizer
 
 IGNORE_INDEX = -100
-ALLOWED_LICENSES = {"CC0-1.0", "Public-Domain"}
+ALLOWED_LICENSES = {"CC0-1.0", "Public-Domain", "INTERNAL-PRIVATE-TRAINING"}
 REQUIRED_FIELDS = {
     "id", "group_id", "language", "messages", "source_id", "license", "rights_status",
     "rights_evidence_url", "training_permission", "commercial_use_permission",
@@ -63,16 +63,28 @@ def validate_conversation(row: Any, line_number: int = 1) -> dict[str, Any]:
         raise ValueError(prefix + "language must be pt-BR")
     if row["license"] not in ALLOWED_LICENSES:
         raise ValueError(prefix + f"license must be one of {sorted(ALLOWED_LICENSES)}")
-    if row["rights_status"] not in {"verified_public_domain", "verified_license"}:
-        raise ValueError(prefix + "rights_status must be verified_public_domain or verified_license")
+    if row["rights_status"] not in {"verified_public_domain", "verified_license", "user_authorized_synthetic"}:
+        raise ValueError(prefix + "rights_status must be verified_public_domain, verified_license or user_authorized_synthetic")
+    private_synthetic = row["rights_status"] == "user_authorized_synthetic"
+    if private_synthetic and row["license"] != "INTERNAL-PRIVATE-TRAINING":
+        raise ValueError(prefix + "user-authorized synthetic data must use INTERNAL-PRIVATE-TRAINING")
     if row["review_status"] != "approved":
         raise ValueError(prefix + "review_status must be approved")
-    for field in ("training_permission", "commercial_use_permission", "checkpoint_distribution_permission"):
-        if row[field] != "yes":
-            raise ValueError(prefix + f"{field} must be yes")
-    evidence = row["rights_evidence_url"]
-    if not isinstance(evidence, str) or not evidence.startswith("https://"):
-        raise ValueError(prefix + "rights_evidence_url must be an HTTPS URL")
+    if row["training_permission"] != "yes":
+        raise ValueError(prefix + "training_permission must be yes")
+    if private_synthetic:
+        if row["commercial_use_permission"] != "no" or row["checkpoint_distribution_permission"] != "no":
+            raise ValueError(prefix + "private synthetic authorization forbids commercial use and checkpoint distribution")
+        evidence = row["rights_evidence_url"]
+        if not isinstance(evidence, str) or not evidence.startswith("user-authorization:"):
+            raise ValueError(prefix + "private synthetic data requires a recorded user authorization")
+    else:
+        for field in ("commercial_use_permission", "checkpoint_distribution_permission"):
+            if row[field] != "yes":
+                raise ValueError(prefix + f"{field} must be yes")
+        evidence = row["rights_evidence_url"]
+        if not isinstance(evidence, str) or not evidence.startswith("https://"):
+            raise ValueError(prefix + "rights_evidence_url must be an HTTPS URL")
     try:
         date.fromisoformat(row["reviewed_at"])
     except (TypeError, ValueError) as exc:
