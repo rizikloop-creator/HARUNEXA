@@ -1,0 +1,81 @@
+# HARUNEXA — revisão de fonte: Project Gutenberg (textos literários em português)
+
+**Data de consulta:** 13–14/12/2026  
+**Decisão:** fonte complementar promissora para literatura em português; **nenhum eBook está aprovado para treinamento nesta revisão**.
+
+## 1. Por que considerar esta fonte
+
+O Project Gutenberg fornece eBooks em texto simples e UTF-8, além de EPUB e HTML, incluindo obras literárias originais em português. Os registros consultados informam título, autor, datas de vida, idioma, referência de publicação, colaboradores da transcrição e histórico da edição digital.
+
+A página do Project Gutenberg informa que os eBooks sob sua coleção podem ser usados para pesquisa e criação de obras derivadas, mas condiciona o uso às leis do país em que o usuário está. Seu catálogo rotula as obras consultadas como domínio público **nos Estados Unidos**, não no Brasil. A própria licença avisa que não oferece garantia sobre status autoral fora dos EUA e que o usuário deve verificar a legislação local.
+
+Fontes:
+- Licença Project Gutenberg: https://www.gutenberg.org/policy/license
+- Termos de uso: https://www.gutenberg.org/policy/terms_of_use.html
+- Permission How-to: https://www.gutenberg.org/policy/permission.html
+- Catálogo de textos em português: https://www.gutenberg.org/browse/languages/pt
+
+## 2. Regra brasileira para as obras originais
+
+A Lei brasileira 9.610/1998, art. 41, estabelece prazo patrimonial de 70 anos contado de 1º de janeiro do ano seguinte ao falecimento do autor. Com base somente nesse cálculo geral, os textos originais dos autores abaixo já ultrapassaram o prazo patrimonial no Brasil:
+
+| Autor | Falecimento informado no catálogo | Início da contagem | Fim do prazo de 70 anos | Domínio público pela regra geral |
+|---|---:|---:|---:|---:|
+| José de Alencar | 1877 | 01/01/1878 | 31/12/1947 | 01/01/1948 |
+| Machado de Assis | 1908 | 01/01/1909 | 31/12/1978 | 01/01/1979 |
+| Aluísio Azevedo | 1913 | 01/01/1914 | 31/12/1983 | 01/01/1984 |
+| Lima Barreto | 1922 | 01/01/1923 | 31/12/1992 | 01/01/1993 |
+
+Esta tabela é uma triagem do prazo da obra original. Ainda é necessário conferir coautoria, tradutores, prefácios, biografias, notas, ilustrações, edição e quaisquer elementos protegidos incorporados ao eBook. A regra geral não limpa automaticamente todo o conteúdo de uma edição digital.
+
+Fonte legal: https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+
+## 3. eBooks localizados para inspeção individual
+
+| Obra | Autor | Metadados do Project Gutenberg | Estado HARUNEXA |
+|---|---|---|---|
+| Memórias póstumas de Brás Cubas (#54829) | Machado de Assis (1839–1908) | Português; publicação original informada como 1881; atualização digital 23/10/2024 | Candidato; verificar a edição-base e separar texto da licença e dos créditos |
+| Quincas Borba (#55682) | Machado de Assis (1839–1908) | Português; livro publicado em 1892 segundo a ficha descritiva; atualização digital 23/10/2024 | Candidato; confirmar edição-base |
+| Dom Casmurro (#55752) | Machado de Assis (1839–1908) | Português; atualização digital 23/10/2024; a ficha não detalha a edição-base no resumo consultado | Candidato; confirmar edição-base |
+| O Cortiço (#69187) | Aluísio Azevedo (1857–1913) | Português; ficha informa H. Garnier, 1897; resumo descritivo diz 1890 | HOLD até resolver a diferença bibliográfica |
+| Triste Fim de Policarpo Quaresma (#67535) | Lima Barreto (1881–1922) | Português; publicação original informada como Revista dos Tribunaes, Brasil, 1915; atualização digital 18/10/2024 | Candidato; verificar edição e texto integral |
+| Iracema (#67740) | José de Alencar (1829–1877) | Português; edição-base informada como Companhia Nacional Editora, Portugal, 1890; título inclui notícia biográfica do autor | HOLD para separar a obra original de biografia/editorial |
+
+Registros:
+- https://www.gutenberg.org/ebooks/54829
+- https://www.gutenberg.org/ebooks/55682
+- https://www.gutenberg.org/ebooks/55752
+- https://www.gutenberg.org/ebooks/69187
+- https://www.gutenberg.org/ebooks/67535
+- https://www.gutenberg.org/ebooks/67740
+
+## 4. Limites dos termos do Project Gutenberg
+
+A licença explica que:
+- a coleção contém tanto obras não protegidas nos EUA quanto algumas obras distribuídas com permissão de titulares;
+- a situação de copyright indicada no catálogo é a situação sob a lei dos EUA;
+- o Project Gutenberg pede que usuários fora dos EUA verifiquem a legislação local;
+- o eBook inclui a obra textual e a marca/licença do Project Gutenberg, com regras específicas sobre manter ou retirar referências e sobre redistribuição;
+- eBooks podem conter defeitos ou erros de transcrição e a organização/texto pode ter recebido modernização ortográfica, hifenização ou outras intervenções editoriais.
+
+Consequentemente, não tratar o rótulo “Public domain in the USA” como licença mundial, nem copiar introduções, créditos, notas, imagens, capa ou texto de licença para o corpus. Qualquer extração futura deve preservar a origem e excluir elementos que não pertençam à obra original. A forma de usar o texto-base, retirar referências de marca e distribuir checkpoints derivados precisa de revisão de compatibilidade com os termos aplicáveis.
+
+## 5. Qualidade textual e validação proposta
+
+Antes de qualquer aprovação:
+1. Baixar somente um arquivo de texto simples específico, usando mirror permitido pelo Project Gutenberg se for necessário para transferência automatizada; não fazer scraping em massa do site principal.
+2. Verificar o cabeçalho e a licença individual; confirmar que o item não contém nota de autorização de titular para obra ainda protegida.
+3. Extrair apenas o texto da obra original, preservando capítulos e parágrafos; excluir cabeçalhos/rodapés da plataforma, créditos, anúncios, biografias, notas editoriais e imagens.
+4. Comparar amostras com uma edição original digitalizada ou catálogo bibliográfico confiável; registrar edição-base e variantes ortográficas.
+5. Medir integridade, caracteres corrompidos, parágrafos duplicados, cortes, OCR/transcrição e contaminação por HTML.
+6. Registrar hash do arquivo original, URL, ID Gutenberg, versão, data de obtenção, autor, morte, edição-base e filtros aplicados.
+7. Segregar treino/validação/teste por obra inteira; manter o benchmark HARUNEXA de 30 tarefas fora do treino.
+8. Submeter cada obra ao registro de direitos e à revisão humana antes de exportar uma allowlist.
+
+**Não fazer:** presumir que todo eBook em português está em domínio público no Brasil; combinar automaticamente várias edições; usar imagens/biografias de terceiros; treinar enquanto houver dúvida de versão, licença ou origem.
+
+## 6. Resultado da triagem
+
+Project Gutenberg é uma boa rota técnica para localizar transcrições em português e identificar autores/edições, mas a indicação de domínio público do catálogo é baseada nos EUA e a licença exige que usuários estrangeiros verifiquem a lei local. O prazo brasileiro torna elegíveis, em princípio, as obras originais dos autores acima; cada transcrição/edição continua sujeita à revisão.
+
+**Estado HARUNEXA: 0 eBooks aprovados para treino; nenhum texto foi baixado, extraído, indexado ou incorporado ao corpus nesta revisão.** A prioridade é testar um único arquivo de texto após revisar a edição-base e os termos da transcrição; só então ampliar o lote.
