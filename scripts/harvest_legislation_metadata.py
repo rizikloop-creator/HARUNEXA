@@ -138,7 +138,7 @@ def fetch_page(url: str, timeout: int = 20) -> str:
         raw = response.read(MAX_RESPONSE_BYTES + 1)
         if len(raw) > MAX_RESPONSE_BYTES:
             raise ValueError("Response exceeds the 2 MB metadata-only limit.")
-        charset_match = re.search(r"charset=([\\w-]+)", content_type)
+        charset_match = re.search(r"charset=([\w-]+)", content_type)
         charset = charset_match.group(1) if charset_match else "utf-8"
         return raw.decode(charset, errors="replace")
 
