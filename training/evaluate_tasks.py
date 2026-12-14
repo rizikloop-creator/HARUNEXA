@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Generate a reproducible, human-reviewable pt-BR capability evaluation report."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import random
+import time
+from pathlib import Path
+
+import torch
+
+from training.data import decode_tokens
+from training.model import HarunexaGPT, ModelConfig
+from training.tokenizer import ByteBPETokenizer
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_tasks(path: Path) -> list[dict]:
+    tasks = []
+    seen = set()
+    with path.open("r", encoding="utf-8") as stream:
+        for line_number, raw in enumerate(stream, start=1):
+            if not raw.strip():
+                continue
+            try:
+                row = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid JSON on line {line_number}") from exc
+            required = ("id", "category", "prompt", "review_criteria")
+            if not isinstance(row, dict) or any(
+                not isinstance(row.get(key), str) or not row[key].strip()
+                for key in required
+            ):
+                raise ValueError(f"line {line_number} must contain non-empty string fields: {required}")
+            if row["id"] in seen:
+                raise ValueError(f"duplicate task id on line {line_number}: {row['id']}")
+            seen.add(row["id"])
+            tasks.append(row)
+    if not tasks:
+        raise ValueError("evaluation task file is empty")
+    return tasks
+
+
+def evaluate_tasks(
+    checkpoint_path: Path,
+    tasks_path: Path,
+    output_path: Path,
+    device_name: str = "auto",
+    max_new_tokens: int = 160,
+    temperature: float = 0.2,
+    top_k: int = 40,
+    seed: int = 42,
+    limit: int | None = None,
+) -> dict:
+    if max_new_tokens < 1 or temperature <= 0 or top_k < 1:
+        raise ValueError("generation parameters must be positive")
+    tasks = load_tasks(tasks_path)
+    if limit is not None:
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        tasks = tasks[:limit]
+
+    if device_name == "auto":
+        device = torch.device(
+            "cuda" if torch.cuda.is_available()
+            else "mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+            else "cpu"
+        )
+    else:
+        device = torch.device(device_name)
+
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    if not isinstance(checkpoint, dict) or not {"model_state_dict", "model_config"}.issubset(checkpoint):
+        raise ValueError("checkpoint is missing model_state_dict or model_config")
+    config = ModelConfig(**checkpoint["model_config"])
+    model = HarunexaGPT(config).to(device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+
+    tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
+    tokenizer = ByteBPETokenizer.from_dict(tokenizer_meta) if tokenizer_meta.get("type") == "byte-bpe" else None
+    torch.manual_seed(seed)
+    random.seed(seed)
+
+    results = []
+    for task in tasks:
+        prompt_tokens = (
+            tokenizer.encode(task["prompt"], add_eos=False)
+            if tokenizer is not None
+            else [byte + 1 for byte in task["prompt"].encode("utf-8")]
+        )
+        if not prompt_tokens:
+            raise ValueError(f"task {task['id']} has an empty encoded prompt")
+        started = time.perf_counter()
+        with torch.inference_mode():
+            generated = model.generate(
+                torch.tensor([prompt_tokens], dtype=torch.long, device=device),
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_k=top_k,
+            )
+        elapsed = time.perf_counter() - started
+        completion = generated[0, len(prompt_tokens):].tolist()
+        response = tokenizer.decode(completion) if tokenizer is not None else decode_tokens(completion)
+        results.append({
+            "id": task["id"],
+            "category": task["category"],
+            "prompt": task["prompt"],
+            "response": response,
+            "review_criteria": task["review_criteria"],
+            "generation_seconds": round(elapsed, 6),
+            "manual_score": None,
+            "review_notes": None,
+        })
+
+    report = {
+        "benchmark": "harunexa-ptbr-capability-smoke-v1",
+        "checkpoint_sha256": sha256_file(checkpoint_path),
+        "tasks_sha256": sha256_file(tasks_path),
+        "checkpoint_step": checkpoint.get("step"),
+        "model_config": config.to_dict(),
+        "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
+        "device": str(device),
+        "torch_version": torch.__version__,
+        "python_version": platform.python_version(),
+        "generation": {
+            "max_new_tokens": max_new_tokens,
+            "temperature": temperature,
+            "top_k": top_k,
+            "seed": seed,
+        },
+        "task_count": len(results),
+        "results": results,
+        "evaluation_policy": (
+            "Outputs are unscored. A human reviewer must score each task against review_criteria. "
+            "This smoke set is not a representative test set and must not be used as training data."
+        ),
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--tasks", type=Path, default=Path("data/evaluation/ptbr_smoke_v1.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("evaluation-ptbr-report.json"))
+    parser.add_argument("--device", default="auto")
+    parser.add_argument("--max-new-tokens", type=int, default=160)
+    parser.add_argument("--temperature", type=float, default=0.2)
+    parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--limit", type=int)
+    args = parser.parse_args()
+    if not args.checkpoint.is_file() or not args.tasks.is_file():
+        parser.error("checkpoint and tasks files must exist")
+    try:
+        report = evaluate_tasks(
+            args.checkpoint, args.tasks, args.output, args.device,
+            args.max_new_tokens, args.temperature, args.top_k, args.seed, args.limit,
+        )
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
+        parser.error(f"evaluation failed: {exc}")
+    print(json.dumps({key: value for key, value in report.items() if key != "results"}, ensure_ascii=False, indent=2))
+    print(f"Report written to {args.output}")
+
+
+if __name__ == "__main__":
+    main()
