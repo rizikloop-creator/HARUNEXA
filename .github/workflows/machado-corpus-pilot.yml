@@ -78,6 +78,9 @@ jobs:
           python -m training.generation_suite \
             --checkpoint outputs/harunexa-machado-pilot.pt \
             --output outputs/harunexa-machado-generation-suite.json \
+            --prompt-data data/machado_assis_candidate/test.jsonl \
+            --prompt-count 3 \
+            --prompt-prefix-chars 240 \
             --seed 42 \
             --max-new-tokens 350 \
             --temperature 0.8 \
