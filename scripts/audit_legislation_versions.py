@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import difflib
 import json
 import re
 from datetime import datetime, timezone
@@ -153,6 +154,25 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
         except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
             errors.append({"label": label, "error": type(exc).__name__ + ": " + str(exc)})
 
+    pairwise_comparisons = []
+    for i, left in enumerate(entries):
+        for right in entries[i + 1:]:
+            left_text = (output_dir / f"{left['label']}.extracted.txt").read_text(encoding="utf-8").strip()
+            right_text = (output_dir / f"{right['label']}.extracted.txt").read_text(encoding="utf-8").strip()
+            left_lines = left_text.splitlines()
+            right_lines = right_text.splitlines()
+            matcher = difflib.SequenceMatcher(a=left_text, b=right_text, autojunk=False)
+            pairwise_comparisons.append({
+                "left": left["label"],
+                "right": right["label"],
+                "exact_normalized_text_match": left["normalized_text_sha256"] == right["normalized_text_sha256"],
+                "similarity_ratio": round(matcher.ratio(), 6),
+                "left_line_count": len(left_lines),
+                "right_line_count": len(right_lines),
+                "left_only_line_count": len(set(left_lines) - set(right_lines)),
+                "right_only_line_count": len(set(right_lines) - set(left_lines)),
+            })
+
     by_hash: dict[str, list[str]] = {}
     for entry in entries:
         by_hash.setdefault(entry["normalized_text_sha256"], []).append(entry["label"])
@@ -164,6 +184,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
         "entries": entries,
         "errors": errors,
         "exact_normalized_text_duplicate_groups": duplicate_groups,
+        "pairwise_version_comparisons": pairwise_comparisons,
         "integrity_summary": {
             "sources_requested": len(config["versions"]),
             "sources_fetched": len(entries),
