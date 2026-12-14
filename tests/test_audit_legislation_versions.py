@@ -7,6 +7,7 @@ from scripts.audit_legislation_versions import (
     allowed_url,
     normalize_text,
     privacy_signals,
+    count_mojibake_patterns,
     sha256,
 )
 
@@ -61,6 +62,10 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertEqual(record["norm_id"], "572125")
         self.assertEqual(record["legislation_date"], "2006-08-07")
         self.assertEqual(record["source_portal"], "Senado Federal")
+
+    def test_mojibake_detector_does_not_flag_valid_portuguese_accents(self):
+        self.assertEqual(count_mojibake_patterns("SITUAÇÃO, PREVENÇÃO, PROMOÇÃO"), 0)
+        self.assertEqual(count_mojibake_patterns("informaÃ§Ã£o"), 2)
 
 
 if __name__ == "__main__":
