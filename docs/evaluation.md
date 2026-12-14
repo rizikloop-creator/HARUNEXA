@@ -12,3 +12,15 @@ Nenhum checkpoint será considerado utilizável apenas porque a loss diminuiu.
 7. **Multimodal:** medir ASR e visão isoladamente antes dos testes integrados.
 
 Relatar acurácia por tarefa, taxa de erro, perplexidade quando aplicável, latência p50/p95, memória e limites conhecidos. Conjunto de teste fica fora do treino. Não publicar pontuação sem scripts, versão dos dados e ambiente.
+
+## Benchmark de checkpoint
+
+`training/benchmark.py` percorre o fluxo inteiro de dados em janelas contíguas e determinísticas, contabilizando cada alvo seguinte uma única vez. O relatório inclui SHA-256 do checkpoint e do JSONL, configuração do modelo, passo salvo, ambiente, número de alvos, entropia cruzada média em bytes, perplexidade em bytes e throughput.
+
+Comando:
+
+```bash
+python training/benchmark.py --checkpoint checkpoints/harunexa-baseline.pt --data data/processed/test.jsonl --output benchmark-report.json
+```
+
+O benchmark é uma medida de previsão do próximo byte. Não mede diretamente qualidade de conversa, conhecimento factual, raciocínio ou segurança. O conjunto `test` deve permanecer congelado e não pode orientar seleção de hiperparâmetros.
