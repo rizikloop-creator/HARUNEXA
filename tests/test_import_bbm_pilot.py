@@ -1,0 +1,96 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.import_bbm_pilot import (
+    CANDIDATE_FIELDS,
+    PILOT,
+    load_candidate_manifest,
+    select_approved_candidates,
+)
+from scripts.validate_rights_registry import FIELDS
+
+
+VALID_TEMPLATE = {
+    "filename": "002038_COMPLETO.pdf",
+    "work_title": "Dom Casmurro",
+    "author": "Machado de Assis",
+    "translator": "",
+    "publication_year": "1899",
+    "source_url": "https://digital.bbm.usp.br/bitstream/bbm/4828/1/002038_COMPLETO.pdf",
+    "work_rights_status": "verified_public_domain",
+    "translation_rights_status": "not_applicable",
+    "license": "Public-Domain",
+    "license_evidence_url": "https://digital.bbm.usp.br/handle/bbm/4828",
+    "training_permission": "yes",
+    "decision": "approve",
+    "reviewed_at": "2026-12-13",
+    "reviewer": "human-reviewer",
+    "rights_note": "Exact edition and source record were examined and approved for the stated use.",
+}
+
+
+class BBMPilotGateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.candidates = self.root / "candidates.tsv"
+        self.registry = self.root / "rights_registry.tsv"
+        candidate_id = "machado_dom_casmurro"
+        item = PILOT[candidate_id]
+        candidate = {
+            "candidate_id": candidate_id,
+            "work_title": item["work_title"],
+            "author": item["author"],
+            "publication_year": item["publication_year"],
+            "source_record_url": item["record_url"],
+            "repository_catalog_rights": item["catalog_rights"],
+            "review_status": "pending_human_review",
+            "download_status": "not_downloaded",
+            "training_status": "not_authorized",
+            "reviewer_notes": "Review the full scan before deciding.",
+        }
+        self.candidates.write_text(
+            "\t".join(CANDIDATE_FIELDS) + "\n"
+            + "\t".join(candidate[field] for field in CANDIDATE_FIELDS) + "\n",
+            encoding="utf-8",
+        )
+
+    def write_registry(self, rows):
+        lines = ["\t".join(FIELDS)]
+        for row in rows:
+            lines.append("\t".join(row.get(field, "") for field in FIELDS))
+        self.registry.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_pending_shortlist_does_not_authorize_download(self):
+        self.write_registry([])
+        self.assertEqual(select_approved_candidates(self.candidates, self.registry), [])
+
+    def test_exact_human_approved_document_is_selected(self):
+        self.write_registry([VALID_TEMPLATE])
+        selected = select_approved_candidates(self.candidates, self.registry)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0][1]["filename"], "002038_COMPLETO.pdf")
+
+    def test_wrong_source_url_cannot_authorize_candidate(self):
+        row = dict(VALID_TEMPLATE, source_url="https://digital.bbm.usp.br/other.pdf")
+        self.write_registry([row])
+        with self.assertRaises(ValueError):
+            select_approved_candidates(self.candidates, self.registry)
+
+    def test_different_edition_metadata_cannot_authorize_candidate(self):
+        row = dict(VALID_TEMPLATE, publication_year="1900")
+        self.write_registry([row])
+        with self.assertRaises(ValueError):
+            select_approved_candidates(self.candidates, self.registry)
+
+    def test_unknown_candidate_is_rejected(self):
+        text = self.candidates.read_text(encoding="utf-8")
+        self.candidates.write_text(text.replace("machado_dom_casmurro", "unknown-work"), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            load_candidate_manifest(self.candidates)
+
+
+if __name__ == "__main__":
+    unittest.main()
