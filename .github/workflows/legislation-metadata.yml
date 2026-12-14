@@ -6,8 +6,10 @@ on:
     paths:
       - "scripts/harvest_legislation_metadata.py"
       - "scripts/audit_legislation_versions.py"
+      - "scripts/audit_legislation_pdfs.py"
       - "tests/test_harvest_legislation_metadata.py"
       - "tests/test_audit_legislation_versions.py"
+      - "tests/test_audit_legislation_pdfs.py"
       - "data/legislation_metadata_urls.txt"
       - "data/legislation_versions_lei_11340.json"
       - ".github/workflows/legislation-metadata.yml"
@@ -26,9 +28,11 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Install PDF audit dependency
+        run: python -m pip install "pypdf>=5.0"
       - name: Run connector and version audit tests
         run: |
-          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions -v
+          python -m unittest tests.test_harvest_legislation_metadata tests.test_audit_legislation_versions tests.test_audit_legislation_pdfs -v
           python -m compileall -q scripts tests
       - name: Collect LexML metadata only
         run: |
@@ -41,6 +45,11 @@ jobs:
           python scripts/audit_legislation_versions.py \
             --config data/legislation_versions_lei_11340.json \
             --output-dir reports/lei-11340
+      - name: Fetch and audit official PDF sources
+        run: |
+          python scripts/audit_legislation_pdfs.py \
+            --config data/legislation_versions_lei_11340.json \
+            --output-dir reports/lei-11340-pdf
       - name: Enforce pending-only corpus permissions and complete fetch
         run: |
           python - <<'PY'
@@ -48,6 +57,7 @@ jobs:
           from pathlib import Path
           metadata = json.loads(Path("reports/legislation-metadata.json").read_text(encoding="utf-8"))
           audit = json.loads(Path("reports/lei-11340/version-audit.json").read_text(encoding="utf-8"))
+          pdf_audit = json.loads(Path("reports/lei-11340-pdf/pdf-audit.json").read_text(encoding="utf-8"))
           assert metadata["records_collected"] >= 1, metadata
           assert all(
               row["training_allowed"] is False
@@ -60,9 +70,13 @@ jobs:
           assert audit["integrity_summary"]["all_document_headings_found"] is True, audit
           assert audit["integrity_summary"]["all_permissions_false"] is True, audit
           assert len(audit["senado_metadata_records"]) == 1, audit["senado_metadata_records"]
+          assert pdf_audit["integrity_summary"]["sources_fetched"] == 2, pdf_audit
+          assert pdf_audit["integrity_summary"]["sources_failed"] == 0, pdf_audit
+          assert pdf_audit["integrity_summary"]["all_permissions_false"] is True, pdf_audit
           print({
               "metadata_records": metadata["records_collected"],
               "version_sources": audit["integrity_summary"]["sources_fetched"],
+              "official_pdf_sources": pdf_audit["integrity_summary"]["sources_fetched"],
               "exact_duplicate_groups": audit["exact_normalized_text_duplicate_groups"],
               "decision": audit["decision"],
               "permissions": "all false",
@@ -75,5 +89,6 @@ jobs:
           path: |
             reports/legislation-metadata.json
             reports/lei-11340/
+            reports/lei-11340-pdf/
           if-no-files-found: error
           retention-days: 14
