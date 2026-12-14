@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  checkEngine, generateReply, getEngineStatus, ModelNotConfiguredError,
+} from "../src/core/engine.js";
+
+test("engine never fabricates a local reply when no API is configured", async () => {
+  const previous = globalThis.HARUNEXA_CONFIG;
+  delete globalThis.HARUNEXA_CONFIG;
+  try {
+    assert.equal(getEngineStatus().configured, false);
+    const status = await checkEngine();
+    assert.equal(status.ready, false);
+    await assert.rejects(
+      () => generateReply([{ role: "user", content: "Olá" }]),
+      ModelNotConfiguredError,
+    );
+  } finally {
+    if (previous === undefined) delete globalThis.HARUNEXA_CONFIG;
+    else globalThis.HARUNEXA_CONFIG = previous;
+  }
+});
+
+test("engine checks the native health endpoint and sends conversation to generate", async () => {
+  const oldConfig = globalThis.HARUNEXA_CONFIG;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.HARUNEXA_CONFIG = { apiBaseUrl: "https://harunexa.example/api/", requestTimeoutMs: 5000 };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/health")) {
+      return { ok: true, json: async () => ({
+        ready: true, provider: "own-model", model_id: "harunexa-test", checkpoint_step: 15000,
+        checkpoint_sha256: "a".repeat(64), tokenizer_type: "fast-byte-bpe", context_tokens: 220,
+      }) };
+    }
+    return { ok: true, json: async () => ({
+      response: "Resposta gerada pelo modelo próprio.", model_id: "harunexa-test", checkpoint_step: 15000,
+    }) };
+  };
+  try {
+    const status = await checkEngine();
+    assert.equal(status.ready, true);
+    assert.equal(status.model_id, "harunexa-test");
+    const answer = await generateReply([{ role: "user", content: "Olá" }], { max_new_tokens: 20 });
+    assert.match(answer, /modelo próprio/);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "https://harunexa.example/api/health");
+    assert.equal(calls[1].url, "https://harunexa.example/api/generate");
+    assert.deepEqual(JSON.parse(calls[1].options.body).messages, [{ role: "user", content: "Olá" }]);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
+    else globalThis.HARUNEXA_CONFIG = oldConfig;
+  }
+});

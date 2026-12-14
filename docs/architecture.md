@@ -21,3 +21,13 @@ Nenhum adaptador pode chamar outro LLM para gerar respostas em nome do cérebro.
 
 ## Evolução de escala
 O ByteGPT é apenas um teste do pipeline de treino. Antes de aumentar parâmetros, selecionar tokenizer subword, arquitetura validada, corpus amplo licenciado, infraestrutura GPU e avaliação independente. Treino de fronteira exige escala de dados e computação muito superior a um celular ou execução simples no GitHub Actions.
+
+## Implementação experimental v1 — motor próprio e cognição funcional
+
+O contrato do motor foi dividido em cliente browser (src/core/engine.js) e serviço nativo de inferência (training/serve.py). O serviço carrega o checkpoint PyTorch e o tokenizer embutido, valida compatibilidade de vocabulário e, quando configurado, SHA-256. Endpoints: GET /health e POST /generate. Nenhuma chamada a LLM externo é permitida.
+
+A memória de longo prazo inicial é explícita e local ao navegador (src/core/memory.js); o histórico recente continua separado. O planejador (src/core/planner.js) persiste objetivos e estados de etapa, exigindo ordem de conclusão. O orquestrador inclui memórias relevantes e plano ativo no contexto (src/core/orchestrator.js). A revisão de rascunho (src/core/reflection.js) verifica apenas sinais estruturais; não é verificação semântica, factual ou de segurança.
+
+O serviço de inferência está preparado para execução local e a interface usa harunexa-config.js para conhecer o endpoint remoto. GitHub Pages, isoladamente, não hospeda esse processo Python: é necessária uma máquina/serviço Python persistente para a interface enviar geração real. Não colocar credenciais em arquivos JavaScript públicos.
+
+**Limites:** o checkpoint BPE-2048 de 15k é um modelo base treinado em literatura, sem fine-tuning conversacional. Geração real não equivale à qualidade do ChatGPT. Memória/planos ainda não executam ações externas automaticamente. Pesquisa web, PDF, OCR, ASR e visão permanecem adaptadores futuros, não funcionalidades prontas.
