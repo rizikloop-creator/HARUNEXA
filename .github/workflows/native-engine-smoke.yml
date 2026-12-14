@@ -53,10 +53,21 @@ jobs:
             --device cpu \
             --max-new-tokens 24
 
+      - name: Exercise existing pt-BR task evaluator with the real fast tokenizer
+        run: |
+          python -m training.evaluate_tasks \
+            --checkpoint models/outputs/harunexa-machado-bpe2048-context220-15k.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output outputs/harunexa-capabilities-smoke.json \
+            --device cpu --seed 42 --limit 3 --max-new-tokens 8 \
+            --temperature 0.8 --top-k 40
+
       - name: Upload smoke report only
         uses: actions/upload-artifact@v7
         with:
           name: harunexa-native-engine-smoke
-          path: outputs/harunexa-native-engine-smoke.json
+          path: |
+            outputs/harunexa-native-engine-smoke.json
+            outputs/harunexa-capabilities-smoke.json
           if-no-files-found: error
           retention-days: 30
