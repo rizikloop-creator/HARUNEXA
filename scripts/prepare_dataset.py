@@ -81,16 +81,6 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
                 counts["rejected"] += 1
                 continue
 
-            source_id = row["source"].strip()
-            if source_id in source_splits and source_splits[source_id] != row["split"]:
-                rejected.append({
-                    "line": line_no,
-                    "reason": f"source-split-conflict:first-split:{source_splits[source_id]}",
-                    "raw_sha256": sha256(line),
-                })
-                counts["rejected"] += 1
-                continue
-
             dedup_key = normalized_text(text)
             if dedup_key in seen:
                 first_line, first_split = seen[dedup_key]
@@ -102,6 +92,16 @@ def prepare(source: Path, output: Path, min_chars: int = 40) -> dict:
                 counts["duplicates"] += 1
                 counts["rejected"] += 1
                 continue
+            source_id = row["source"].strip()
+            if source_id in source_splits and source_splits[source_id] != row["split"]:
+                rejected.append({
+                    "line": line_no,
+                    "reason": f"source-split-conflict:first-split:{source_splits[source_id]}",
+                    "raw_sha256": sha256(line),
+                })
+                counts["rejected"] += 1
+                continue
+
             seen[dedup_key] = (line_no, row["split"])
             source_splits[source_id] = row["split"]
             prepared_row = {
