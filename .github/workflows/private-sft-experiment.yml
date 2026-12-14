@@ -80,6 +80,55 @@ jobs:
             --seed 42 \
             --device cpu
 
+      - name: Compare base and SFT on the same 30 evaluation prompts
+        run: |
+          BASE="$(find base-artifact -name '*.pt' -type f -print -quit)"
+          python training/evaluate_tasks.py \
+            --checkpoint "$BASE" \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-base-30.json \
+            --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
+          python training/evaluate_tasks.py \
+            --checkpoint /tmp/harunexa-private-sft-experiment.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-sft-30.json \
+            --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          base = json.loads(Path("/tmp/harunexa-base-30.json").read_text(encoding="utf-8"))
+          sft = json.loads(Path("/tmp/harunexa-sft-30.json").read_text(encoding="utf-8"))
+          assert base["tasks_sha256"] == sft["tasks_sha256"], "Task files differ"
+          assert base["task_count"] == sft["task_count"] == 30, "Expected exactly 30 matched tasks"
+          assert [r["id"] for r in base["results"]] == [r["id"] for r in sft["results"]]
+          paired = {
+            "benchmark": base["benchmark"],
+            "task_count": 30,
+            "tasks_sha256": base["tasks_sha256"],
+            "generation": base["generation"],
+            "base_checkpoint_sha256": base["checkpoint_sha256"],
+            "sft_checkpoint_sha256": sft["checkpoint_sha256"],
+            "base_checkpoint_step": base["checkpoint_step"],
+            "sft_checkpoint_step": sft["checkpoint_step"],
+            "evaluation_policy": "Paired generations only; no automatic semantic score. Human review required.",
+            "results": [
+              {"id": b["id"], "category": b["category"], "difficulty": b["difficulty"],
+               "prompt": b["prompt"], "reference_answer": b["reference_answer"],
+               "review_criteria": b["review_criteria"],
+               "base_response": b["response"], "sft_response": s["response"],
+               "base_generation_seconds": b["generation_seconds"],
+               "sft_generation_seconds": s["generation_seconds"],
+               "base_manual_score": None, "sft_manual_score": None, "review_notes": None}
+              for b, s in zip(base["results"], sft["results"])
+            ]
+          }
+          Path("harunexa-base-vs-sft-30-comparison.json").write_text(
+            json.dumps(paired, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps({"paired_tasks": 30, "tasks_sha256": paired["tasks_sha256"],
+                            "base_sha256": paired["base_checkpoint_sha256"],
+                            "sft_sha256": paired["sft_checkpoint_sha256"]}, indent=2))
+          PY
+
       - name: Record private experiment metrics without exporting weights
         if: always()
         run: |
@@ -112,5 +161,6 @@ jobs:
           name: harunexa-private-sft-metrics-only
           path: |
             private-sft-experiment-report.json
+            harunexa-base-vs-sft-30-comparison.json
           if-no-files-found: warn
           retention-days: 7
