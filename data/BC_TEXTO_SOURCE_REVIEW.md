@@ -70,6 +70,6 @@ Another separate export, `bc_texto_20_file_download_attempts_snapshot.csv`, reco
 
 Do not merge these 20 attempts with the 50-record sample described in section 2. They are distinct audit snapshots, and no record-level manifest was supplied to reconcile them.
 
-The preserved inputs are packaged in `data/bc_texto_source_snapshots.zip`; `scripts/build_bc_texto_review_queue.py` generates one TSV row per file, a separate group-title index, and a summary report. The general GitHub Actions test workflow produces the queue as artifact `harunexa-bc-texto-document-review-queue`.
+The preserved inputs are stored separately in `data/bc_texto_author_inventory_snapshot.csv` and `data/bc_texto_20_file_download_attempts_snapshot.csv`; `scripts/build_bc_texto_review_queue.py` generates one TSV row per file, a separate group-title index, and a summary report. The general GitHub Actions test workflow produces the queue as artifact `harunexa-bc-texto-document-review-queue`.
 
 All 585 files remain pending individual review; per-file licences are not verified; `training_allowed=false`, `embedding_allowed=false`, and `rag_allowed=false`. The queue does not download PDFs, extract text, create embeddings, populate RAG, or authorize training.

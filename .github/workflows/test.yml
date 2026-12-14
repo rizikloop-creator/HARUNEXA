@@ -29,7 +29,6 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Build BC-TEXTO per-file review queue
         run: |
-          python -m zipfile -e data/bc_texto_source_snapshots.zip data
           python scripts/build_bc_texto_review_queue.py \
             --inventory data/bc_texto_author_inventory_snapshot.csv \
             --attempts data/bc_texto_20_file_download_attempts_snapshot.csv \
