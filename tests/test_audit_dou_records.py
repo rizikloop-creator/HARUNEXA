@@ -108,7 +108,7 @@ class TestDouRecordAudit(unittest.TestCase):
     def test_word_count_mismatch_is_held_as_quality_issue(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "dou.jsonl"
-            path.write_text(json.dumps(dou_row(n_words=999)) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(dou_row(n_words=999)) + "\n", encoding="utf-8")
             report = audit_records(path)
         result = report["records"][0]
         self.assertEqual(result["review_status"], "hold_review_required")
@@ -122,8 +122,8 @@ class TestDouRecordAudit(unittest.TestCase):
             second = dou_row(id_materia="2", article_id="b",
                              text="  Este   é um texto oficial de exemplo, com conteúdo suficiente para análise e validação do registro.  ")
             path.write_text(
-                json.dumps(first, ensure_ascii=False) + "\\n"
-                + json.dumps(second, ensure_ascii=False) + "\\n",
+                json.dumps(first, ensure_ascii=False) + "\n"
+                + json.dumps(second, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             report = audit_records(path)
@@ -134,7 +134,7 @@ class TestDouRecordAudit(unittest.TestCase):
         self.assertFalse(report["records"][1]["training_allowed"])
 
     def test_mojibake_and_control_characters_are_flagged(self):
-        flags = text_flags("Texto com mojibake Ã© e controle \\x01.")
+        flags = text_flags("Texto com mojibake Ã© e controle \x01.")
         self.assertIn("possible_mojibake", flags)
         self.assertIn("unexpected_control_character", flags)
 
