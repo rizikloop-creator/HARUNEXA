@@ -1,4 +1,4 @@
-name: HARUNEXA Machado corpus pilot training
+name: HARUNEXA Machado training-duration experiment
 
 on:
   push:
@@ -47,8 +47,8 @@ jobs:
           python -m training.train \
             --train data/machado_assis_candidate/train.jsonl \
             --valid data/machado_assis_candidate/validation.jsonl \
-            --output outputs/harunexa-machado-pilot.pt \
-            --steps 5000 \
+            --output outputs/harunexa-machado-duration-15k.pt \
+            --steps 15000 \
             --batch-size 8 \
             --block-size 256 \
             --layers 4 \
@@ -69,15 +69,15 @@ jobs:
       - name: Evaluate on held-out works
         run: |
           python -m training.benchmark \
-            --checkpoint outputs/harunexa-machado-pilot.pt \
+            --checkpoint outputs/harunexa-machado-duration-15k.pt \
             --data data/machado_assis_candidate/test.jsonl \
-            --output outputs/harunexa-machado-pilot-test.json
+            --output outputs/harunexa-machado-duration-15k-test.json
 
       - name: Generate reproducible Portuguese continuations
         run: |
           python -m training.generation_suite \
             --checkpoint outputs/harunexa-machado-pilot.pt \
-            --output outputs/harunexa-machado-generation-suite.json \
+            --output outputs/harunexa-machado-duration-15k-generation.json \
             --prompt-data data/machado_assis_candidate/test.jsonl \
             --prompt-count 3 \
             --prompt-prefix-chars 240 \
@@ -93,7 +93,7 @@ jobs:
           from pathlib import Path
           root = Path("data/machado_assis_candidate")
           audit = json.loads(Path("outputs/machado-corpus-audit.json").read_text(encoding="utf-8"))
-          checkpoint = Path("outputs/harunexa-machado-pilot.pt")
+          checkpoint = Path("outputs/harunexa-machado-duration-15k.pt")
           checkpoint_payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
           report = {
             "model": "HARUNEXA experimental decoder-only causal Transformer",
@@ -101,6 +101,8 @@ jobs:
             "training_data": "Machado de Assis literary corpus; actual source texts, not synthetic smoke data",
             "rights_status": "experimental pilot based on publisher-declared CC0-1.0 and public-domain source claims; independent legal review remains pending; not a commercial-use clearance",
             "steps": checkpoint_payload["step"],
+            "experiment": "15k total steps; same corpus split, tokenizer vocabulary, architecture, batch size, context, optimizer and seed as 5k baseline",
+            "baseline_checkpoint_sha256": "6fd626434aab9462432f54ab024eff3860f3c0792c39a9490be8711d9acf4f52",
             "model_config": checkpoint_payload["model_config"],
             "best_validation_loss": checkpoint_payload["best_validation_loss"],
             "tokenizers_version": __import__("tokenizers").__version__,
@@ -114,21 +116,21 @@ jobs:
               "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest()
             }
           }
-          Path("outputs/harunexa-machado-pilot-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          Path("outputs/harunexa-machado-duration-15k-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
 
       - name: Upload pilot checkpoint and audit reports
         uses: actions/upload-artifact@v7
         with:
-          name: harunexa-machado-literary-pilot
+          name: harunexa-machado-duration-15k
           path: |
             outputs/harunexa-machado-pilot.pt
-            outputs/harunexa-machado-pilot.metrics.jsonl
-            outputs/harunexa-machado-pilot-test.json
-            outputs/harunexa-machado-generation-suite.json
-            outputs/harunexa-machado-pilot.tokenizer.json
-            outputs/harunexa-machado-pilot-provenance.json
+            outputs/harunexa-machado-duration-15k.metrics.jsonl
+            outputs/harunexa-machado-duration-15k-test.json
+            outputs/harunexa-machado-duration-15k-generation.json
+            outputs/harunexa-machado-duration-15k.tokenizer.json
+            outputs/harunexa-machado-duration-15k-provenance.json
             outputs/machado-corpus-audit.json
             data/machado_assis_candidate/manifest.json
           if-no-files-found: error
