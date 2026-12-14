@@ -1,11 +1,6 @@
 name: HARUNEXA blind literary language-quality review
 
 on:
-  push:
-    paths:
-      - ".github/workflows/language-quality-review.yml"
-      - "training/build_language_quality_review.py"
-      - "training/generation_suite.py"
   workflow_dispatch:
 
 permissions:
