@@ -9,7 +9,7 @@ from scripts.prepare_dataset import prepare
 def record(text, split="train", **overrides):
     value = {
         "text": text,
-        "source": "test-fixture",
+        "source": overrides.pop("source", f"fixture-{text[:30]}"),
         "license": "CC0-1.0",
         "language": "pt-BR",
         "split": split,
