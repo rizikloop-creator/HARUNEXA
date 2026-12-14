@@ -122,3 +122,96 @@ class ExtractionQualityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class DownloadSafetyTests(unittest.TestCase):
+    def test_rejects_non_https_or_unapproved_host_before_network(self):
+        from scripts.import_bbm_pilot import download_pdf
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "sample.pdf"
+            for url in (
+                "http://digital.bbm.usp.br/sample.pdf",
+                "https://example.com/sample.pdf",
+            ):
+                with self.subTest(url=url):
+                    with self.assertRaises(ValueError):
+                        download_pdf(url, destination)
+            self.assertFalse(destination.exists())
+
+    def test_rejects_redirect_outside_approved_host(self):
+        from unittest.mock import patch
+        from scripts.import_bbm_pilot import download_pdf
+
+        class Response:
+            headers = {}
+            def geturl(self):
+                return "https://example.com/redirected.pdf"
+            def read(self, size):
+                return b"%PDF-1.7"
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "sample.pdf"
+            with patch("scripts.import_bbm_pilot.urllib.request.urlopen", return_value=Response()):
+                with self.assertRaisesRegex(ValueError, "redirected outside"):
+                    download_pdf("https://digital.bbm.usp.br/sample.pdf", destination)
+            self.assertFalse(destination.exists())
+
+    def test_rejects_non_pdf_response(self):
+        from unittest.mock import patch
+        from scripts.import_bbm_pilot import download_pdf
+
+        class Response:
+            headers = {}
+            def geturl(self):
+                return "https://digital.bbm.usp.br/sample.pdf"
+            def read(self, size):
+                return b"<html>not a pdf</html>"
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "sample.pdf"
+            with patch("scripts.import_bbm_pilot.urllib.request.urlopen", return_value=Response()):
+                with self.assertRaisesRegex(ValueError, "not a PDF"):
+                    download_pdf("https://digital.bbm.usp.br/sample.pdf", destination)
+            self.assertFalse(destination.exists())
+
+    def test_rejects_oversized_response(self):
+        from unittest.mock import patch
+        from scripts.import_bbm_pilot import download_pdf
+
+        class Response:
+            headers = {}
+            def geturl(self):
+                return "https://digital.bbm.usp.br/sample.pdf"
+            def read(self, size):
+                return b"%PDF-" + b"x" * 20
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "sample.pdf"
+            with patch("scripts.import_bbm_pilot.urllib.request.urlopen", return_value=Response()):
+                with self.assertRaisesRegex(ValueError, "size limit"):
+                    download_pdf("https://digital.bbm.usp.br/sample.pdf", destination, max_bytes=10)
+            self.assertFalse(destination.exists())
+
+    def test_valid_pdf_is_hashed_and_identical_repeat_is_idempotent(self):
+        import hashlib
+        from unittest.mock import patch
+        from scripts.import_bbm_pilot import download_pdf
+
+        payload = b"%PDF-1.7\\nminimal test fixture"
+        class Response:
+            headers = {"Content-Length": str(len(payload))}
+            def geturl(self):
+                return "https://digital.bbm.usp.br/sample.pdf"
+            def read(self, size):
+                return payload
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "sample.pdf"
+            with patch("scripts.import_bbm_pilot.urllib.request.urlopen", return_value=Response()):
+                digest, size = download_pdf("https://digital.bbm.usp.br/sample.pdf", destination)
+                second_digest, second_size = download_pdf("https://digital.bbm.usp.br/sample.pdf", destination)
+            self.assertEqual(digest, hashlib.sha256(payload).hexdigest())
+            self.assertEqual((digest, size), (second_digest, second_size))
+            self.assertEqual(destination.read_bytes(), payload)
