@@ -1,0 +1,54 @@
+name: HARUNEXA legislation metadata connector
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run metadata connector unit tests
+        run: python -m unittest tests.test_harvest_legislation_metadata -v
+      - name: Collect one explicitly selected LexML metadata record
+        run: |
+          python scripts/harvest_legislation_metadata.py \
+            --urls-file data/legislation_metadata_urls.txt \
+            --output reports/legislation-metadata.json \
+            --delay 1
+      - name: Enforce metadata-only permissions
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("reports/legislation-metadata.json").read_text(encoding="utf-8"))
+          assert report["records_collected"] >= 1, report
+          assert all(
+              row["training_allowed"] is False
+              and row["embedding_allowed"] is False
+              and row["rag_allowed"] is False
+              and row["text_collected"] is False
+              for row in report["records"]
+          )
+          print({
+              "records": report["records_collected"],
+              "errors": report["errors_count"],
+              "permissions": "all false",
+          })
+          PY
+      - name: Upload metadata-only manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: harunexa-legislation-metadata
+          path: reports/legislation-metadata.json
+          if-no-files-found: error
+          retention-days: 14
