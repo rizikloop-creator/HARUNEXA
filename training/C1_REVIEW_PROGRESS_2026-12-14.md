@@ -10,14 +10,14 @@ A auditoria inicial contém 104 ocorrências em 64 documentos (62 no treino, 2 n
 
 | Grupo | Documentos | Ocorrências | Estado |
 |---|---:|---:|---|
-| Correspondências visuais anteriormente assistidas | 21 | 40 | aguardam segunda revisão humana independente |
+| Correspondências visuais anteriormente assistidas | 21 | 40 | segunda revisão humana confirmada pelo usuário; registrar no ledger |
 | Caso ambíguo Esaú e Jacó/XLI | 1 | 1 | HOLD; não inferir sinal ausente |
 | Sem conferência visual completa antes deste lote | 42 | 63 | revisão pendente |
-| Novo lote visual deste relatório: Memórias Póstumas/XIV | 1 | 4 | conferência visual assistida concluída; segunda revisão humana ainda pendente |
-| **Pendente após este lote** | **40** | **58** | fac-símile ainda não conferido em 40 documentos |
+| Novo lote visual deste relatório: Memórias Póstumas/XIV | 1 | 4 | conferência visual assistida concluída; segunda revisão humana pendente |
+| **Pendente após reconciliação** | **41** | **59** | fac-símile ainda não conferido em 41 documentos |
 | **Total** | — | **104** | contagem integral preservada |
 
-A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes das conferências adicionais. Os dois lotes visuais adicionais registrados aqui — Memórias Póstumas/XIV (4 ocorrências) e Esaú e Jacó/LIII (1 ocorrência) — são subconjuntos dessa linha, não fontes adicionais. A tabela é uma atualização de progresso, não uma aprovação de correção.
+A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes das conferências adicionais. Memórias Póstumas/XIV (4 ocorrências) foi retirado desse conjunto após a conferência visual. Esaú e Jacó/LIII já pertence ao grupo de 21 documentos/40 ocorrências anteriormente assistidas e não pode ser contado novamente. A reconciliação resulta em 59 ocorrências ainda sem conferência visual, distribuídas por 41 documentos. O usuário confirmou a segunda revisão humana dos 40 casos anteriormente assistidos; essa confirmação deve ser registrada no ledger de revisão, sem alterar o corpus.
 
 ## Lote visual conferido: Memórias Póstumas de Brás Cubas, capítulo XIV
 
@@ -54,8 +54,8 @@ A referência de contexto do artefato aponta para a página DjVu 177, página im
 ## HOLD e segunda revisão
 
 - Esaú e Jacó/XLI continua em HOLD. O contexto visual disponível não permite decidir com segurança se existe sinal de fechamento na posição correspondente.
-- Os 40 casos previamente examinados continuam sem a segunda revisão humana independente registrada. Não substituir essa exigência por uma releitura do mesmo assistente.
-- Os 58 casos restantes (40 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em quatro dos 41 documentos restantes há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
+- O usuário confirmou ter realizado a segunda revisão humana independente dos 40 casos previamente examinados. A confirmação deve ser registrada com a identidade/referência do revisor exigida pelo ledger. Os quatro casos de Memórias Póstumas/XIV ainda aguardam segunda revisão humana.
+- Os 59 casos restantes (41 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em quatro dos 41 documentos restantes há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
 
 ## Direitos — resultado da verificação disponível
 
@@ -75,7 +75,7 @@ Fontes de referência:
 
 Ainda não foi criado corpus corrigido porque:
 1. apenas quatro posições adicionais possuem evidência visual registrada neste lote;
-2. a segunda revisão humana continua pendente para todas as quatro posições e para as 40 anteriores;
+2. a segunda revisão humana foi confirmada pelo usuário para as 40 posições anteriores; as quatro posições de Memórias Póstumas/XIV ainda aguardam essa confirmação;
 3. o caso XLI continua em HOLD;
 4. as demais 59 posições não foram conferidas;
 5. a revisão de direitos dos 64 documentos não foi aprovada.
