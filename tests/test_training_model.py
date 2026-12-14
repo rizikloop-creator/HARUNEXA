@@ -101,7 +101,7 @@ class CausalModelTests(unittest.TestCase):
         first = benchmark(model, tokens, torch.device("cpu"))
         second = benchmark(model, tokens, torch.device("cpu"))
         self.assertEqual(first["targets_scored"], 24)
-        self.assertEqual(first["mean_byte_cross_entropy"], second["mean_byte_cross_entropy"])
+        self.assertEqual(first["mean_token_cross_entropy"], second["mean_token_cross_entropy"])
         self.assertTrue(model.training)
 
     def test_benchmark_rejects_too_short_stream(self):
