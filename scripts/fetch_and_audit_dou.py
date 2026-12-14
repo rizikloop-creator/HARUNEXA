@@ -16,7 +16,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
 
-from scripts.audit_dou_records import audit_records
+from audit_dou_records import audit_records
 
 DATASET_ID = "dataseek/ptbr-dou"
 REVISION = "23d9aef6ab7744ae76ef3af222ec82ec5cc66772"
