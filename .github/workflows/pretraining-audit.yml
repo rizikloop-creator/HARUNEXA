@@ -1,0 +1,74 @@
+name: HARUNEXA pretraining corpus and checkpoint audit
+
+on:
+  push:
+    branches:
+      - audit/pretraining-corpus-diagnostics
+    paths:
+      - "training/audit_pretraining_checkpoint.py"
+      - ".github/workflows/pretraining-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: audit/pretraining-corpus-diagnostics
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch and tokenizer dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+
+      - name: Retrieve the immutable 15k checkpoint artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-machado-bpe2048-context220-15k
+          repository: rizikloop-creator/HARUNEXA
+          run-id: 49357861173
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+
+      - name: Verify checkpoint and re-import the pinned corpus
+        run: |
+          test -f base-artifact/outputs/harunexa-machado-bpe2048-context220-15k.pt
+          python -m training.import_machado_corpus \
+            --output data/machado_assis_candidate \
+            --report outputs/machado-corpus-audit.json
+
+      - name: Run no-training corpus and checkpoint diagnostics
+        run: |
+          python -m training.audit_pretraining_checkpoint \
+            --checkpoint base-artifact/outputs/harunexa-machado-bpe2048-context220-15k.pt \
+            --data-dir data/machado_assis_candidate \
+            --metrics base-artifact/outputs/harunexa-machado-bpe2048-context220-15k.metrics.jsonl \
+            --contexts 110 220 \
+            --device cpu \
+            --report outputs/pretraining-quality-audit.json \
+            --generation-report outputs/pretraining-context-generations.json
+
+      - name: Upload audit reports only (no checkpoint or corpus text)
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-pretraining-quality-audit
+          path: |
+            outputs/pretraining-quality-audit.json
+            outputs/pretraining-context-generations.json
+            outputs/machado-corpus-audit.json
+          if-no-files-found: error
+          retention-days: 14
