@@ -3,6 +3,7 @@ import unittest
 from scripts.audit_legislation_versions import (
     VisibleTextParser,
     extract_act_text,
+    extract_senado_metadata,
     allowed_url,
     normalize_text,
     privacy_signals,
@@ -49,6 +50,17 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertTrue(start_found)
         self.assertFalse(end_found)
         self.assertIn("Art. 1º texto", act)
+
+
+    def test_extracts_senado_norm_metadata_from_official_publication(self):
+        page = "LEI Nº 11.340, DE 7 DE AGOSTO DE 2006\nArt. 1º"
+        record = extract_senado_metadata(
+            page,
+            "https://legis.senado.leg.br/norma/572125/publicacao/15732035",
+        )
+        self.assertEqual(record["norm_id"], "572125")
+        self.assertEqual(record["legislation_date"], "2006-08-07")
+        self.assertEqual(record["source_portal"], "Senado Federal")
 
 
 if __name__ == "__main__":
