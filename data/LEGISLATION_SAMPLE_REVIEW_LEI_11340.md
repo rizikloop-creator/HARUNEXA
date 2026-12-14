@@ -118,3 +118,28 @@ O artefato anterior mostra:
 A anotação anterior de que o PDF original não havia sido obtido foi superada pela localização de um recorte institucional de quatro páginas na Biblioteca Digital do Ministério da Justiça e Segurança Pública: https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf. O registro vincula o arquivo ao DOU, Seção 1, 08/08/2006, página 1; o PDF contém a lei e parte do conteúdo adjacente da edição. O pipeline passou a baixá-lo e isolá-lo por cabeçalho e assinatura. A confirmação técnica de bytes, hash e comparação cruzada depende do workflow atualizado.
 
 **Importante:** o próprio repositório indica copyright reservado salvo indicação contrária. A cópia é usada como evidência institucional de publicação e conferência, não como autorização de uso. Não usar em treino, embeddings ou RAG.
+
+
+## Resultado confirmado do DOU PDF e OCR — 14/12/2026 02:09 UTC
+
+O workflow atualizado concluiu com sucesso e baixou o PDF de quatro páginas da Biblioteca Digital do Ministério da Justiça:
+- SHA-256 do PDF bruto: `6148e8ae917ff7c6ba80bd91036d527f0489a1f594d92ef87ea6bdadba421272`
+- Tamanho: 662.140 bytes; quatro páginas.
+- A verificação OCR em português (Tesseract 5.5.0) encontrou o cabeçalho da Lei 11.340 e a assinatura de promulgação entre as páginas 1 e 4 do recorte.
+- SHA-256 do OCR integral das quatro páginas: `afc8db09c7c43dfc12e8424e40e827ed3c74f33317ea28680e0dd1ea9448317d`.
+
+**Correção metodológica:** a ordem de leitura OCR em um DOU de três colunas mistura trechos do ato com anúncios, colofão e atos vizinhos. Por isso, o pipeline foi corrigido para guardar o OCR integral como evidência, sem classificá-lo como texto limpo da lei e sem gerar um arquivo de texto legal isolado a partir desse OCR. O escaneamento integral acusou sete padrões de telefone; eles aparecem em anúncios/contatos editoriais da Imprensa Nacional, fora do ato, e não devem ser atribuídos à lei. O OCR não encontrou CPF-like nem CNPJ-like nessa execução. A extração do texto legal para a comparação continua baseada nas páginas HTML oficiais Câmara/Senado, ambas sem esses sinais heurísticos.
+
+A comparação entre o texto original HTML da Câmara e a cópia original HTML do Senado não encontrou duplicatas exatas, mas obteve Jaccard de multiconjunto de palavras **1,000000**, com 4.103 ocorrências compartilhadas. Isso indica igualdade lexical de frequência, não igualdade byte a byte. O original Câmara × consolidado atual teve Jaccard de multiconjunto **0,572088** e conjunto de palavras **0,727827**.
+
+## Mapa estrutural dos artigos
+
+O relatório estrutural agora está efetivamente incluído no JSON de auditoria:
+- Redação original (Senado): 46 identificadores de artigos, de 1 a 46.
+- Consolidação atual (Câmara): 57 identificadores únicos.
+- 11 identificadores alfanuméricos adicionais: `10-A`, `12-A`, `12-B`, `12-C`, `12-D`, `14-A`, `16-A`, `17-A`, `24-A`, `38-A`, `40-A`.
+- Nenhum dos identificadores originais de 1 a 46 faltou na comparação textual automática.
+
+Isso não prova que todos os dispositivos originais continuem vigentes: há alterações, vetos e revogações, incluindo eventos que o Senado registra em 2026. O mapa de eventos está em `data/LEGISLATION_11340_CHANGELOG_PRELIMINARY.md`.
+
+**Decisão continua PENDENTE — NÃO APROVADO.** O PDF do DOU é prova de proveniência e apoio à revisão visual, mas seu OCR não é um texto legal isolado. A ressalva de direitos do repositório da Biblioteca Digital permanece. Treino, embeddings e RAG continuam bloqueados.
