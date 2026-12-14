@@ -71,13 +71,15 @@ jobs:
           assert audit["integrity_summary"]["all_document_headings_found"] is True, audit
           assert audit["integrity_summary"]["all_permissions_false"] is True, audit
           assert len(audit["senado_metadata_records"]) == 1, audit["senado_metadata_records"]
-          assert pdf_audit["integrity_summary"]["sources_fetched"] == 1, pdf_audit
+          assert pdf_audit["integrity_summary"]["sources_fetched"] == 2, pdf_audit
           assert pdf_audit["integrity_summary"]["sources_failed"] == 0, pdf_audit
           assert pdf_audit["integrity_summary"]["all_document_headings_found"] is True, pdf_audit
           assert pdf_audit["integrity_summary"]["all_enactment_signatures_found"] is True, pdf_audit
           assert pdf_audit["integrity_summary"]["all_permissions_false"] is True, pdf_audit
-          assert len(pdf_audit["cross_format_comparisons"]) == 1, pdf_audit
-          assert pdf_audit["cross_format_comparisons"][0]["token_multiset_jaccard_similarity"] == 1.0, pdf_audit
+          assert len(pdf_audit["cross_format_comparisons"]) == 2, pdf_audit
+          cross = {row["pdf_label"]: row for row in pdf_audit["cross_format_comparisons"]}
+          assert cross["updated_camara_current_pdf"]["token_multiset_jaccard_similarity"] == 1.0, cross
+          assert "original_dou_2006_pdf" in cross, cross
           print({
               "metadata_records": metadata["records_collected"],
               "version_sources": audit["integrity_summary"]["sources_fetched"],
