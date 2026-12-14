@@ -27,7 +27,7 @@ class TokenizerDiagnosticsTests(unittest.TestCase):
         self.assertGreater(metrics["utf8_bytes"], 0)
         self.assertGreater(metrics["tokens_without_eos"], 0)
         self.assertIsNotNone(metrics["bytes_per_token"])
-        self.assertEqual(metrics["word_fragmentation_sample"]["sampled_whitespace_units"], 5)
+        self.assertEqual(metrics["word_fragmentation_sample"]["sampled_whitespace_units"], 6)
 
     def test_empty_split_is_rejected(self):
         with self.assertRaises(ValueError):
