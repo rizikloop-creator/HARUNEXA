@@ -115,7 +115,9 @@ def evaluate_tasks(
         results.append({
             "id": task["id"],
             "category": task["category"],
+            "difficulty": task.get("difficulty"),
             "prompt": task["prompt"],
+            "reference_answer": task.get("reference_answer"),
             "response": response,
             "review_criteria": task["review_criteria"],
             "generation_seconds": round(elapsed, 6),
@@ -124,7 +126,7 @@ def evaluate_tasks(
         })
 
     report = {
-        "benchmark": "harunexa-ptbr-capability-smoke-v1",
+        "benchmark": "harunexa-ptbr-capabilities-v2" if any("difficulty" in task for task in tasks) else "harunexa-ptbr-capability-smoke-v1",
         "checkpoint_sha256": sha256_file(checkpoint_path),
         "tasks_sha256": sha256_file(tasks_path),
         "checkpoint_step": checkpoint.get("step"),
