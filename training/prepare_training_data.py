@@ -102,7 +102,7 @@ def text_quality_flags(text: str) -> list[str]:
         flags.append("html_entities_present")
 
     words = [w.casefold() for w in WORD_RE.findall(text)]
-    if len(text.strip()) < 500:
+    if len(words) < 200:
         flags.append("short_document_manual_review")
     tokens = TOKEN_RE.findall(text)
     mixed = sum(bool(MIXED_ALPHA_DIGIT_RE.search(token)) for token in tokens)
@@ -111,17 +111,15 @@ def text_quality_flags(text: str) -> list[str]:
     if words:
         fourgrams = list(zip(words, words[1:], words[2:], words[3:]))
         repeated_ratio = (len(fourgrams) - len(set(fourgrams))) / len(fourgrams) if fourgrams else 0.0
-        if repeated_ratio > 0.02:
+        if repeated_ratio > 0.04:
             flags.append("high_repeated_fourgram_ratio")
         alpha_ratio = sum(ch.isalpha() for ch in text) / max(1, sum(not ch.isspace() for ch in text))
         if alpha_ratio < 0.55:
             flags.append("low_alphabetic_character_ratio")
-        sentence_lengths = [
-            len(WORD_RE.findall(part))
-            for part in re.split(r"(?<=[.!?])\s+", text)
-            if part.strip()
-        ]
-        if sum(length > 45 for length in sentence_lengths) >= 3:
+        # Consume closing quotes/brackets after punctuation before splitting.
+        sentence_parts = re.split(r"""(?<=[.!?])(?:["'”’»)\]]+)?\s+""", text)
+        sentence_lengths = [len(WORD_RE.findall(part)) for part in sentence_parts if part.strip()]
+        if sum(length > 45 for length in sentence_lengths) >= 2:
             flags.append("many_very_long_sentences")
     return sorted(set(flags))
 
