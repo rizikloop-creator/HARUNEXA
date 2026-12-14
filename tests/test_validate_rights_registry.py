@@ -18,6 +18,9 @@ VALID = {
     "license": "Public-Domain",
     "license_evidence_url": "https://arquivo.gov.br/direitos",
     "training_permission": "yes",
+    "commercial_use_permission": "yes",
+    "checkpoint_distribution_permission": "yes",
+    "attribution_obligations": "Preservar autor, título, edição, fonte e licença nos registros e avisos do projeto.",
     "decision": "approve",
     "reviewed_at": "2026-12-13",
     "reviewer": "revisor-responsavel",
@@ -61,6 +64,24 @@ class RightsRegistryTests(unittest.TestCase):
         approved, errors = validate_registry(path)
         self.assertEqual(approved, [])
         self.assertTrue(any("training permission" in error for error in errors))
+
+    def test_commercial_use_permission_is_required(self):
+        path, _ = self.write_registry([dict(VALID, commercial_use_permission="unclear")])
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("commercial-use permission" in error for error in errors))
+
+    def test_checkpoint_distribution_permission_is_required(self):
+        path, _ = self.write_registry([dict(VALID, checkpoint_distribution_permission="no")])
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("checkpoint-distribution permission" in error for error in errors))
+
+    def test_attribution_obligations_must_be_documented(self):
+        path, _ = self.write_registry([dict(VALID, attribution_obligations="")])
+        approved, errors = validate_registry(path)
+        self.assertEqual(approved, [])
+        self.assertTrue(any("attribution_obligations" in error for error in errors))
 
     def test_invalid_urls_and_weak_note_are_rejected(self):
         row = dict(VALID, source_url="http://insecure.example/item", rights_note="short")
