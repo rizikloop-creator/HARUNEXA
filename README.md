@@ -117,6 +117,10 @@ O treinador agrega documentos UTF-8 exatamente idênticos e preserva a multiplic
 
 A shortlist inicial contém três edições de obras originais de Machado de Assis, com metadados individuais da Biblioteca Brasiliana Guita e José Mindlin (USP) marcando os itens como domínio público. Consulte [a revisão e as condições de aprovação](data/CORPUS_PILOT_SHORTLIST.md). **As três obras ainda estão pendentes de revisão humana; nenhuma foi aprovada, baixada ou incorporada ao corpus.** Não preencher a aprovação automaticamente.
 
+## Pacote de revisão humana do piloto BBM/USP
+
+As três edições candidatas agora têm fichas individuais de conferência, mapa de paginação, lista de elementos editoriais a identificar e campos vazios para a decisão humana. Comece por [BBM_PILOT_REVIEW_PACK.md](data/BBM_PILOT_REVIEW_PACK.md). As fichas são [Dom Casmurro](data/BBM_REVIEW_DOM_CASMURRO.md), [Memórias póstumas de Brás Cubas](data/BBM_REVIEW_MEMORIAS_POSTUMAS.md) e [Quincas Borba](data/BBM_REVIEW_QUINCAS_BORBA.md). Nenhuma aprovação é criada por esses documentos.
+
 ## Auditoria local de amostras de PDF
 
 O utilitário \`scripts/audit_pdf_samples.py\` analisa apenas um PDF já existente no ambiente local. Não acessa a rede, não modifica o arquivo e não inclui o texto no corpus. Ele produz métricas por página, avisos e trechos de páginas distribuídas pelo documento. Consulte [o guia da auditoria local de PDF](data/PDF_SAMPLE_AUDIT.md).
