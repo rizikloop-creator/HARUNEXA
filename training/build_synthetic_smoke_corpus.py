@@ -134,3 +134,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Workflow trigger: keep the synthetic smoke training path explicitly isolated.
