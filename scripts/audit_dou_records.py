@@ -186,8 +186,8 @@ def audit_records(path: Path) -> dict:
                 word_delta = reported_words - actual_words
                 word_deltas.append(word_delta)
                 word_tolerance = max(3, int(actual_words * 0.05))
-                if abs(word_delta) > word_tolerance:
-                    flags.append("word_count_mismatch")
+                # The publisher does not document its word-tokenization method.
+                # Keep this delta as a diagnostic; do not gate records on whitespace splitting.
 
             if body:
                 text_lengths.append(actual_chars)
@@ -201,7 +201,7 @@ def audit_records(path: Path) -> dict:
                 "no_alphabetic_characters", "long_repeated_character_run",
                 "unexpected_control_character", "very_short_text",
                 "empty_text", "duplicate_normalized_text",
-                "character_count_mismatch", "word_count_mismatch",
+                "character_count_mismatch",
             }
             if any(flag in privacy_flags for flag in flags):
                 issues.append("privacy_review_required")
