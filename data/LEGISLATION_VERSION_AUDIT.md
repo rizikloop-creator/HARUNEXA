@@ -1,0 +1,30 @@
+# Auditoria de versões oficiais — Lei nº 11.340/2006
+
+Este pipeline baixa três páginas institucionais separadas para comparação, sem fazer ingestão no corpus:
+- Publicação original identificada pela Câmara dos Deputados.
+- Texto atualizado/consolidado da Câmara.
+- Cópia institucional de conferência no portal do Senado.
+
+A página de dados da Câmara separa explicitamente "Texto Atualizado" e "Texto - Publicação Original", com referência ao DOU de 08/08/2006, Seção 1, página 1. O Senado separa a publicação original do DOU e a compilação monovigente. Consulte os links oficiais configurados em `data/legislation_versions_lei_11340.json`.
+
+## Execução
+
+```bash
+python -m unittest tests.test_audit_legislation_versions -v
+python scripts/audit_legislation_versions.py --config data/legislation_versions_lei_11340.json --output-dir reports/lei-11340
+```
+
+O script grava HTML de origem e texto extraído como artefatos de execução, além de relatório JSON com SHA-256 bruto e normalizado, tamanho, contagem de marcadores de artigos, caracteres de substituição/controle, padrões simples de mojibake, contagens heurísticas de CPF/CNPJ/e-mail/telefone e grupos de duplicatas exatas.
+
+## Limites importantes
+
+- Hashes diferentes entre HTMLs não significam diferença jurídica; templates e navegação alteram os bytes.
+- Hashes de texto normalizado idênticos podem indicar cópias exatas, mas textos diferentes exigem comparação semântica e estrutural.
+- A extração HTML é auxiliar; não substitui PDF/edição oficial do DOU nem validação de todos os artigos.
+- A varredura de privacidade é heurística e não detecta nomes ou todos os dados pessoais.
+- O relatório não aprova RAG, embeddings ou treinamento: todas as permissões permanecem false.
+- Não armazenar o texto no corpus até revisão humana de versão, integridade, privacidade e direitos.
+
+## Situação
+
+A amostra continua `pending_manual_version_integrity_privacy_and_rights_review`. A coleta precisa ser executada com sucesso em CI e os artefatos examinados antes de declarar hashes ou contagens como resultados.
