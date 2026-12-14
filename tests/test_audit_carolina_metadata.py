@@ -88,7 +88,7 @@ class TestCarolinaMetadataAudit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "input.jsonl"
             output = Path(folder) / "audit.json"
-            source.write_text(json.dumps({"meta": tei(), "text": "ignored"}) + "\\n",
+            source.write_text(json.dumps({"meta": tei(), "text": "ignored"}) + "\n",
                               encoding="utf-8")
             subprocess.run(
                 [sys.executable, "scripts/audit_carolina_metadata.py",
@@ -98,7 +98,7 @@ class TestCarolinaMetadataAudit(unittest.TestCase):
                 text=True,
             )
             raw = output.read_bytes()
-            self.assertTrue(raw.endswith(b"\\n"))
+            self.assertTrue(raw.endswith(b"\n"))
             self.assertEqual(json.loads(raw.decode("utf-8"))["records_audited"], 1)
 
     def test_audit_ignores_text_and_never_authorizes_records(self):
@@ -108,7 +108,7 @@ class TestCarolinaMetadataAudit(unittest.TestCase):
             source.write_text(json.dumps({
                 "meta": tei(),
                 "text": "PRIVATE TEXT MUST NOT BE COPIED",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             report = audit_jsonl(source)
             output.write_text(json.dumps(report), encoding="utf-8")
             rendered = output.read_text(encoding="utf-8")
