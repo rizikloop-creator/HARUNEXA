@@ -17,9 +17,9 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
         result = extract_line(source, r'^"?Art\. 12-C\.')
         expected = "Art. 12-C. Prior wording:"
         self.assertEqual(result["device_text"], expected)
-        self.assertEqual(result["source_line_number"], 2)
+        self.assertEqual(result["line_number"], 2)
         self.assertEqual(
-            source[result["source_char_start"]:result["source_char_end"]],
+            source[result["start_offset"]:result["end_offset"]],
             result["source_line"],
         )
         self.assertEqual(
@@ -46,7 +46,7 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
             versions.mkdir()
 
             prior_lines = {
-                "lei_15125_2025.visible.txt": 'Header\n§ 5º Texto que será revogado.\n',
+                "lei_15125_2025.visible.txt": 'Header\n§ 5º Nos casos previstos neste artigo, o texto será revogado.\n',
                 "lei_14188_2021.visible.txt": 'Header\n"Art. 12-C. Redação anterior:\n',
             }
             for name, value in prior_lines.items():
@@ -68,7 +68,7 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
                 encoding="utf-8",
             )
             (versions / "original_camara_2006.extracted.txt").write_text(
-                "Header\n§ 4º Redação original do parágrafo.\n",
+                "Header\n§ 4º Aplica-se às hipóteses previstas neste artigo, redação original.\n",
                 encoding="utf-8",
             )
             (versions / "version-audit.json").write_text(
