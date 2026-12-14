@@ -1,0 +1,68 @@
+{
+  "project": "HARUNEXA",
+  "evaluation": "literary-generation-human-review-v1",
+  "checkpoint_sha256": "",
+  "reviewer": "",
+  "review_date": "",
+  "generation_config": {
+    "seed": 42,
+    "max_new_tokens": 350,
+    "temperature": 0.8,
+    "top_k": 50
+  },
+  "samples": [
+    {
+      "sample_id": "sample-1",
+      "prompt": "",
+      "generated_text": "",
+      "scores": {
+        "orthography_and_spelling": null,
+        "grammar": null,
+        "local_coherence": null,
+        "cohesion_and_continuity": null,
+        "portuguese_naturalness": null,
+        "repetition_and_degeneration": null,
+        "prompt_fidelity": null
+      },
+      "critical_errors": [],
+      "notes": ""
+    },
+    {
+      "sample_id": "sample-2",
+      "prompt": "",
+      "generated_text": "",
+      "scores": {
+        "orthography_and_spelling": null,
+        "grammar": null,
+        "local_coherence": null,
+        "cohesion_and_continuity": null,
+        "portuguese_naturalness": null,
+        "repetition_and_degeneration": null,
+        "prompt_fidelity": null
+      },
+      "critical_errors": [],
+      "notes": ""
+    },
+    {
+      "sample_id": "sample-3",
+      "prompt": "",
+      "generated_text": "",
+      "scores": {
+        "orthography_and_spelling": null,
+        "grammar": null,
+        "local_coherence": null,
+        "cohesion_and_continuity": null,
+        "portuguese_naturalness": null,
+        "repetition_and_degeneration": null,
+        "prompt_fidelity": null
+      },
+      "critical_errors": [],
+      "notes": ""
+    }
+  ],
+  "decision": {
+    "advance_to_conversational_finetuning": false,
+    "reason": ""
+  },
+  "limitations": "Human review of literary continuations only; not a factuality, safety, instruction-following, or conversational benchmark."
+}
