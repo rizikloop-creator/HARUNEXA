@@ -95,7 +95,7 @@ def source_provenance(spec: dict, amending_dir: Path, versions_dir: Path) -> dic
         manifest_path = amending_dir / "source-archive-manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         source = next(
-            (x for x in manifest["sources"] if x["label"] == spec["source_label"]),
+            (x for x in manifest["entries"] if x["label"] == spec["source_label"]),
             None,
         )
         if source is None or not source.get("source_archived"):
