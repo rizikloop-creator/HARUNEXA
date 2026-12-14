@@ -187,10 +187,10 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     fallback.feed(html)
     title = fallback.title
     visible_text = fallback.visible_text
-    if "lei" not in title.lower() and not re.search(r"Lei\\s*n[º°]?\\s*11\\.340", visible_text, re.IGNORECASE):
+    if "lei" not in title.lower() and not re.search(r"Lei\s*n[º°]?\s*11\.340", visible_text, re.IGNORECASE):
         return []
     if "lei" not in title.lower():
-        title_match = re.search(r"Lei\\s*n[º°]?\\s*11\\.340[^.]{0,100}", visible_text, re.IGNORECASE)
+        title_match = re.search(r"Lei\s*n[º°]?\s*11\.340[^.]{0,100}", visible_text, re.IGNORECASE)
         title = title_match.group(0).strip() if title_match else "Lei nº 11.340/2006"
     date_match = re.search(r"\bData\s*[:：]?\s*(\d{2}/\d{2}/\d{4})", visible_text, re.IGNORECASE)
     if not date_match:
