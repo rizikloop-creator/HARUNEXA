@@ -67,3 +67,10 @@ O endpoint legado de PDF hospedado em `imprensa2.in.gov.br` falhou na resoluçã
 ### Resultado da tentativa de capturar a página do DOU
 
 A página de consulta do DOU em `pesquisa.in.gov.br` respondeu sem texto extraível no HTML bruto do runner. Por isso, ela não é usada como fonte de texto neste pipeline. O registro oficial do DOU continua como evidência de proveniência, enquanto a cópia do texto original é obtida da página institucional da Câmara, conferida pela publicação do Senado. O PDF original da edição do DOU não foi obtido: o host legado `imprensa2.in.gov.br` falhou por DNS. O único PDF efetivamente coletado nesta etapa é o PDF oficial do texto consolidado da Câmara. Não declarar que há um PDF original separado enquanto não houver download verificável.
+
+
+### Verificação cruzada HTML × PDF consolidado
+
+Na execução bem-sucedida de 14/12/2026, o PDF oficial consolidado da Câmara (16 páginas) foi baixado e teve o início e a assinatura do ato localizados. O SHA-256 do PDF de origem é `a16edc730007e87e3a1661f7d3db6d689744d638fa361debdb1fdfe574bc8002`; o SHA-256 do texto isolado é `c2a8bd2586801f7de72e352af95b168ea917f41b7f38a584a2b8a125189e1e54`. O texto extraído do PDF e o texto consolidado HTML não são byte a byte idênticos após normalização, mas tiveram Jaccard de multiconjunto de palavras igual a `1.0`, indicando mesmas ocorrências de tokens apesar de diferenças de quebra/estrutura. Essa métrica não substitui comparação artigo por artigo.
+
+O manifesto persistente de hashes está em `data/LEGISLATION_11340_HASH_MANIFEST.tsv`. A publicação original está representada por HTML oficial da Câmara e cópia de conferência do Senado. O PDF original da edição DOU não foi obtido devido à indisponibilidade DNS do host legado; não o tratamos como baixado. A consulta dinâmica do DOU também não entregou texto extraível no runner. O DOU continua como referência de publicação, não como arquivo binário validado nesta execução.
