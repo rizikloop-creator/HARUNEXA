@@ -11,6 +11,9 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+import pytesseract
+import fitz
+from PIL import Image
 
 from pypdf import PdfReader, PdfWriter
 
@@ -88,6 +91,26 @@ def extract_act_text(text: str) -> tuple[str, bool, bool]:
     return normalize_text(tail), True, False
 
 
+def extract_pdf_pages_text(raw: bytes, reader: PdfReader, item: dict) -> tuple[list[str], dict]:
+    if item.get("extraction_method") == "tesseract_por":
+        document = fitz.open(stream=raw, filetype="pdf")
+        page_texts = []
+        for page in document:
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
+            image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            page_texts.append(pytesseract.image_to_string(image, lang="por", config="--psm 3"))
+        return page_texts, {
+            "method": "tesseract_ocr",
+            "language": "por",
+            "render_scale": 2.5,
+            "engine_version": str(pytesseract.get_tesseract_version()),
+        }
+    return [page.extract_text() or "" for page in reader.pages], {
+        "method": "pypdf_text_layer",
+        "engine_version": "pypdf",
+    }
+
+
 def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     entries, errors = [], []
@@ -96,7 +119,7 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
         try:
             raw, final_url = fetch_pdf(item["url"])
             reader = PdfReader(BytesIO(raw), strict=True)
-            pages_text = [page.extract_text() or "" for page in reader.pages]
+            pages_text, extraction_info = extract_pdf_pages_text(raw, reader, item)
             full_text = "\n".join(pages_text)
             act_text, start_found, end_found = extract_act_text(full_text)
             source_path = output_dir / f"{label}.source.pdf"
@@ -118,6 +141,7 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
                 "source_url": item["url"],
                 "final_url": final_url,
                 "http_content_type": "application/pdf",
+                "text_extraction": extraction_info,
                 "source_bytes": len(raw),
                 "source_sha256": sha256(raw),
                 "page_count": len(reader.pages),
