@@ -79,3 +79,18 @@ Antes de qualquer aprovação:
 Project Gutenberg é uma boa rota técnica para localizar transcrições em português e identificar autores/edições, mas a indicação de domínio público do catálogo é baseada nos EUA e a licença exige que usuários estrangeiros verifiquem a lei local. O prazo brasileiro torna elegíveis, em princípio, as obras originais dos autores acima; cada transcrição/edição continua sujeita à revisão.
 
 **Estado HARUNEXA: 0 eBooks aprovados para treino; nenhum texto foi baixado, extraído, indexado ou incorporado ao corpus nesta revisão.** A prioridade é testar um único arquivo de texto após revisar a edição-base e os termos da transcrição; só então ampliar o lote.
+
+## 7. Compatibilidade com uso comercial e distribuição de checkpoints (14/12/2026)
+
+A licença oficial esclarece que o texto subjacente de eBooks não restritos por copyright nos EUA pode ser usado para vários fins depois de removidas todas as referências e marcas do Project Gutenberg, mas também exige que pessoas fora dos EUA verifiquem a legislação local. Se o nome/marca Project Gutenberg permanecer associado ao eBook, aplicam-se condições específicas de redistribuição; a licença prevê royalties em determinadas redistribuições comerciais e regras de apresentação dos termos. A licença não deve ser tratada como uma licença universal simples para qualquer arquivo derivado.
+
+Para a HARUNEXA, isso significa:
+- não importar o pacote eletrônico integral como se fosse CC0;
+- não incluir a licença, cabeçalhos, marca, biografias, notas ou material de terceiros no corpus;
+- não presumir que a licença da plataforma autorize o uso comercial ou a distribuição dos pesos;
+- antes de usar qualquer texto, verificar no próprio eBook se há aviso de permissão do titular, confirmar a situação brasileira da obra e da edição, e obter revisão jurídica do escopo pretendido;
+- se a relação entre os termos do Project Gutenberg, remoção de marca e treinamento/distribuição comercial não puder ser documentada com segurança, manter em HOLD.
+
+Fonte oficial consultada: https://www.gutenberg.org/policy/license (especialmente as seções explicativas e 1.C–1.E). A licença distingue os direitos sobre o texto, a garantia limitada e a marca registrada; o catálogo sozinho não prova o estado brasileiro.
+
+**Decisão atual: nenhum eBook aprovado.** Project Gutenberg permanece como fonte de descoberta e verificação bibliográfica, não como lote autorizado para treinamento.
