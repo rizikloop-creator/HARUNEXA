@@ -172,8 +172,16 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     # visible page metadata as a clearly labeled fallback; never infer approval.
     parsed_url = urlparse(page_url)
     path = unquote(parsed_url.path + ((";" + parsed_url.params) if parsed_url.params else ""))
-    identifier = path.split("/urn/", 1)[1] if "/urn/" in path else ""
-    if parsed_url.hostname not in {"lexml.gov.br", "www.lexml.gov.br"} or not identifier.startswith("urn:lex:"):
+    host = (parsed_url.hostname or "").lower()
+    if host in {"lexml.gov.br", "www.lexml.gov.br"} and "/urn/" in path:
+        identifier = path.split("/urn/", 1)[1]
+        source_label = "LexML page HTML metadata fallback"
+        portal_label = "LexML / Senado Federal metadata portal"
+    elif host == "legis.senado.leg.br" and path.rstrip("/").startswith("/norma/"):
+        identifier = "senado:" + path.rstrip("/").rsplit("/", 1)[-1]
+        source_label = "Senado Federal legislation page HTML metadata fallback"
+        portal_label = "Senado Federal"
+    else:
         return []
     fallback = PageMetadataParser()
     fallback.feed(html)
@@ -191,7 +199,7 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
         "source_page_url": page_url,
     }
     records.append({
-        "source": "LexML page HTML metadata fallback",
+        "source": source_label,
         "source_page_url": page_url,
         "identifier": identifier,
         "name": normalized_title,
@@ -199,7 +207,8 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
         "legislation_identifier": "",
         "legislation_date": date_value,
         "jurisdiction": "Brasil; Federal" if "Brasil" in fallback.visible_text and "Federal" in fallback.visible_text else "",
-        "issuing_authority": "Senado Federal / LexML metadata portal",
+        "issuing_authority": "",
+        "source_portal": portal_label,
         "in_language": "pt-BR",
         "canonical_url": page_url,
         "description": fallback.description,
