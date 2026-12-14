@@ -115,3 +115,18 @@ O publicador informa que o texto não passou por limpeza de PII e pode conter UR
 
 
 Auditoria completa do snapshot fixado do DOU executada em GitHub Actions em 14/12/2026: 20.124 registros examinados; 18.718 passaram apenas nos filtros automáticos básicos para revisão humana; 1.406 ficaram retidos por sinalizadores/metadados; 0 aprovados para treino. Não houve IDs de matéria duplicados. Sinalizadores por registro: termos de contexto sensível 1.201; telefone 120; CPF formatado 32; e-mail 0. As categorias se sobrepõem e exigem revisão contextual. Todos os registros permanecem sem permissão de treino/embeddings. Detalhes, snapshot e limites em [DOU_SOURCE_REVIEW.md](DOU_SOURCE_REVIEW.md).
+
+
+### MEC Livros — Biblioteca Digital do Brasil (13–14/12/2026)
+
+Nova candidata prioritária para literatura brasileira. A página de categorias lista uma seção explícita `Acesso livre → Domínio público` com 1.938 livros; a página institucional "Sobre" informa 1.700, portanto há divergência de contagem entre páginas e o total deve ser conferido na data de extração. A política oficial exige verificação jurídica de domínio público/licença, direitos próprios de traduções, integridade textual, edição identificada, OCR revisado e metadados bibliográficos (autor, datas, idioma, tradutor e fonte).
+
+Exemplo de registro individual consultado: `O caminho da porta`, Machado de Assis, UFSC, 1863, português, campo "Domínio Público: Sim". É apenas candidato; falta confirmar o arquivo, edição e origem antes da extração. A licença CC BY-ND 3.0 exibida no rodapé refere-se ao conteúdo do site institucional e **não** deve ser aplicada aos textos dos livros.
+
+- Sobre: https://meclivros.mec.gov.br/institucional/sobre
+- Categorias: https://meclivros.mec.gov.br/categorias
+- Política do acervo: https://meclivros.mec.gov.br/institucional/politica-do-acervo
+- Exemplo individual: https://meclivros.mec.gov.br/search/view-work?id=300000136
+- Revisão HARUNEXA: [MEC_LIVROS_SOURCE_REVIEW.md](MEC_LIVROS_SOURCE_REVIEW.md)
+
+**Estado:** candidato prioritário; 0 livros aprovados pela HARUNEXA; nenhum texto extraído ou usado em treino.
