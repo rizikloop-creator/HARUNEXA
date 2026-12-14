@@ -1,0 +1,49 @@
+name: HARUNEXA C1 source-review evidence export
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/c1-review-evidence.yml"
+      - "training/export_c1_review_evidence.py"
+      - "tests/test_export_c1_review_evidence.py"
+
+permissions:
+  contents: read
+
+jobs:
+  export-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test evidence exporter
+        run: python -m unittest discover -s tests -p 'test_export_c1_review_evidence.py' -v
+      - name: Download and reconstruct the exact pinned corpus
+        run: |
+          python -m training.import_machado_corpus \
+            --output data/machado_assis_candidate \
+            --report outputs/machado-corpus-audit.json
+      - name: Export only C1 contexts and exact offsets
+        run: |
+          python -m training.export_c1_review_evidence \
+            --train data/machado_assis_candidate/train.jsonl \
+            --validation data/machado_assis_candidate/validation.jsonl \
+            --test data/machado_assis_candidate/test.jsonl \
+            --manifest data/machado_assis_candidate/manifest.json \
+            --output-csv outputs/c1-review-evidence.csv \
+            --summary-json outputs/c1-review-summary.json
+      - name: Upload limited review evidence (no full corpus)
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-c1-review-evidence
+          path: |
+            outputs/c1-review-evidence.csv
+            outputs/c1-review-summary.json
+          if-no-files-found: error
+          retention-days: 14
