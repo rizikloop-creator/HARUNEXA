@@ -73,7 +73,6 @@ class CausalModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "temperature"):
             model.generate(torch.tensor([[1]]), temperature=0)
 
-
     def test_evaluation_is_deterministic_and_preserves_model_mode(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
@@ -91,7 +90,6 @@ class CausalModelTests(unittest.TestCase):
         model.eval()
         evaluate(model, train_data, valid_data, 2, 8, torch.device("cpu"), 4)
         self.assertFalse(model.training)
-
 
     def test_benchmark_scores_every_target_deterministically(self):
         import torch
@@ -114,6 +112,81 @@ class CausalModelTests(unittest.TestCase):
         model = HarunexaGPT(ModelConfig(block_size=8, n_layer=1, n_head=1, n_embd=8, dropout=0.0))
         with self.assertRaisesRegex(ValueError, "at least two"):
             benchmark(model, torch.tensor([1]), torch.device("cpu"))
+
+    def test_one_step_training_checkpoint_and_benchmark_cli(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        import torch
+        from training.benchmark import main as benchmark_main
+        from training.train import main as train_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            train_path = root / "train.jsonl"
+            valid_path = root / "validation.jsonl"
+            sample_text = (
+                "A HARUNEXA aprende padrões de linguagem em português. "
+                "Este exemplo é fictício e serve apenas para verificar o ciclo técnico. "
+            ) * 4
+            row = json.dumps({"text": sample_text}, ensure_ascii=False) + "\n"
+            train_path.write_text(row, encoding="utf-8")
+            valid_path.write_text(row, encoding="utf-8")
+            checkpoint_path = root / "tiny-checkpoint.pt"
+            metrics_path = checkpoint_path.with_suffix(".metrics.jsonl")
+            report_path = root / "benchmark.json"
+
+            previous_threads = torch.get_num_threads()
+            torch.set_num_threads(1)
+            try:
+                train_args = [
+                    "train.py",
+                    "--train", str(train_path),
+                    "--valid", str(valid_path),
+                    "--output", str(checkpoint_path),
+                    "--steps", "1",
+                    "--batch-size", "2",
+                    "--block-size", "8",
+                    "--layers", "1",
+                    "--heads", "1",
+                    "--width", "8",
+                    "--dropout", "0",
+                    "--eval-interval", "1",
+                    "--eval-batches", "1",
+                    "--device", "cpu",
+                ]
+                with patch.object(sys, "argv", train_args), contextlib.redirect_stdout(io.StringIO()):
+                    train_main()
+
+                self.assertTrue(checkpoint_path.is_file())
+                self.assertTrue(metrics_path.is_file())
+                checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+                self.assertEqual(checkpoint["step"], 1)
+                self.assertEqual(checkpoint["model_config"]["block_size"], 8)
+                self.assertTrue(torch.isfinite(torch.tensor(checkpoint["best_validation_loss"])).item())
+
+                benchmark_args = [
+                    "benchmark.py",
+                    "--checkpoint", str(checkpoint_path),
+                    "--data", str(valid_path),
+                    "--output", str(report_path),
+                    "--device", "cpu",
+                ]
+                with patch.object(sys, "argv", benchmark_args), contextlib.redirect_stdout(io.StringIO()):
+                    benchmark_main()
+
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["checkpoint_step"], 1)
+                self.assertGreater(report["metrics"]["targets_scored"], 0)
+                self.assertTrue(report["checkpoint_sha256"])
+                self.assertTrue(report["data_sha256"])
+            finally:
+                torch.set_num_threads(previous_threads)
 
 
 if __name__ == "__main__":
