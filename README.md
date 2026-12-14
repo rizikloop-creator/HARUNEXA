@@ -49,7 +49,7 @@ A fonte candidata \`dataseek/ptbr-books-publicos\` declara CC0, mas isso não su
 
 O fluxo correto começa pelo cadastro por documento, não por uma allowlist preenchida manualmente:
 
-1. Copie \`data/rights_registry.template.tsv\` para \`rights_registry.tsv\` e preencha uma linha para cada documento efetivamente revisado. O cabeçalho tem 15 campos; consulte \`data/RIGHTS_REVIEW.md\`.
+1. Copie \`data/rights_registry.template.tsv\` para \`rights_registry.tsv\` e preencha uma linha para cada documento efetivamente revisado. O cabeçalho tem 18 campos; consulte \`data/RIGHTS_REVIEW.md\`.
 2. Confirme edição, autoria, tradução, origem, licença e permissão para o uso pretendido. Se houver dúvida, não aprove.
 3. Gere a allowlist somente pelo validador:
 
@@ -60,13 +60,13 @@ O fluxo correto começa pelo cadastro por documento, não por uma allowlist pree
     pip install -r requirements-data.txt
     python scripts/import_hf_books.py --allowlist data/allowlist.tsv --output data/processed
 
-O exportador mantém os 15 campos da revisão. O importador lê o mesmo formato, revalida todos os campos, preserva a revisão completa no manifesto e resolve o conjunto do Hugging Face para um SHA de commit imutável. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
+O exportador mantém os 18 campos da revisão, incluindo permissão para uso comercial, distribuição dos pesos e obrigações de atribuição. O importador lê o mesmo formato, revalida todos os campos, preserva a revisão completa no manifesto e resolve o conjunto do Hugging Face para um SHA de commit imutável. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
 
 O filtro de e-mail/URL/telefone é heurístico e não garante anonimização. Inspecione amostras e o manifesto antes de qualquer experiência. Não use o campo de licença como prova isolada e não treine a partir de arquivos JSONL sem proveniência revisada.
 
 ## Executar pelo iPhone no Google Colab
 
-Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede o registro de direitos preenchido, valida as 15 colunas, exporta a allowlist, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
+Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_colab_training.ipynb). Ele clona o repositório, pede o registro de direitos preenchido, valida as 18 colunas, exporta a allowlist, importa os dados, mostra amostras e executa um treino curto. A sessão Colab é temporária: baixe o checkpoint e as métricas ao final. GPU gratuita e tempo de execução não são garantidos.
 
 ## Auditoria de fontes candidatas para o primeiro corpus
 
