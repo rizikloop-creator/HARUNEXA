@@ -59,7 +59,7 @@ jobs:
 
       - name: Train a small experimental model from scratch
         run: |
-          python training/train.py \
+          python -m training.train \
             --train data/synthetic_smoke/train.jsonl \
             --valid data/synthetic_smoke/validation.jsonl \
             --output outputs/harunexa-synthetic-smoke.pt \
@@ -79,7 +79,7 @@ jobs:
 
       - name: Evaluate on held-out test documents
         run: |
-          python training/benchmark.py \
+          python -m training.benchmark \
             --checkpoint outputs/harunexa-synthetic-smoke.pt \
             --data data/synthetic_smoke/test.jsonl \
             --output outputs/harunexa-synthetic-smoke-test.json
