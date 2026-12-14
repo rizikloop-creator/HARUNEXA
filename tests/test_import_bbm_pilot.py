@@ -213,6 +213,10 @@ class DownloadSafetyTests(unittest.TestCase):
 
         payload = b"%PDF-1.7\\nminimal test fixture"
         class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
             headers = {"Content-Length": str(len(payload))}
             def geturl(self):
                 return "https://digital.bbm.usp.br/sample.pdf"
