@@ -83,12 +83,12 @@ jobs:
       - name: Compare base and SFT on the same 30 evaluation prompts
         run: |
           BASE="$(find base-artifact -name '*.pt' -type f -print -quit)"
-          python training/evaluate_tasks.py \
+          PYTHONPATH=. python training/evaluate_tasks.py \
             --checkpoint "$BASE" \
             --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
             --output /tmp/harunexa-base-30.json \
             --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
-          python training/evaluate_tasks.py \
+          PYTHONPATH=. python training/evaluate_tasks.py \
             --checkpoint /tmp/harunexa-private-sft-experiment.pt \
             --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
             --output /tmp/harunexa-sft-30.json \
@@ -123,7 +123,7 @@ jobs:
             ]
           }
           Path("harunexa-base-vs-sft-30-comparison.json").write_text(
-            json.dumps(paired, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            json.dumps(paired, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(json.dumps({"paired_tasks": 30, "tasks_sha256": paired["tasks_sha256"],
                             "base_sha256": paired["base_checkpoint_sha256"],
                             "sft_sha256": paired["sft_checkpoint_sha256"]}, indent=2))
