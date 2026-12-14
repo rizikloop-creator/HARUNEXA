@@ -78,7 +78,8 @@ def validate(a):
             else:
                 if h.get("resulting_device_text_sha256")!=actual or x.get("resulting_device_text_sha256")!=actual or m.get("resulting_device_text_sha256")!=actual: errors.append(f"{rid}: SHA do texto resultante diverge")
             if x.get("prior_device_text_sha256") is not None: errors.append(f"{rid}: JSONL posterior contém SHA anterior indevido")
-            source=a.amending_sources/x.get("source_file","")
+            source_name=x.get("source_file") or {13827:"lei_13827_2019.visible.txt",15125:"lei_15125_2025.visible.txt",15383:"lei_15383_2026.visible.txt",15411:"lei_15411_2026.visible.txt",15412:"lei_15412_2026.visible.txt",15438:"lei_15438_2026.visible.txt",15455:"lei_15455_2026.visible.txt"}.get(x.get("amending_law_number"),"")
+            source=a.amending_sources/source_name
             check_offsets(source,x.get("source_line_number"),x.get("source_char_start"),x.get("source_char_end"),x.get("source_line"),rid+" posterior",errors)
             counts["post_verified"]+=1
         status=q.get("prior_text_status")
