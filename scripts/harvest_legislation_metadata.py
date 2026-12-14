@@ -186,11 +186,15 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
     fallback = PageMetadataParser()
     fallback.feed(html)
     title = fallback.title
-    if not title or "lei" not in title.lower():
+    visible_text = fallback.visible_text
+    if "lei" not in title.lower() and not re.search(r"Lei\\s*n[º°]?\\s*11\\.340", visible_text, re.IGNORECASE):
         return []
-    date_match = re.search(r"\bData\s*[:：]?\s*(\d{2}/\d{2}/\d{4})", fallback.visible_text, re.IGNORECASE)
+    if "lei" not in title.lower():
+        title_match = re.search(r"Lei\\s*n[º°]?\\s*11\\.340[^.]{0,100}", visible_text, re.IGNORECASE)
+        title = title_match.group(0).strip() if title_match else "Lei nº 11.340/2006"
+    date_match = re.search(r"\bData\s*[:：]?\s*(\d{2}/\d{2}/\d{4})", visible_text, re.IGNORECASE)
     if not date_match:
-        date_match = re.search(r"\bde\s+(\d{2}/\d{2}/\d{4})", title, re.IGNORECASE)
+        date_match = re.search(r"\bde\s+(\d{2}/\d{2}/\d{4})", title + " " + visible_text, re.IGNORECASE)
     date_value = date_match.group(1) if date_match else ""
     normalized_title = title.split("::", 1)[0].strip()
     payload = {
@@ -208,7 +212,7 @@ def extract_legislation_metadata(html: str, page_url: str) -> list[dict]:
         "legislation_type": "Lei",
         "legislation_identifier": "",
         "legislation_date": date_value,
-        "jurisdiction": "Brasil; Federal" if "Brasil" in fallback.visible_text and "Federal" in fallback.visible_text else "",
+        "jurisdiction": "Brasil; Federal" if "Brasil" in visible_text and "Federal" in visible_text else "",
         "issuing_authority": "",
         "source_portal": portal_label,
         "in_language": "pt-BR",
