@@ -72,6 +72,8 @@ jobs:
           assert len(audit["senado_metadata_records"]) == 1, audit["senado_metadata_records"]
           assert pdf_audit["integrity_summary"]["sources_fetched"] == 2, pdf_audit
           assert pdf_audit["integrity_summary"]["sources_failed"] == 0, pdf_audit
+          assert pdf_audit["integrity_summary"]["all_document_headings_found"] is True, pdf_audit
+          assert pdf_audit["integrity_summary"]["all_enactment_signatures_found"] is True, pdf_audit
           assert pdf_audit["integrity_summary"]["all_permissions_false"] is True, pdf_audit
           print({
               "metadata_records": metadata["records_collected"],
