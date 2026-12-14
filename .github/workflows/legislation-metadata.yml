@@ -48,8 +48,8 @@ jobs:
             --delay 1
       - name: Archive official full-text amendment sources
         run: |
-          python scripts/archive_legal_amendment_sources.py \\
-            --config data/lei_11340_amending_sources.json \\
+          python scripts/archive_legal_amendment_sources.py \
+            --config data/lei_11340_amending_sources.json \
             --output-dir reports/lei-11340-amending-sources
       - name: Fetch and audit separate official versions
         run: |
