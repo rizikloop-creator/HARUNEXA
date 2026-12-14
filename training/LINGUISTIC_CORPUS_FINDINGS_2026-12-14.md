@@ -50,6 +50,14 @@ Há confirmação direta de que pelo menos um problema já aparece na transcriç
 
 **Limite da conclusão:** a correspondência Windows-1252 é forte, mas não autoriza substituir automaticamente todos os caracteres. Cada registro deve ser comparado com sua edição/página de origem. Pode haver ocorrências excepcionais ou contextos em que a inferência não seja correta.
 
+## Ressalva adicional de direitos
+
+A página consultada do Wikisource declara que o texto disponibilizado está sob **CC BY-SA 4.0**, enquanto o manifesto do dataset importado registra **CC0-1.0 declarado pelo publicador**. A obra subjacente pode estar em domínio público e a página também faz essa afirmação, mas a licença aplicada à transcrição/edição disponibilizada é uma evidência distinta que precisa ser reconciliada documento a documento. O importador atualmente registra como evidência de licença apenas o cartão do dataset, não a licença individual de cada página Wikisource.
+
+**Decisão:** manter `PENDING_INDEPENDENT_HUMAN_REVIEW`; não declarar CC0 aprovado, não distribuir pesos e não avançar com uso comercial. Atualizar a política de proveniência para guardar a licença visível na fonte primária e a licença declarada pelo agregador separadamente.
+
+Referência observada: https://pt.wikisource.org/wiki/Quincas_Borba/CXXXVIII (a página mostra a licença CC BY-SA 4.0 no rodapé, além da afirmação de domínio público para a obra subjacente).
+
 ## Decisões técnicas
 
 1. Não alterar o corpus original nem os checkpoints existentes.
