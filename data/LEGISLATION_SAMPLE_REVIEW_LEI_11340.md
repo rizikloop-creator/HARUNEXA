@@ -59,3 +59,10 @@ A identificação do ato e de suas fontes é forte o suficiente para continuar a
 6. Encaminhar a revisão de direitos para aprovação humana documentada.
 
 **Nenhum texto integral foi incorporado ao repositório nesta etapa.**
+
+
+## Fontes separadas para coleta de versão
+
+A página da Câmara identifica links distintos para [publicação original](https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-publicacaooriginal-57150-pl.html) e [texto atualizado](https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-normaatualizada-pl.html). O Senado também fornece uma cópia institucional identificada como publicação original: https://legis.senado.leg.br/norma/572125/publicacao/15732035. Essas três páginas são coletadas separadamente pelo script de auditoria, e os arquivos/textos extraídos são entregues como artefatos temporários do GitHub Actions, não como dados aprovados.
+
+O pipeline calcula SHA-256 do HTML bruto e do texto normalizado, compara pares de versões, detecta duplicatas exatas, conta marcadores de artigos, substituições Unicode, controles, padrões simples de mojibake e possíveis CPF/CNPJ/e-mail/telefone. A detecção de privacidade é heurística e exige revisão humana.
