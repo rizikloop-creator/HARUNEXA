@@ -15,6 +15,7 @@ from pathlib import Path
 
 METHOD_VERSION = "1.0.0-line-anchored-exact"
 SOURCE_FILES = {
+    13827: "lei_13827_2019.visible.txt",
     15125: "lei_15125_2025.visible.txt",
     15383: "lei_15383_2026.visible.txt",
     15411: "lei_15411_2026.visible.txt",
@@ -39,6 +40,7 @@ RULES = {
     ("art-24-a-par-4", "addition"): r"^§\s*4º A pena será aumentada",
     ("art-35-par-unico", "addition"): r"^Parágrafo único\. As campanhas a que se refere",
     ("art-39-par-unico", "addition"): r"^Parágrafo único\. Na implementação das medidas",
+    ("art-12-c-caput", "addition"): r'^"?Art\. 12-C\.',
     ("art-12-c-caput", "amendment"): r'^"?Art\. 12-C\.',
     ("art-22-par-4", "amendment"): r"^§\s*4º Na aplicação das medidas protetivas",
     ("art-22-par-10", "addition"): r"^§\s*10 As medidas protetivas de natureza cível",
