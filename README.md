@@ -32,41 +32,33 @@ Antes de baixar qualquer dado, consulte o [catálogo de fontes e licenças](data
 
 Requer Python 3.10+ e usa apenas a biblioteca padrão:
 
-```bash
-python scripts/prepare_dataset.py --input data/raw/corpus.jsonl --output data/processed --min-chars 40
-python -m unittest discover -s tests -v
-```
+    python scripts/prepare_dataset.py --input data/raw/corpus.jsonl --output data/processed --min-chars 40
+    python -m unittest discover -s tests -v
 
 Cada linha de entrada deve ser um objeto JSON com os campos obrigatórios:
 
-```json
-{"text":"Texto de exemplo suficientemente longo...","source":"identificador-da-fonte","license":"CC-BY-4.0","language":"pt-BR","split":"train"}
-```
+    {"text":"Texto de exemplo suficientemente longo...","source":"identificador-da-fonte","license":"CC-BY-4.0","language":"pt-BR","split":"train"}
 
-Divisões aceitas: `train`, `validation` e `test`. O pipeline valida os campos, rejeita registros inválidos, remove duplicatas normalizadas entre todas as divisões e gera arquivos separados, `rejected.jsonl` (sem copiar o texto rejeitado) e `manifest.json` com hashes SHA-256.
+Divisões aceitas: \`train\`, \`validation\` e \`test\`. O pipeline valida os campos, rejeita registros inválidos, remove duplicatas normalizadas entre todas as divisões e gera arquivos separados, \`rejected.jsonl\` (sem copiar o texto rejeitado) e \`manifest.json\` com hashes SHA-256.
 
-**Importante:** preencher o campo `license` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas.
+**Importante:** preencher o campo \`license\` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas.
 
 ## Importação controlada de livros em português
 
-A fonte candidata `dataseek/ptbr-books-publicos` declara CC0, mas isso não substitui a revisão da obra e da tradução na fonte original. O cartão também alerta que o texto não passou por remoção abrangente de dados pessoais. **Não existe allowlist pré-aprovada.**
+A fonte candidata \`dataseek/ptbr-books-publicos\` declara CC0, mas isso não substitui a revisão da obra e da tradução na fonte original. O cartão também alerta que o texto não passou por remoção abrangente de dados pessoais. **Não existe allowlist pré-aprovada.**
 
 O fluxo correto começa pelo cadastro por documento, não por uma allowlist preenchida manualmente:
 
-1. Copie `data/rights_registry.template.tsv` para `rights_registry.tsv` e preencha uma linha para cada documento efetivamente revisado. O cabeçalho tem 15 campos; consulte `data/RIGHTS_REVIEW.md`.
+1. Copie \`data/rights_registry.template.tsv\` para \`rights_registry.tsv\` e preencha uma linha para cada documento efetivamente revisado. O cabeçalho tem 15 campos; consulte \`data/RIGHTS_REVIEW.md\`.
 2. Confirme edição, autoria, tradução, origem, licença e permissão para o uso pretendido. Se houver dúvida, não aprove.
 3. Gere a allowlist somente pelo validador:
 
-```bash
-python scripts/validate_rights_registry.py --registry rights_registry.tsv --export-allowlist allowlist.tsv
-```
+    python scripts/validate_rights_registry.py --registry rights_registry.tsv --export-allowlist allowlist.tsv
 
 4. Instale a dependência e execute o importador:
 
-```bash
-pip install -r requirements-data.txt
-python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
-```
+    pip install -r requirements-data.txt
+    python scripts/import_hf_books.py --allowlist allowlist.tsv --output data/processed
 
 O exportador mantém os 15 campos da revisão. O importador lê o mesmo formato, revalida todos os campos, preserva a revisão completa no manifesto e resolve o conjunto do Hugging Face para um SHA de commit imutável. Ele agrupa todos os trechos de cada arquivo na mesma divisão e grava o identificador do documento em cada registro.
 
@@ -78,37 +70,30 @@ Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental]
 
 ## Baseline experimental de treinamento
 
-O treinador e o decoder-only causal já estão implementados. O tokenizer legado usa bytes UTF-8 (257 IDs incluindo EOS). Também há um tokenizer BPE próprio com fallback para bytes, que aprende merges somente no conjunto de treino e registra a tabela no checkpoint. Checkpoints antigos continuam usando o tokenizer de bytes original. O modelo usa o vocabulário do tokenizer selecionado (bytes UTF-8 no modo legado ou BPE com fallback para bytes), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
+O treinador e o decoder-only causal já estão implementados. O tokenizer legado usa bytes UTF-8 (257 IDs incluindo EOS). Também há um tokenizer BPE próprio com fallback para bytes, que aprende merges somente no conjunto de treino e registra a tabela no checkpoint. Checkpoints antigos continuam usando o tokenizer de bytes original. O modelo usa o vocabulário do tokenizer selecionado (bytes UTF-8 no modo legado ou BPE com fallback para bytes), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via \`scaled_dot_product_attention\`):
 
-```bash
-pip install -r requirements-training.txt
-python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
+    pip install -r requirements-training.txt
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
 
-# Novo treinamento com BPE aprendido apenas no conjunto train:
-python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
-```
+Novo treinamento com BPE aprendido apenas no conjunto train:
 
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
 
 Para comparar tamanhos de vocabulário sem contaminar a avaliação, use o mesmo conjunto de treino para aprender cada tokenizer e mantenha validação/teste apenas para medição:
 
-```bash
-python training/tokenizer_compare.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --test data/processed/test.jsonl --vocab-sizes 1024 2048 4096 8192 --output tokenizer-comparison.json
-```
+    python training/tokenizer_compare.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --test data/processed/test.jsonl --vocab-sizes 1024 2048 4096 8192 --output tokenizer-comparison.json
 
 O relatório registra hashes dos arquivos, tempo de aprendizado, tamanho real do vocabulário, tokens por documento, bytes por token e velocidade de codificação. Isso mede compressão e custo do tokenizer — não determina sozinho qual vocabulário produz o melhor modelo. A escolha final exige treinar modelos comparáveis e avaliar perda e tarefas em dados nunca usados no ajuste.
 
 Para avaliar um checkpoint em um fluxo completo de validação ou teste, sem amostragem aleatória, execute:
 
-```bash
-python training/benchmark.py --checkpoint checkpoints/harunexa-baseline.pt --data data/processed/test.jsonl --output benchmark-report.json
-```
+    python training/benchmark.py --checkpoint checkpoints/harunexa-baseline.pt --data data/processed/test.jsonl --output benchmark-report.json
 
-O relatório registra hashes SHA-256 do checkpoint e dos dados, configuração, ambiente, quantidade de alvos avaliados, entropia cruzada média em bytes, perplexidade em bytes e velocidade. Use `test.jsonl` apenas depois de congelar o modelo; não escolha hiperparâmetros com base no conjunto de teste.
+O relatório registra hashes SHA-256 do checkpoint e dos dados, configuração, ambiente, quantidade de alvos avaliados, entropia cruzada média em bytes, perplexidade em bytes e velocidade. Use \`test.jsonl\` apenas depois de congelar o modelo; não escolha hiperparâmetros com base no conjunto de teste.
 
 Para um teste curto em máquina limitada, reduza os parâmetros, por exemplo:
-```bash
-python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
-```
+
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
 
 Os arquivos de treino e validação precisam conter texto suficiente para o contexto escolhido. O script grava um checkpoint apenas quando a perda de validação melhora e gera um arquivo de métricas ao lado dele. A perda/perplexidade é medida em bytes, não em palavras ou tokens de um tokenizer subword. Treinar exige um computador/ambiente de execução com PyTorch; o iPhone pode abrir a interface e o GitHub, mas não é o ambiente adequado para treinar esse modelo.
 
@@ -124,12 +109,19 @@ Os arquivos de treino e validação precisam conter texto suficiente para o cont
 - O sistema deve admitir quando não há evidência suficiente.
 - Não executar código enviado por usuários no servidor; limitar uploads e requisições e revisar segurança antes de qualquer lançamento.
 
-
 ## Eficiência do treinamento BPE
 
 O treinador agrega documentos UTF-8 exatamente idênticos e preserva a multiplicidade de cada documento como peso nas frequências dos pares. Isso evita reprocessar cópias idênticas a cada merge sem alterar a ordem das merges; um teste compara o resultado com a implementação de referência anterior. O ganho depende da taxa de duplicação do corpus e não deve ser presumido para conjuntos em que quase todos os documentos são únicos. Use tokenizer_compare.py para medir o comportamento na base concreta antes de escolher o vocabulário.
 
-
 ## Primeiro corpus-piloto: shortlist documental
 
 A shortlist inicial contém três edições de obras originais de Machado de Assis, com metadados individuais da Biblioteca Brasiliana Guita e José Mindlin (USP) marcando os itens como domínio público. Consulte [a revisão e as condições de aprovação](data/CORPUS_PILOT_SHORTLIST.md). **As três obras ainda estão pendentes de revisão humana; nenhuma foi aprovada, baixada ou incorporada ao corpus.** Não preencher a aprovação automaticamente.
+
+## Auditoria local de amostras de PDF
+
+O utilitário \`scripts/audit_pdf_samples.py\` analisa apenas um PDF já existente no ambiente local. Não acessa a rede, não modifica o arquivo e não inclui o texto no corpus. Ele produz métricas por página, avisos e trechos de páginas distribuídas pelo documento. Consulte [o guia da auditoria local de PDF](data/PDF_SAMPLE_AUDIT.md).
+
+Exemplo:
+
+    pip install -r requirements-data.txt
+    python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/auditoria.json
