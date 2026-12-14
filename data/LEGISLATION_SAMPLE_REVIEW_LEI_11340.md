@@ -66,3 +66,16 @@ A identificação do ato e de suas fontes é forte o suficiente para continuar a
 A página da Câmara identifica links distintos para [publicação original](https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-publicacaooriginal-57150-pl.html) e [texto atualizado](https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-normaatualizada-pl.html). O Senado também fornece uma cópia institucional identificada como publicação original: https://legis.senado.leg.br/norma/572125/publicacao/15732035. Essas três páginas são coletadas separadamente pelo script de auditoria, e os arquivos/textos extraídos são entregues como artefatos temporários do GitHub Actions, não como dados aprovados.
 
 O pipeline calcula SHA-256 do HTML bruto e do texto normalizado, compara pares de versões, detecta duplicatas exatas, conta marcadores de artigos, substituições Unicode, controles, padrões simples de mojibake e possíveis CPF/CNPJ/e-mail/telefone. A detecção de privacidade é heurística e exige revisão humana.
+
+
+## Execução automatizada de versões — 14/12/2026
+
+A primeira execução completa do workflow baixou três páginas oficiais separadas: publicação original da Câmara, versão consolidada da Câmara e cópia de conferência do Senado. As três extrações localizaram o cabeçalho e a assinatura do ato; não houve falhas de rede, grupos de duplicatas exatas ou sinais heurísticos de CPF/CNPJ/e-mail/telefone. Os três registros mantiveram `training_allowed=false`, `embedding_allowed=false` e `rag_allowed=false`.
+
+Os hashes SHA-256 dos HTMLs e dos textos isolados estão preservados no artefato do GitHub Actions `harunexa-lei-11340-source-audit`; a coleta mais recente pode ser refeita pelo workflow. A comparação de texto original Câmara x Senado mostrou Jaccard de multiconjunto de palavras próximo de 0,989 na análise local do artefato, mas as cópias não são idênticas e precisam de conferência estrutural. A versão consolidada tem conteúdo e estrutura distintos por incorporar alterações posteriores.
+
+Foi identificado e corrigido um falso positivo do detector de mojibake que contava o Ã legítimo de palavras portuguesas como “situação”. O teste agora diferencia acentuação válida de sequências corrompidas.
+
+A etapa seguinte adicionou coleta dos PDFs oficiais: edição original do DOU pela Imprensa Nacional e PDF consolidado da Câmara. O resultado dessa coleta ainda depende da execução do workflow atualizado. A edição do DOU é um PDF da edição oficial completa; o pipeline guarda a origem e deriva páginas que abrangem o ato, mas o texto de saída é isolado entre o cabeçalho e a assinatura.
+
+**Decisão permanece PENDENTE — NÃO APROVADO.** Nenhum dos arquivos HTML/PDF foi incorporado ao RAG, aos embeddings ou ao treinamento. A ausência de sinais nos padrões automatizados não substitui revisão humana de privacidade, integridade, versão e direitos.
