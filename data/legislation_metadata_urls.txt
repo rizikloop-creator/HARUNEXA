@@ -1,3 +1,3 @@
 # Uma URL oficial por linha. Não adicionar pesquisa em massa.
 https://www.lexml.gov.br/urn/urn:lex:br:federal:lei:2006-08-07;11340
-https://legis.senado.leg.br/norma/572125
+https://legis.senado.leg.br/norma/572125/publicacao/15732035
