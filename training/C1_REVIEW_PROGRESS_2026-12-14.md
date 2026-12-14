@@ -17,7 +17,7 @@ A auditoria inicial contém 104 ocorrências em 64 documentos (62 no treino, 2 n
 | **Pendente após este lote** | **40** | **58** | fac-símile ainda não conferido em 40 documentos |
 | **Total** | — | **104** | contagem integral preservada |
 
-A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes deste lote; o novo caso de 1 documento/4 ocorrências é um subconjunto dessa linha, não uma fonte adicional. A tabela é uma atualização de progresso, não uma aprovação de correção.
+A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes das conferências adicionais. Os dois lotes visuais adicionais registrados aqui — Memórias Póstumas/XIV (4 ocorrências) e Esaú e Jacó/LIII (1 ocorrência) — são subconjuntos dessa linha, não fontes adicionais. A tabela é uma atualização de progresso, não uma aprovação de correção.
 
 ## Lote visual conferido: Memórias Póstumas de Brás Cubas, capítulo XIV
 
