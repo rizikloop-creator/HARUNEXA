@@ -60,7 +60,8 @@ def validate(a):
         if not all((x,m,q)): continue
         saved=prior_saved.get(rid)
         permissions(x,rid+" texto posterior",errors); permissions(m,rid+" manifesto posterior",errors)
-        permissions(q,rid+" manifesto anterior",errors); if saved is not None: permissions(saved,rid+" snapshot salvo",errors)
+        permissions(q,rid+" manifesto anterior",errors)
+        if saved is not None: permissions(saved,rid+" snapshot salvo",errors)
         text=x.get("device_text")
         if x.get("extraction_status")!="exact_source_line_extracted" or m.get("extraction_status")!="exact_source_line_extracted":
             errors.append(f"{rid}: extração posterior incompleta")
