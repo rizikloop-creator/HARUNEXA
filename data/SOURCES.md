@@ -98,3 +98,17 @@ A categoria pub no quadro do cartão tem 26 instâncias (~4,5 MB), mas o nome da
 - Auditoria e plano: [CAROLINA_SOURCE_REVIEW.md](CAROLINA_SOURCE_REVIEW.md)
 
 O script scripts/audit_carolina_metadata.py analisa somente o campo meta de JSONL local, ignora o texto, não baixa a coleção e nunca autoriza treino ou embeddings. A página oficial recomenda observar as licenças específicas de cada documento. O contato lavihd@usp.br foi identificado como ponto de contato no cartão; nenhum pedido de esclarecimento é considerado enviado.
+
+
+### Recorte do Diário Oficial da União — candidata formal/jurídico-administrativa (13/12/2026)
+
+O cartão `dataseek/ptbr-dou` declara CC0-1.0 e descreve 20.124 matérias DO1/DO1E do DOU (2025–2026), com texto, ementa, metadados e PDF oficial por registro. A base legal citada pelo publicador deve ser corrigida para **Lei 9.610/1998, art. 8º, IV** (textos de atos oficiais). A Imprensa Nacional mantém página oficial de dados abertos e o INLABS como origem dos PDFs/XML.
+
+O publicador informa que o texto não passou por limpeza de PII e pode conter URLs, e-mails, telefones e nomes; também não há filtragem completa de conteúdo. Por isso o conjunto é somente candidato para um complemento de português formal/jurídico, não corpus geral e não aprovado para treino. Fixar o commit e o hash da versão antes de qualquer leitura. A revisão detalhada está em [DOU_SOURCE_REVIEW.md](DOU_SOURCE_REVIEW.md); a ferramenta `scripts/audit_dou_records.py` não copia texto para o relatório e mantém todas as permissões de treino/embeddings como falsas.
+
+- Dataset: https://huggingface.co/datasets/dataseek/ptbr-dou
+- Snapshot auditado: `23d9aef6ab7744ae76ef3af222ec82ec5cc66772`
+- Imprensa Nacional — dados abertos: https://www.gov.br/imprensanacional/pt-br/acesso-a-informacao/dados-abertos
+- INLABS: https://inlabs.in.gov.br/
+
+**Estado:** 0 registros aprovados pela HARUNEXA. Revisão de conteúdo oficial por registro, privacidade, qualidade e conferência humana ainda obrigatórias.
