@@ -13,6 +13,7 @@ import hashlib
 import difflib
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -24,7 +25,7 @@ ALLOWED_HOSTS = {
     "www2.camara.leg.br",
     "legis.senado.leg.br",
 }
-MAX_RESPONSE_BYTES = 8_000_000
+MAX_RESPONSE_BYTES = 4_000_000
 USER_AGENT = "HARUNEXA-LegislationVersionAudit/0.1 (metadata-and-integrity review)"
 
 
@@ -77,11 +78,11 @@ def allowed_url(url: str) -> bool:
     return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and not parsed.username and not parsed.password
 
 
-def fetch(url: str) -> tuple[bytes, str, str]:
+def fetch(url: str, timeout: int = 15) -> tuple[bytes, str, str]:
     if not allowed_url(url):
         raise ValueError("URL fora da lista de hosts oficiais permitidos")
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
-    with urlopen(req, timeout=30) as response:
+    with urlopen(req, timeout=timeout) as response:
         final_url = response.geturl()
         if not allowed_url(final_url):
             raise ValueError("Redirecionamento para host não autorizado")
@@ -117,7 +118,9 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
     for item in config["versions"]:
         label = item["label"]
         try:
+            print(f"Fetching official source: {label}", file=sys.stderr, flush=True)
             raw, charset, final_url = fetch(item["url"])
+            print(f"Fetched {label}: {len(raw)} bytes", file=sys.stderr, flush=True)
             decoded = raw.decode(charset, errors="replace")
             parser = VisibleTextParser()
             parser.feed(decoded)
