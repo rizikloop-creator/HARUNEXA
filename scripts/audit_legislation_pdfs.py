@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Download and audit official PDF sources for Lei 11.340/2006."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+from pypdf import PdfReader, PdfWriter
+
+ALLOWED_HOSTS = {"imprensa2.in.gov.br", "www2.camara.leg.br"}
+USER_AGENT = "HARUNEXA-LegislationPDFAudit/0.1"
+MAX_BYTES = 12_000_000
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def allowed_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and not parsed.username and not parsed.password
+
+
+def fetch_pdf(url: str) -> tuple[bytes, str]:
+    if not allowed_url(url):
+        raise ValueError("URL fora da lista de hosts oficiais permitidos")
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"})
+    with urlopen(request, timeout=25) as response:
+        final_url = response.geturl()
+        if not allowed_url(final_url):
+            raise ValueError("Redirecionamento para host não autorizado")
+        content_type = response.headers.get("Content-Type", "").lower()
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("PDF excedeu limite de 12 MB")
+    if not raw.startswith(b"%PDF-"):
+        raise ValueError("Resposta não possui assinatura PDF")
+    if "pdf" not in content_type and not raw.startswith(b"%PDF-"):
+        raise ValueError("Resposta não é PDF")
+    return raw, final_url
+
+
+def normalize_text(text: str) -> str:
+    text = text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def extract_act_text(text: str) -> tuple[str, bool, bool]:
+    start = re.search(
+        r"LEI\s*N[º°o]\s*[-–.]?\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
+        text,
+        re.IGNORECASE,
+    )
+    if not start:
+        return "", False, False
+    tail = text[start.start():]
+    end = re.search(r"Bras[ií]lia,\s*7\s*de\s*agosto\s*de\s*2006", tail, re.IGNORECASE)
+    if not end:
+        return normalize_text(tail), True, False
+    return normalize_text(tail[:end.end()]), True, True
+
+
+def audit(config: dict, output_dir: Path) -> dict:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    entries, errors = [], []
+    for item in config.get("pdf_versions", []):
+        label = item["label"]
+        try:
+            raw, final_url = fetch_pdf(item["url"])
+            reader = PdfReader(BytesIO(raw), strict=True)
+            pages_text = [page.extract_text() or "" for page in reader.pages]
+            full_text = "\n".join(pages_text)
+            act_text, start_found, end_found = extract_act_text(full_text)
+            source_path = output_dir / f"{label}.source.pdf"
+            text_path = output_dir / f"{label}.act.txt"
+            source_path.write_bytes(raw)
+            text_path.write_text(act_text + "\n", encoding="utf-8")
+            writer = PdfWriter()
+            start_page = next((i for i, page in enumerate(pages_text) if re.search(r"LEI\s*N[º°o]", page, re.I)), None)
+            end_page = next((i for i, page in enumerate(pages_text) if re.search(r"Bras[ií]lia,\s*7\s*de\s*agosto\s*de\s*2006", page, re.I)), None)
+            if start_page is not None and end_page is not None and end_page >= start_page:
+                for page in reader.pages[start_page:end_page + 1]:
+                    writer.add_page(page)
+                with (output_dir / f"{label}.act_pages.pdf").open("wb") as output:
+                    writer.write(output)
+            entries.append({
+                "label": label,
+                "version_kind": item["version_kind"],
+                "source_portal": item["source_portal"],
+                "source_url": item["url"],
+                "final_url": final_url,
+                "http_content_type": "application/pdf",
+                "source_bytes": len(raw),
+                "source_sha256": sha256(raw),
+                "page_count": len(reader.pages),
+                "act_text_characters": len(act_text),
+                "act_text_sha256": sha256(act_text.encode("utf-8")),
+                "document_start_found": start_found,
+                "document_end_found": end_found,
+                "start_page_zero_based": start_page,
+                "end_page_zero_based": end_page,
+                "act_pages_pdf_created": start_page is not None and end_page is not None and end_page >= start_page,
+                "replacement_character_count": act_text.count("\ufffd"),
+                "control_character_count": sum(1 for c in act_text if ord(c) < 32 and c not in "\n\t"),
+                "privacy_signals": {
+                    "cpf_like": len(re.findall(r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?!\d)", act_text)),
+                    "cnpj_like": len(re.findall(r"(?<!\d)\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}(?!\d)", act_text)),
+                    "email_like": len(re.findall(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", act_text)),
+                    "phone_like": len(re.findall(r"(?<!\d)(?:\+?55[ .-]?)?(?:\(?\d{2}\)?[ .-]?)?9?\d{4}[ .-]?\d{4}(?!\d)", act_text)),
+                },
+                "training_allowed": False,
+                "embedding_allowed": False,
+                "rag_allowed": False,
+            })
+        except Exception as exc:
+            errors.append({"label": label, "error": type(exc).__name__ + ": " + str(exc)})
+    pairs = []
+    for i, left in enumerate(entries):
+        for right in entries[i + 1:]:
+            a = (output_dir / f"{left['label']}.act.txt").read_text(encoding="utf-8").strip()
+            b = (output_dir / f"{right['label']}.act.txt").read_text(encoding="utf-8").strip()
+            at = re.findall(r"\w+", a.lower(), re.UNICODE)
+            bt = re.findall(r"\w+", b.lower(), re.UNICODE)
+            from collections import Counter
+            ca, cb = Counter(at), Counter(bt)
+            union = sum((ca | cb).values())
+            pairs.append({
+                "left": left["label"],
+                "right": right["label"],
+                "exact_text_match": left["act_text_sha256"] == right["act_text_sha256"],
+                "token_multiset_jaccard_similarity": round(sum((ca & cb).values()) / union, 6) if union else 1.0,
+            })
+    report = {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "entries": entries,
+        "errors": errors,
+        "pairwise_comparisons": pairs,
+        "integrity_summary": {
+            "sources_requested": len(config.get("pdf_versions", [])),
+            "sources_fetched": len(entries),
+            "sources_failed": len(errors),
+            "all_document_headings_found": bool(entries) and all(x["document_start_found"] for x in entries),
+            "all_enactment_signatures_found": bool(entries) and all(x["document_end_found"] for x in entries),
+            "all_permissions_false": all(not x["training_allowed"] and not x["embedding_allowed"] and not x["rag_allowed"] for x in entries),
+        },
+        "decision": "pending_manual_pdf_integrity_privacy_and_rights_review",
+    }
+    (output_dir / "pdf-audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args()
+    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    report = audit(config, Path(args.output_dir))
+    print(json.dumps(report["integrity_summary"], ensure_ascii=False))
+    return 0 if report["integrity_summary"]["sources_failed"] == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
