@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import torch
 
+from training.chat_format import format_prompt
 from training.model import HarunexaGPT, ModelConfig
 from training.tokenizer import load_tokenizer
 
@@ -94,18 +95,7 @@ def validate_generation_options(options: Any) -> dict[str, Any]:
     return {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_k": top_k}
 
 
-def format_prompt(messages: list[dict[str, str]]) -> str:
-    """Format chat turns for the base next-token model; this is not SFT."""
-    sections = [
-        "Você é HARUNEXA, um modelo de linguagem experimental próprio. "
-        "Responda em português brasileiro quando adequado. Seja útil e honesto; "
-        "não invente fatos e admita quando não souber."
-    ]
-    role_names = {"system": "INSTRUÇÕES", "user": "USUÁRIO", "assistant": "HARUNEXA"}
-    for item in messages[-MAX_MESSAGES:]:
-        sections.append(f'{role_names[item["role"]]}:\n{item["content"]}')
-    sections.append("HARUNEXA:")
-    return "\n\n".join(sections)
+
 
 
 class HarunexaEngine:
