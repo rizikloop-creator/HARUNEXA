@@ -95,3 +95,20 @@ O parser de marcadores foi corrigido para reconhecer artigos que aparecem na mes
 A execução anterior registrou Jaccard de multiconjunto de palavras de 1,000000 entre a publicação original da Câmara e a cópia original do Senado (4.103 ocorrências compartilhadas). Os hashes normalizados são diferentes por layout e extração; portanto, não são duplicatas exatas. Entre o texto original da Câmara e o consolidado atual, o Jaccard de multiconjunto foi 0,572088. O consolidado HTML e PDF tiveram Jaccard 1,000000.
 
 **Todas as permissões permanecem false.** O arquivo da Biblioteca Digital e os textos oficiais continuam pendentes de revisão humana de integridade, privacidade e direitos.
+
+
+## Execução validada com PDF original do DOU e OCR controlado — 14/12/2026 02:09 UTC
+
+O workflow `legislation-metadata.yml` terminou em **success** no run https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49196432878. Os testes passaram, os metadados LexML foram coletados, três fontes HTML oficiais foram baixadas e os dois PDFs configurados foram obtidos. O artefato `harunexa-lei-11340-source-audit` contém os arquivos e relatórios temporários.
+
+**PDF original do DOU:** o arquivo da Biblioteca Digital do Ministério da Justiça foi baixado (662.140 bytes; quatro páginas; SHA-256 `6148e8ae917ff7c6ba80bd91036d527f0489a1f594d92ef87ea6bdadba421272`). Tesseract 5.5.0 com português encontrou o título e a assinatura da Lei 11.340 no recorte. O hash do OCR integral das quatro páginas é `afc8db09c7c43dfc12e8424e40e827ed3c74f33317ea28680e0dd1ea9448317d`.
+
+A extração OCR de um DOU com três colunas mistura o ato com publicidade e colofão. O pipeline foi ajustado para **não** declarar esse OCR como texto legal isolado: preserva o OCR integral como evidência, sinaliza que o conteúdo não está isolado e executa os padrões de privacidade no conjunto das quatro páginas. Foram encontrados sete padrões de telefone no conjunto integral, associados a conteúdo editorial/contatos do DOU. Eles não são atribuídos ao texto da lei. O arquivo permanece inelegível para qualquer uso de corpus.
+
+**Texto consolidado PDF:** o PDF da Câmara (16 páginas) foi obtido e comparado com o HTML consolidado. O Jaccard de multiconjunto de palavras foi 1,000000, embora os hashes de texto normalizado sejam diferentes por diferenças de layout/extração. Não foram encontrados padrões heurísticos de CPF, CNPJ, e-mail ou telefone no texto isolado do consolidado.
+
+**Comparação original × consolidado:** a cópia original Câmara × cópia original Senado teve Jaccard de multiconjunto 1,000000, 4.103 ocorrências de palavras compartilhadas e nenhum grupo de duplicata exata por hash normalizado. Original Câmara × consolidado atual teve Jaccard de multiconjunto 0,572088 e Jaccard de conjunto de palavras 0,727827.
+
+**Estrutura de artigos:** o parser encontrou 46 artigos (1–46) na cópia original do Senado e 57 identificadores na consolidação atual, incluindo 11 identificadores alfanuméricos adicionais (`10-A`, `12-A`, `12-B`, `12-C`, `12-D`, `14-A`, `16-A`, `17-A`, `24-A`, `38-A`, `40-A`). Nenhum identificador numérico original ficou ausente no diff textual. Isso é apenas uma diferença estrutural; não atesta vigência. O histórico preliminar de leis modificadoras e decisões está em `LEGISLATION_11340_CHANGELOG_PRELIMINARY.md`.
+
+Todas as permissões do workflow permaneceram false. **Decisão: PENDENTE — NÃO APROVADO.** A revisão de direitos é especialmente necessária porque a própria Biblioteca Digital informa direitos reservados salvo indicação em contrário.
