@@ -123,3 +123,8 @@ Os arquivos de treino e validação precisam conter texto suficiente para o cont
 - Datasets, configurações, checkpoints e relatórios devem ser versionados.
 - O sistema deve admitir quando não há evidência suficiente.
 - Não executar código enviado por usuários no servidor; limitar uploads e requisições e revisar segurança antes de qualquer lançamento.
+
+
+## Eficiência do treinamento BPE
+
+O treinador agrega documentos UTF-8 exatamente idênticos e preserva a multiplicidade de cada documento como peso nas frequências dos pares. Isso evita reprocessar cópias idênticas a cada merge sem alterar a ordem das merges; um teste compara o resultado com a implementação de referência anterior. O ganho depende da taxa de duplicação do corpus e não deve ser presumido para conjuntos em que quase todos os documentos são únicos. Use tokenizer_compare.py para medir o comportamento na base concreta antes de escolher o vocabulário.
