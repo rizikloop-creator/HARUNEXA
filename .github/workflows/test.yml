@@ -18,7 +18,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install CPU-only PyTorch for model tests
-        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - name: Install training dependencies from PyPI
+        run: python -m pip install "tokenizers>=0.20" "numpy>=1.26"
       - name: Install fast tokenizer dependency from PyPI
         run: python -m pip install -r requirements-training-fast.txt
       - name: Verify PyTorch is available (no silent model-test skips)
