@@ -92,3 +92,21 @@ Fonte: [BBM, Primeiras Edições de Machado de Assis na BBM, PDF institucional, 
 ### Paginação do arquivo digital — pendente
 
 O catálogo institucional confirma a paginação bibliográfica de 404 páginas, mas a visualização digital tem 419 páginas PDF. Ainda é necessário mapear as páginas preliminares, folhas de guarda, índice, colofão e eventuais folhas adicionais para explicar a diferença. Não inferir que 15 páginas sejam todas irrelevantes sem conferir o arquivo completo.
+
+
+## Conferência do final do arquivo e termos de uso digital
+
+A leitura da camada textual do final do PDF mostra o término do romance, o índice e o colofão. O colofão identifica a impressão em Paris pela Tipografia Garnier Irmãos, com a referência “37.10.99”. A página final do PDF é uma folha de “Orientações para o uso” da Brasiliana Digital, acrescentada ao arquivo digital, e não parte do livro de 1899.
+
+A folha final de orientações da Brasiliana Digital estabelece: uso da obra para fins não comerciais; atribuição ao autor, à Brasiliana Digital e ao acervo original; e pedido para não republicar o conteúdo na internet sem autorização expressa. Ela também declara que os livros, textos e imagens publicados na Brasiliana Digital são de domínio público, mas restringe o uso comercial das imagens. Esses termos precisam ser tratados separadamente da situação autoral da obra histórica. Para qualquer uso no HARUNEXA que possa ser comercial, que disponibilize os dados na internet ou que use as imagens, solicitar esclarecimento/autorização à Brasiliana Digital antes de prosseguir.
+
+Fonte: a própria página final, PDF oficial 002038_COMPLETO.pdf, página 419 do visualizador. E-mail institucional indicado no aviso: brasiliana@usp.br.
+
+### Mapa parcial da paginação digital
+
+- PDF páginas 1–7: capa/encadernação, ex-libris e guardas, folha de título, aviso de direitos e folha de rosto.
+- Miolo: a camada textual indica o romance até a página impressa 399, seguido do índice nas páginas finais, com referências a páginas impressas 402–404.
+- Final: colofão da edição original e, depois, página de orientações da Brasiliana Digital (página PDF 419).
+- A diferença total entre 404 páginas descritas no catálogo e 419 páginas do PDF ainda requer um mapa folha a folha; esta amostra não explica integralmente as 15 páginas excedentes.
+
+**Estado de direitos e uso: HOLD para treinamento, RAG público ou redistribuição até a equipe do repositório esclarecer como os termos da cópia digital se aplicam ao uso pretendido.** A obra original e os elementos de proveniência/encadernação devem continuar separados na preparação do corpus.
