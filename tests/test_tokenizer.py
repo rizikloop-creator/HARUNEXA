@@ -6,6 +6,43 @@ from training.data import decode_tokens, encode_text
 from training.tokenizer import BASE_VOCAB_SIZE, ByteBPETokenizer
 
 
+def legacy_reference_train(texts, vocab_size, min_frequency):
+    """Small reference for the pre-dedup BPE algorithm used in regression tests."""
+    sequences = [
+        [byte + 1 for byte in text.encode("utf-8")]
+        for text in texts
+        if text
+    ]
+    merges = []
+    while BASE_VOCAB_SIZE + len(merges) < vocab_size:
+        counts = {}
+        for sequence in sequences:
+            for pair in zip(sequence, sequence[1:]):
+                counts[pair] = counts.get(pair, 0) + 1
+        if not counts:
+            break
+        best_count = max(counts.values())
+        if best_count < min_frequency:
+            break
+        best_pair = min(pair for pair, count in counts.items() if count == best_count)
+        new_id = BASE_VOCAB_SIZE + len(merges)
+        merges.append(best_pair)
+        updated = []
+        for sequence in sequences:
+            result = []
+            index = 0
+            while index < len(sequence):
+                if index + 1 < len(sequence) and (sequence[index], sequence[index + 1]) == best_pair:
+                    result.append(new_id)
+                    index += 2
+                else:
+                    result.append(sequence[index])
+                    index += 1
+            updated.append(result)
+        sequences = updated
+    return ByteBPETokenizer(merges)
+
+
 class ByteBPETokenizerTests(unittest.TestCase):
     def test_round_trip_portuguese_accents_emoji_and_newlines(self):
         texts = [
@@ -23,16 +60,23 @@ class ByteBPETokenizerTests(unittest.TestCase):
         self.assertLess(len(tokenizer.encode(text)), len(encode_text(text)))
         self.assertEqual(tokenizer.decode(tokenizer.encode(text)), text)
 
-    def test_deduplicated_training_preserves_document_weights(self):
-        unique_texts = ["casa coração", "ação e educação", "texto repetido " * 4]
-        weighted_texts = [unique_texts[0]] * 5 + [unique_texts[1]] * 2 + [unique_texts[2]] * 3
-        expanded = ByteBPETokenizer.train(weighted_texts, vocab_size=340, min_frequency=2)
-        deduplicated_equivalent = ByteBPETokenizer.train(
-            unique_texts * 1 + [unique_texts[0]] * 4 + [unique_texts[1]] + [unique_texts[2]] * 2,
-            vocab_size=340,
-            min_frequency=2,
-        )
-        self.assertEqual(expanded.to_dict(), deduplicated_equivalent.to_dict())
+    def test_weighted_dedup_matches_pre_optimization_training(self):
+        texts = [
+            "casa coração",
+            "casa coração",
+            "ação e educação",
+            "ação e educação",
+            "ação e educação",
+            "texto repetido " * 4,
+            "texto repetido " * 4,
+            "aabababab",
+            "aabababab",
+            "emoji 🎮",
+            "",
+        ]
+        expected = legacy_reference_train(texts, vocab_size=340, min_frequency=2)
+        actual = ByteBPETokenizer.train(texts, vocab_size=340, min_frequency=2)
+        self.assertEqual(actual.to_dict(), expected.to_dict())
 
     def test_training_is_deterministic(self):
         texts = ["casa casinha coração", "casa coração", "ação e educação"] * 3
