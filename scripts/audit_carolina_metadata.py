@@ -15,9 +15,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree as ET
 
-TEI_NS = "http://www.tei-c.org/ns/1.0"
-
-
 def local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower()
 
@@ -66,7 +63,12 @@ def canonical_license(target: str, description: str) -> str:
     folded = unicodedata.normalize("NFKD", description.casefold())
     without_accents = "".join(char for char in folded if not unicodedata.combining(char))
     normalized = re.sub(r"[^a-z0-9]+", " ", without_accents).strip()
-    if "dominio publico" in normalized or "public domain" in normalized:
+    public_domain = "dominio publico" in normalized or "public domain" in normalized
+    negated = any(term in normalized for term in (
+        "nao e dominio publico", "nao esta em dominio publico",
+        "not public domain", "not in public domain", "non public domain",
+    ))
+    if public_domain and not negated:
         return "Public-Domain"
     return "unknown"
 
@@ -115,9 +117,7 @@ def classify_metadata(meta: str) -> dict:
     license_node = license_nodes[0]
     result["license_description"] = text_of(license_node)
     result["license_target"] = (
-        license_node.attrib.get("target")
-        or license_node.attrib.get("{http://www.w3.org/XML/1998/namespace}id")
-        or ""
+        license_node.attrib.get("target") or ""
     ).strip()
     result["license"] = canonical_license(
         result["license_target"], result["license_description"]
@@ -126,9 +126,13 @@ def classify_metadata(meta: str) -> dict:
     if result["availability"] != "free":
         result["review_status"] = "hold_access_not_confirmed_free"
         result["notes"] = "The source record does not declare availability status=free."
-    elif not result["title"] or not result["author"] or not result["source_url"]:
+    elif (
+        not result["title"] or not result["author"] or
+        urlparse(result["source_url"]).scheme != "https" or
+        not urlparse(result["source_url"]).netloc
+    ):
         result["review_status"] = "hold_incomplete_provenance"
-        result["notes"] = "Title, author, and original source URL are all required."
+        result["notes"] = "Title, author, and an HTTPS original source URL are required."
     elif result["license"] in {"CC0-1.0", "Public-Domain"}:
         result["review_status"] = "candidate_for_human_rights_review"
         result["notes"] = (
