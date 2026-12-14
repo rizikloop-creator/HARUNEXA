@@ -44,9 +44,9 @@ jobs:
             --steps 5000 \
             --batch-size 8 \
             --block-size 128 \
-            --layers 2 \
-            --heads 2 \
-            --width 64 \
+            --layers 4 \
+            --heads 4 \
+            --width 128 \
             --dropout 0.1 \
             --learning-rate 0.0003 \
             --eval-interval 500 \
@@ -62,14 +62,24 @@ jobs:
             --data data/machado_assis_candidate/test.jsonl \
             --output outputs/harunexa-machado-pilot-test.json
 
+      - name: Save a qualitative generation sample
+        run: |
+          python -m training.generate \\
+            --checkpoint outputs/harunexa-machado-pilot.pt \\
+            --prompt "===== Dom Casmurro (Machado de Assis) =====\\n\\n" \\
+            --max-new-tokens 500 \\
+            --temperature 0.8 \\
+            --top-k 40 > outputs/harunexa-machado-pilot-generation.txt
+
       - name: Record complete training provenance
         run: |
           python - <<'PY'
-          import hashlib, json, platform, sys
+          import hashlib, json, platform, sys, torch
           from pathlib import Path
           root = Path("data/machado_assis_candidate")
           audit = json.loads(Path("outputs/machado-corpus-audit.json").read_text(encoding="utf-8"))
           checkpoint = Path("outputs/harunexa-machado-pilot.pt")
+          checkpoint_payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
           report = {
             "model": "HARUNEXA experimental decoder-only causal Transformer",
             "initialization": "from_scratch",
@@ -98,6 +108,7 @@ jobs:
             outputs/harunexa-machado-pilot.pt
             outputs/harunexa-machado-pilot.metrics.jsonl
             outputs/harunexa-machado-pilot-test.json
+            outputs/harunexa-machado-pilot-generation.txt
             outputs/harunexa-machado-pilot-provenance.json
             outputs/machado-corpus-audit.json
             data/machado_assis_candidate/manifest.json
