@@ -85,6 +85,14 @@ pip install -r requirements-training.txt
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
 ```
 
+Para avaliar um checkpoint em um fluxo completo de validação ou teste, sem amostragem aleatória, execute:
+
+```bash
+python training/benchmark.py --checkpoint checkpoints/harunexa-baseline.pt --data data/processed/test.jsonl --output benchmark-report.json
+```
+
+O relatório registra hashes SHA-256 do checkpoint e dos dados, configuração, ambiente, quantidade de alvos avaliados, entropia cruzada média em bytes, perplexidade em bytes e velocidade. Use `test.jsonl` apenas depois de congelar o modelo; não escolha hiperparâmetros com base no conjunto de teste.
+
 Para um teste curto em máquina limitada, reduza os parâmetros, por exemplo:
 ```bash
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
