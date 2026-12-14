@@ -1,0 +1,3 @@
+identifier	work_title	version	status	training_allowed	embedding_allowed	rag_allowed	reason
+urn:lex:br:federal:lei:2006-08-07;11340	Lei nº 11.340/2006	original_publication_2006	pending_human_review	false	false	false	Awaiting PDF/text structural comparison, privacy review and documented rights decision
+urn:lex:br:federal:lei:2006-08-07;11340	Lei nº 11.340/2006	current_consolidated_text	pending_human_review	false	false	false	Distinct consolidated version; requires dated legal change mapping, privacy review and documented rights decision
