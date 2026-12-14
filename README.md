@@ -149,3 +149,10 @@ Exemplo:
 
     pip install -r requirements-data.txt
     python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/auditoria.json
+
+
+## Gate obrigatório antes do próximo treinamento
+
+A preparação dos dados agora usa o gate conservador em [TRAINING_DATA_READINESS.md](docs/TRAINING_DATA_READINESS.md). O corpus Machado/Wikisource/Gutenberg é classificado como literatura histórica em português (pt), não como um corpus amplo de instruções ou conversas pt-BR. Direitos por documento continuam exigindo revisão humana; caracteres C1 não são corrigidos automaticamente. O pipeline só libera dados com direitos individuais aprovados, qualidade limpa, perfil compatível e divisões sem vazamento. O workflow gera relatórios e fila de revisão, mas não inicia treinamento quando esses requisitos não são cumpridos.
+
+O piloto SFT privado de 9 conversas de treino e 2 de validação continua restrito a uso interno privado e é insuficiente para treinamento de produção. Não usar o piloto como substituto do corpus de pré-treinamento.
