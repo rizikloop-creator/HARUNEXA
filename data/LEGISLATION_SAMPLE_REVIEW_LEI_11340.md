@@ -88,3 +88,26 @@ A execução final do workflow obteve o PDF oficial consolidado da Câmara (16 p
 O PDF original do DOU ainda não foi obtido: o host legado da Imprensa Nacional falhou por DNS e o visualizador dinâmico não forneceu texto bruto extraível. A publicação original continua sustentada pelas páginas oficiais da Câmara e do Senado e pela referência bibliográfica ao DOU, mas não declaramos que o PDF original foi coletado.
 
 **Estado: PENDENTE — NÃO APROVADO.** Os três registros HTML e o PDF consolidado mantêm treino, embeddings e RAG desativados.
+
+
+## Nova fonte do PDF original do DOU localizada — 14/12/2026
+
+Foi localizado um arquivo PDF de quatro páginas no repositório oficial Biblioteca Digital do Ministério da Justiça e Segurança Pública:
+- Registro bibliográfico: https://bibliotecadigital.mj.gov.br/handle/1/1399
+- PDF: https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf
+- O registro identifica a data de publicação como 08/08/2006 e a fonte como Diário Oficial da União, Seção 1, página 1.
+- A extração indexada do PDF confirma o cabeçalho do DOU, edição nº 151, ano CXLIII, e a Lei nº 11.340/2006. O ato termina na página impressa 4; a página seguinte começa outro ato. O PDF é, portanto, um recorte de quatro páginas da edição, não a edição completa.
+
+O registro do repositório informa que os itens são protegidos por copyright salvo indicação em contrário. A existência de um arquivo em domínio governamental e a sua proveniência no DOU não constituem autorização automática para redistribuir ou treinar. Este arquivo é candidato a conferência de proveniência e integridade, e permanece sujeito a revisão de direitos.
+
+O pipeline foi atualizado para baixar esse PDF, calcular SHA-256 do arquivo bruto e do texto extraído, isolar o ato entre o cabeçalho e a data de promulgação, verificar páginas/encoding/PII heurística e comparar a extração com a cópia HTML oficial do Senado. O resultado real dessa nova execução ainda precisa ser confirmado no GitHub Actions.
+
+## Correção dos números de comparação
+
+O artefato anterior mostra:
+- Publicação original Câmara × cópia Senado: Jaccard de multiconjunto de palavras **1,000000** (4.103 ocorrências compartilhadas); os textos normalizados e hashes não são idênticos por diferenças de layout e extração. Nenhum grupo de duplicatas exatas.
+- Original Câmara × consolidado atual Câmara: Jaccard de multiconjunto **0,572088**; Jaccard de conjunto de palavras **0,727827**. A comparação indica conteúdo significativamente diferente, mas não é uma métrica jurídica de equivalência.
+- Consolidado HTML × PDF: Jaccard de multiconjunto **1,000000**, sem igualdade exata de texto normalizado.
+- A extração HTML da Câmara não reconheceu isoladamente os marcadores inline dos artigos 43 e 45; a cópia do Senado reconheceu 46 artigos de 1 a 46. Esse defeito de contagem precisa ser corrigido antes de produzir o mapa estrutural final.
+
+**Estado permanece PENDENTE — NÃO APROVADO.** Treino, embeddings e RAG continuam desativados.
