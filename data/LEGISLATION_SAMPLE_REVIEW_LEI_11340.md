@@ -111,3 +111,10 @@ O artefato anterior mostra:
 - A extração HTML da Câmara não reconheceu isoladamente os marcadores inline dos artigos 43 e 45; a cópia do Senado reconheceu 46 artigos de 1 a 46. Esse defeito de contagem precisa ser corrigido antes de produzir o mapa estrutural final.
 
 **Estado permanece PENDENTE — NÃO APROVADO.** Treino, embeddings e RAG continuam desativados.
+
+
+### Retificação da busca do PDF original
+
+A anotação anterior de que o PDF original não havia sido obtido foi superada pela localização de um recorte institucional de quatro páginas na Biblioteca Digital do Ministério da Justiça e Segurança Pública: https://bibliotecadigital.mj.gov.br/bitstream/1/1399/1/LEI_2006_11340.pdf. O registro vincula o arquivo ao DOU, Seção 1, 08/08/2006, página 1; o PDF contém a lei e parte do conteúdo adjacente da edição. O pipeline passou a baixá-lo e isolá-lo por cabeçalho e assinatura. A confirmação técnica de bytes, hash e comparação cruzada depende do workflow atualizado.
+
+**Importante:** o próprio repositório indica copyright reservado salvo indicação contrária. A cópia é usada como evidência institucional de publicação e conferência, não como autorização de uso. Não usar em treino, embeddings ou RAG.
