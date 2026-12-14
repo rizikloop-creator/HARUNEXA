@@ -1,0 +1,115 @@
+name: HARUNEXA private SFT experiment
+
+on:
+  push:
+    branches:
+      - feature/private-sft-authorized
+    paths:
+      - ".github/workflows/private-sft-experiment.yml"
+      - "training/train_sft.py"
+      - "data/conversations/approved_private/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  private-sft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout authorized SFT branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/private-sft-authorized
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch and training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+
+      - name: Retrieve immutable 15k base checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-machado-bpe2048-context220-15k
+          repository: rizikloop-creator/HARUNEXA
+          run-id: 49357861173
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+
+      - name: Verify base checkpoint and approved private splits
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          candidates = list(Path("base-artifact").rglob("*.pt"))
+          assert len(candidates) == 1, f"Expected one base checkpoint, found: {candidates}"
+          p = candidates[0]
+          digest = hashlib.sha256(p.read_bytes()).hexdigest()
+          expected = "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
+          assert digest == expected, f"Base checkpoint SHA mismatch: {digest}"
+          for split, expected_count in (("ptbr_train.jsonl", 9), ("ptbr_valid.jsonl", 2)):
+              path = Path("data/conversations/approved_private") / split
+              rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+              assert len(rows) == expected_count, (split, len(rows))
+              assert all(r["rights_status"] == "user_authorized_synthetic" for r in rows)
+              assert all(r["commercial_use_permission"] == "no" and r["checkpoint_distribution_permission"] == "no" for r in rows)
+          print(json.dumps({"base_checkpoint": str(p), "sha256": digest, "train": 9, "validation": 2}, indent=2))
+          PY
+
+      - name: Run short private SFT experiment
+        run: |
+          BASE="$(find base-artifact -name '*.pt' -type f -print -quit)"
+          python -m training.train_sft \
+            --checkpoint "$BASE" \
+            --train data/conversations/approved_private/ptbr_train.jsonl \
+            --valid data/conversations/approved_private/ptbr_valid.jsonl \
+            --output /tmp/harunexa-private-sft-experiment.pt \
+            --steps 100 \
+            --batch-size 2 \
+            --learning-rate 0.00001 \
+            --eval-interval 10 \
+            --seed 42 \
+            --device cpu
+
+      - name: Record private experiment metrics without exporting weights
+        if: always()
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          output = Path("/tmp/harunexa-private-sft-experiment.pt")
+          metrics = Path("/tmp/harunexa-private-sft-experiment.metrics.jsonl")
+          report = {
+            "experiment": "HARUNEXA private pt-BR SFT pilot",
+            "base_checkpoint_sha256": "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35",
+            "steps_requested": 100,
+            "train_conversations": 9,
+            "validation_conversations": 2,
+            "weights_exported": False,
+            "weights_retained": False,
+            "metrics": metrics.read_text(encoding="utf-8").splitlines() if metrics.exists() else [],
+            "checkpoint_created_in_ephemeral_runner": output.is_file(),
+            "checkpoint_sha256_ephemeral": hashlib.sha256(output.read_bytes()).hexdigest() if output.is_file() else None,
+            "note": "Private experimental run only. No checkpoint artifact is uploaded or distributed. Two validation conversations are insufficient for a production-quality conclusion."
+          }
+          Path("private-sft-experiment-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload metrics-only report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-private-sft-metrics-only
+          path: |
+            private-sft-experiment-report.json
+          if-no-files-found: warn
+          retention-days: 7
