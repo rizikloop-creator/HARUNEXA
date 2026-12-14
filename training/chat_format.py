@@ -25,6 +25,6 @@ def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAG
             raise ValueError(f"messages[{index}].role is unsupported")
         if not isinstance(content, str) or not content.strip():
             raise ValueError(f"messages[{index}].content must be non-empty text")
-        sections.append(f"{ROLE_NAMES[role]}:\\n{content.strip()}")
+        sections.append(f"{ROLE_NAMES[role]}:\n{content.strip()}")
     sections.append("HARUNEXA:")
-    return "\\n\\n".join(sections)
+    return "\n\n".join(sections)
