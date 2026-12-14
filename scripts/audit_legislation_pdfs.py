@@ -167,7 +167,7 @@ def main() -> int:
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     report = audit(config, Path(args.output_dir))
-    print(json.dumps(report["integrity_summary"], ensure_ascii=False))
+    print(json.dumps({"integrity_summary": report["integrity_summary"], "errors": report["errors"], "entries": [{"label": x["label"], "page_count": x["page_count"], "start": x["document_start_found"], "end": x["document_end_found"]} for x in report["entries"]]}, ensure_ascii=False))
     return 0 if report["integrity_summary"]["sources_failed"] == 0 else 1
 
 
