@@ -23,9 +23,9 @@ def dou_row(**overrides):
         "identifica": "Portaria GM/MDIC No 353, DE 26 DE DEZEMBRO DE 2025",
         "titulo": "Decreto de Exemplo",
         "ementa": "Dispõe sobre um assunto de exemplo.",
-        "text": "Este é um texto oficial de exemplo, com conteúdo suficiente para análise.",
-        "n_chars": len("Este é um texto oficial de exemplo, com conteúdo suficiente para análise."),
-        "n_words": 13,
+        "text": "Este é um texto oficial de exemplo, com conteúdo suficiente para análise e validação do registro.",
+        "n_chars": len("Este é um texto oficial de exemplo, com conteúdo suficiente para análise e validação do registro."),
+        "n_words": 16,
     }
     row.update(overrides)
     return row
@@ -104,6 +104,39 @@ class TestDouRecordAudit(unittest.TestCase):
             report = audit_records(path)
         self.assertEqual(report["duplicate_id_materia_count"], 1)
         self.assertIn("duplicate_id_materia", report["records"][1]["issues"])
+
+    def test_word_count_mismatch_is_held_as_quality_issue(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dou.jsonl"
+            path.write_text(json.dumps(dou_row(n_words=999)) + "\\n", encoding="utf-8")
+            report = audit_records(path)
+        result = report["records"][0]
+        self.assertEqual(result["review_status"], "hold_review_required")
+        self.assertIn("word_count_mismatch", result["flags"])
+        self.assertIn("text_quality_review_required", result["issues"])
+
+    def test_exact_normalized_duplicate_text_is_flagged_without_copying_text(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dou.jsonl"
+            first = dou_row(id_materia="1", article_id="a")
+            second = dou_row(id_materia="2", article_id="b",
+                             text="  Este   é um texto oficial de exemplo, com conteúdo suficiente para análise e validação do registro.  ")
+            path.write_text(
+                json.dumps(first, ensure_ascii=False) + "\\n"
+                + json.dumps(second, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            report = audit_records(path)
+        rendered = json.dumps(report, ensure_ascii=False)
+        self.assertNotIn("texto oficial de exemplo", rendered)
+        self.assertEqual(report["duplicate_normalized_text_count"], 1)
+        self.assertIn("duplicate_normalized_text", report["records"][1]["flags"])
+        self.assertFalse(report["records"][1]["training_allowed"])
+
+    def test_mojibake_and_control_characters_are_flagged(self):
+        flags = text_flags("Texto com mojibake Ã© e controle \\x01.")
+        self.assertIn("possible_mojibake", flags)
+        self.assertIn("unexpected_control_character", flags)
 
     def test_missing_required_fields_are_held(self):
         with tempfile.TemporaryDirectory() as folder:
