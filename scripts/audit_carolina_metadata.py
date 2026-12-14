@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree as ET
@@ -62,7 +63,9 @@ def canonical_license(target: str, description: str) -> str:
             return "CC-BY-NC-SA-4.0"
         if path.endswith("/licenses/by-nc-nd/4.0"):
             return "CC-BY-NC-ND-4.0"
-    normalized = re.sub(r"[^a-z0-9]+", " ", description.casefold()).strip()
+    folded = unicodedata.normalize("NFKD", description.casefold())
+    without_accents = "".join(char for char in folded if not unicodedata.combining(char))
+    normalized = re.sub(r"[^a-z0-9]+", " ", without_accents).strip()
     if "dominio publico" in normalized or "public domain" in normalized:
         return "Public-Domain"
     return "unknown"
