@@ -161,7 +161,7 @@ def audit_split(path: Path, expected_split: str) -> dict[str, Any]:
             control_codes = Counter(
                 f"U+{ord(ch):04X} {unicodedata.name(ch, 'UNNAMED')}"
                 for ch in text
-                if unicodedata.category(ch) == "Cc" and ch not in "\\n\\r\\t"
+                if unicodedata.category(ch) == "Cc" and ch not in "\n\r\t"
             )
             control_codepoints.update(control_codes)
             document_id = str(row.get("document_id", "")).strip()
