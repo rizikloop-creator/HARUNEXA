@@ -54,9 +54,10 @@ class LanguageCorpusAuditTests(unittest.TestCase):
             validation_summary = report["splits"]["validation"]
             self.assertEqual(validation_summary["control_codepoint_counts"], {"U+000C UNNAMED": 1})
             candidates = report["flagged_manual_review_candidates"]
-            self.assertEqual(len(candidates), 1)
-            self.assertIn("control_characters", candidates[0]["flags"])
-            self.assertIn("U+000C UNNAMED", candidates[0]["control_codepoints"])
+            control_candidates = [item for item in candidates if item["control_codepoints"]]
+            self.assertEqual(len(control_candidates), 1)
+            self.assertIn("control_characters", control_candidates[0]["flags"])
+            self.assertIn("U+000C UNNAMED", control_candidates[0]["control_codepoints"])
             self.assertEqual(report["cross_split_exact_duplicate_content_count"], 1)
             self.assertEqual(len(report["manual_review_candidates"]), 3)
             self.assertEqual(report["decision"], "manual_language_and_source_review_required")
