@@ -27,7 +27,15 @@ def choose_device(requested: str) -> torch.device:
 
 
 def sample_batch(data: torch.Tensor, batch_size: int, block_size: int, device: torch.device):
-    starts = torch.randint(0, data.numel() - block_size - 1, (batch_size,))
+    """Sample next-token windows, including the final valid start position."""
+    if data.ndim != 1:
+        raise ValueError("training data must be a one-dimensional token stream")
+    if batch_size < 1 or block_size < 1:
+        raise ValueError("batch_size and block_size must be positive")
+    max_start = data.numel() - block_size - 1
+    if max_start < 0:
+        raise ValueError("training data must contain at least block_size + 2 tokens")
+    starts = torch.randint(0, max_start + 1, (batch_size,))
     offsets = torch.arange(block_size)
     x = torch.stack([data[start + offsets] for start in starts])
     y = torch.stack([data[start + offsets + 1] for start in starts])
