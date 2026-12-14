@@ -2,6 +2,12 @@ name: HARUNEXA DOU source audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dou-source-audit.yml"
+      - "scripts/audit_dou_records.py"
+      - "scripts/fetch_and_audit_dou.py"
 
 permissions:
   contents: read
