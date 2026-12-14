@@ -112,6 +112,22 @@
       "publication_page": "1",
       "publication_column": "2",
       "publication_reference_source": "Senado Federal; Câmara dos Deputados"
+    },
+    {
+      "label": "lei_13827_2019",
+      "number": 13827,
+      "year": 2019,
+      "urls": [
+        "https://www2.camara.leg.br/legin/fed/lei/2019/lei-13827-13-maio-2019-788098-publicacaooriginal-157905-pl.html",
+        "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13827.htm"
+      ],
+      "devices": [
+        "art-12-c-caput"
+      ],
+      "publication_date": "2019-05-14",
+      "publication_page": "3",
+      "publication_column": "2",
+      "publication_reference_source": "Senado Federal; Câmara dos Deputados"
     }
   ]
 }
