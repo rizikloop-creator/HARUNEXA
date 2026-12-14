@@ -20,6 +20,19 @@ python scripts/audit_dou_records.py \
 
 O relatório guarda SHA-256 da entrada, contagens por status, tipo e categoria, domínios dos PDFs, identificadores de matéria/artigo e sinalizadores. **O corpo das matérias nunca é escrito no relatório.** A ferramenta procura e-mails, telefones, CPF formatado, termos de contexto sensível, caractere de substituição, problemas de origem, duplicatas e divergência de contagem de caracteres.
 
+## Execução reproduzível do snapshot fixado
+
+A forma preferencial é:
+
+```bash
+python -m pip install pyarrow huggingface_hub
+python scripts/fetch_and_audit_dou.py --output reports/dou-source-audit.json
+```
+
+O executor baixa somente o Parquet da revisão fixada em `23d9aef6ab7744ae76ef3af222ec82ec5cc66772`, verifica tamanho, SHA-256 e quantidade de linhas, processa em lotes e mantém o Parquet e JSONL temporário em uma pasta temporária que é removida ao final.
+
+Também existe o notebook [HARUNEXA — auditoria inicial do DOU no Colab](../notebooks/harunexa_dou_source_audit.ipynb) e o workflow manual [dou-source-audit.yml](../.github/workflows/dou-source-audit.yml). No GitHub, abra **Actions → HARUNEXA DOU source audit → Run workflow**. O workflow guarda apenas o relatório sem texto como artefato por 14 dias; não publica o Parquet ou JSONL bruto.
+
 ## Interpretação
 
 - `candidate_for_human_review`: passou apenas pelas checagens automáticas básicas. Ainda exige PDF oficial, confirmação de que é ato oficial e revisão humana de direitos, privacidade e qualidade.
