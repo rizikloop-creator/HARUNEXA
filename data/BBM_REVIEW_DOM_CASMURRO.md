@@ -77,3 +77,18 @@ Fonte examinada: PDF oficial aberto a partir do registro BBM/USP acima. O visual
 - Justificativa e evidências:
 
 **Não preencher automaticamente training_permission=yes ou decision=approve.**
+
+
+## Complemento da documentação institucional da própria BBM
+
+Foi localizada a descrição do exemplar no catálogo ilustrado institucional *Primeiras Edições de Machado de Assis na Biblioteca Brasiliana Guita e José Mindlin* (Publicações BBM, 2022), na seção de Dom Casmurro, p. 185 da publicação (PDF institucional, página impressa 185; seção inicia na p. 184).
+
+A BBM identifica o exemplar como M21 01559 e confirma: encadernação em couro azul, cabeça dourada, timbre Marti, ex-libris de Rubens Borba de Moraes; a indicação de reserva de direitos está no verso da folha de anterrosto; a própria descrição institucional diz que a advertência aparece possivelmente em decorrência da então recente lei de direitos autorais de 1898. A mesma descrição informa que a folha de rosto contém a filiação “Machado de Assis, da Academia Brasileira” e data manuscrita a lápis; no final há índice e colofão “Paris. – Tip. Garnier Irmãos, 6, rue des Saints-Pères. 37.10.99”.
+
+Isso resolve a dúvida factual sobre a localização e fornece a interpretação histórica proposta pela própria BBM. **Não equivale a uma declaração de que o aviso não tenha efeito jurídico, nem a uma licença atual de reutilização.** A decisão de direitos para o projeto permanece pendente. A publicação institucional de 2022 tem aviso próprio de direitos autorais; seu texto e suas fotografias não devem ser copiados para o corpus. Usar apenas os metadados e fatos bibliográficos estritamente necessários, com referência à fonte.
+
+Fonte: [BBM, Primeiras Edições de Machado de Assis na BBM, PDF institucional, seção Dom Casmurro, p. 184–185](https://bbm.usp.br/documents/93/PrimeirasEdicoesDeMachadoDeAssisBBM.pdf#page=185).
+
+### Paginação do arquivo digital — pendente
+
+O catálogo institucional confirma a paginação bibliográfica de 404 páginas, mas a visualização digital tem 419 páginas PDF. Ainda é necessário mapear as páginas preliminares, folhas de guarda, índice, colofão e eventuais folhas adicionais para explicar a diferença. Não inferir que 15 páginas sejam todas irrelevantes sem conferir o arquivo completo.
