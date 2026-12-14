@@ -32,7 +32,7 @@ def measure_split(tokenizer: ByteBPETokenizer, texts: list[str]) -> dict:
         "tokens_including_eos": token_count,
         "tokens_per_document": round(token_count / len(texts), 4) if texts else 0,
         "bytes_per_token": round(byte_count / token_count, 4) if token_count else None,
-        "compression_vs_byte_baseline": round(byte_count / token_count, 4) if token_count else None,
+        "compression_vs_byte_baseline": round((byte_count + len(texts)) / token_count, 4) if token_count else None,
         "encode_seconds": round(elapsed, 6),
         "tokens_per_second": round(token_count / elapsed, 3) if elapsed else None,
     }
