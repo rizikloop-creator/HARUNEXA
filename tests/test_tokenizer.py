@@ -23,6 +23,17 @@ class ByteBPETokenizerTests(unittest.TestCase):
         self.assertLess(len(tokenizer.encode(text)), len(encode_text(text)))
         self.assertEqual(tokenizer.decode(tokenizer.encode(text)), text)
 
+    def test_deduplicated_training_preserves_document_weights(self):
+        unique_texts = ["casa coração", "ação e educação", "texto repetido " * 4]
+        weighted_texts = [unique_texts[0]] * 5 + [unique_texts[1]] * 2 + [unique_texts[2]] * 3
+        expanded = ByteBPETokenizer.train(weighted_texts, vocab_size=340, min_frequency=2)
+        deduplicated_equivalent = ByteBPETokenizer.train(
+            unique_texts * 1 + [unique_texts[0]] * 4 + [unique_texts[1]] + [unique_texts[2]] * 2,
+            vocab_size=340,
+            min_frequency=2,
+        )
+        self.assertEqual(expanded.to_dict(), deduplicated_equivalent.to_dict())
+
     def test_training_is_deterministic(self):
         texts = ["casa casinha coração", "casa coração", "ação e educação"] * 3
         first = ByteBPETokenizer.train(texts, vocab_size=300)
