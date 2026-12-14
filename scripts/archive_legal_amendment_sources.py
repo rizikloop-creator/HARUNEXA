@@ -48,10 +48,10 @@ class TextExtractor(HTMLParser):
 
 
 def normalize(text: str) -> str:
-    text = text.replace("\\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"[ \\t\\f\\v]+", " ", text)
-    text = re.sub(r" *\\n *", "\\n", text)
-    text = re.sub(r"\\n{3,}", "\\n\\n", text)
+    text = text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[ \t\f\v]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
@@ -94,13 +94,13 @@ def archive(config: dict, output: Path) -> dict:
             parser.feed(decoded)
             visible = normalize("".join(parser.parts))
             heading = re.search(
-                rf"LEI\\s*N[º°o]\\s*{source['number']:,}".replace(",", r"\\.?"),
+                rf"LEI\s*N[º°o]\s*{source['number']:,}".replace(",", r"\.?"),
                 visible, re.IGNORECASE
             )
             raw_path = output / f"{label}.source.html"
             text_path = output / f"{label}.visible.txt"
             raw_path.write_bytes(raw)
-            text_path.write_text(visible + "\\n", encoding="utf-8")
+            text_path.write_text(visible + "\n", encoding="utf-8")
             entry = {
                 "label": label,
                 "number": source["number"],
@@ -153,7 +153,7 @@ def archive(config: dict, output: Path) -> dict:
         ]
     }
     (output / "source-archive-manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return manifest
 
