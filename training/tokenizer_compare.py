@@ -47,7 +47,7 @@ def compare_vocab_sizes(
     if not train_texts:
         raise ValueError("training split must not be empty")
     if not vocab_sizes or any(size < BASE_VOCAB_SIZE for size in vocab_sizes):
-        raise ValueError(f"all vocabulary sizes must be >= {BASE_VOCAB_SIZE}")
+        raise ValueError(f"all vocabulary sizes must be at least {BASE_VOCAB_SIZE}")
     if len(set(vocab_sizes)) != len(vocab_sizes):
         raise ValueError("vocabulary sizes must be unique")
     if min_frequency < 2:
