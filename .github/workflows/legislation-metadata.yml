@@ -49,7 +49,8 @@ jobs:
         run: |
           python scripts/audit_legislation_pdfs.py \
             --config data/legislation_versions_lei_11340.json \
-            --output-dir reports/lei-11340-pdf
+            --output-dir reports/lei-11340-pdf \
+            --html-dir reports/lei-11340
       - name: Enforce pending-only corpus permissions and complete fetch
         run: |
           python - <<'PY'
@@ -75,6 +76,8 @@ jobs:
           assert pdf_audit["integrity_summary"]["all_document_headings_found"] is True, pdf_audit
           assert pdf_audit["integrity_summary"]["all_enactment_signatures_found"] is True, pdf_audit
           assert pdf_audit["integrity_summary"]["all_permissions_false"] is True, pdf_audit
+          assert len(pdf_audit["cross_format_comparisons"]) == 1, pdf_audit
+          assert pdf_audit["cross_format_comparisons"][0]["token_multiset_jaccard_similarity"] == 1.0, pdf_audit
           print({
               "metadata_records": metadata["records_collected"],
               "version_sources": audit["integrity_summary"]["sources_fetched"],
