@@ -54,5 +54,24 @@ class CausalModelTests(unittest.TestCase):
             model.generate(torch.tensor([[1]]), temperature=0)
 
 
+    def test_evaluation_is_deterministic_and_preserves_model_mode(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+        from training.train import evaluate
+
+        config = ModelConfig(block_size=8, n_layer=1, n_head=1, n_embd=8, dropout=0.2)
+        model = HarunexaGPT(config)
+        train_data = torch.arange(80) % config.vocab_size
+        valid_data = torch.arange(90) % config.vocab_size
+        first = evaluate(model, train_data, valid_data, 2, 8, torch.device("cpu"), 4)
+        second = evaluate(model, train_data, valid_data, 2, 8, torch.device("cpu"), 4)
+        self.assertEqual(first, second)
+        self.assertTrue(model.training)
+
+        model.eval()
+        evaluate(model, train_data, valid_data, 2, 8, torch.device("cpu"), 4)
+        self.assertFalse(model.training)
+
+
 if __name__ == "__main__":
     unittest.main()
