@@ -34,7 +34,7 @@ Cada linha representa uma conversa completa e revisada. Exemplo estrutural (cont
 }
 ```
 
-O exemplo acima só demonstra o esquema. Ele não é evidência de licença, revisão ou aprovação. O validador recusa licença diferente de `CC0-1.0` ou `Public-Domain`, qualquer permissão que não seja `yes`, estado diferente de `approved`, idioma diferente de `pt-BR`, registros sem revisor/evidência, conversas fora da alternância user/assistant e duplicatas exatas. Os conjuntos de treino e validação também não podem compartilhar IDs ou conversas idênticas.
+O exemplo acima só demonstra o esquema. Ele não é evidência de licença, revisão ou aprovação. O validador recusa licença diferente de `CC0-1.0` ou `Public-Domain`, qualquer permissão que não seja `yes`, estado diferente de `approved`, idioma diferente de `pt-BR`, registros sem revisor/evidência, conversas fora da alternância user/assistant e duplicatas exatas. Os conjuntos de treino e validação também não podem compartilhar IDs, grupos temáticos/conversas relacionadas ou conversas idênticas.
 
 ## Conteúdo que o conjunto deve cobrir
 
