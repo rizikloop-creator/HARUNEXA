@@ -55,3 +55,14 @@ No commit inicial deste fluxo, os três documentos continuam pending_human_revie
 A extração agora gera métricas por documento: cobertura de páginas com texto, páginas vazias, caracteres totais, média de caracteres por página, caracteres de substituição, caracteres de controle inesperados e páginas duplicadas. Alertas indicam baixa cobertura, extração possivelmente incompleta ou problemas de codificação.
 
 Esses indicadores são triagem automática, não uma certificação de fidelidade. Mesmo quando nenhum alerta é emitido, o manifesto marca requires_human_sample_review=true. Uma pessoa ainda precisa comparar amostras do texto extraído com as páginas correspondentes do PDF, incluindo início, meio, fim e páginas com tabelas, notas ou elementos especiais.
+
+
+## Revisão por amostragem local
+
+Depois de obter um PDF por um processo autorizado, use também o utilitário independente scripts/audit_pdf_samples.py para inspecionar páginas amostradas. Ele não baixa o documento e não altera o registro de direitos nem o corpus.
+
+Exemplo para relatório com nove páginas distribuídas:
+
+    python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/dom-casmurro.json
+
+O guia completo está em [PDF_SAMPLE_AUDIT.md](PDF_SAMPLE_AUDIT.md). A saída serve como triagem técnica e não substitui a revisão humana da edição, dos elementos editoriais, dos direitos ou da fidelidade do texto.
