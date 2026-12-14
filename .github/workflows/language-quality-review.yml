@@ -42,7 +42,7 @@ jobs:
       - name: Download existing BPE-2048 checkpoint artifact
         uses: actions/download-artifact@v4
         with:
-          name: harunexa-machado-bpe2048-context-220-15k
+          name: harunexa-machado-bpe2048-context220-15k
           run-id: 49357861173
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/bpe2048
