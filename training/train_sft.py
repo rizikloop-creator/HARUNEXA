@@ -341,3 +341,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# Private SFT experiment workflow trigger; no training behavior changed.
