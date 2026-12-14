@@ -82,9 +82,12 @@ def build_packet(
             "prompt": left["prompt"],
             "option_A": option_a["text"],
             "option_B": option_b["text"],
-            "scores": {name: None for name in REVIEW_DIMENSIONS},
-            "critical_errors": [],
-            "review_notes": "",
+            "scores_by_option": {
+                "A": {name: None for name in REVIEW_DIMENSIONS},
+                "B": {name: None for name in REVIEW_DIMENSIONS},
+            },
+            "critical_errors_by_option": {"A": [], "B": []},
+            "review_notes_by_option": {"A": "", "B": ""},
             "preference": None,
         })
         answer_key[sample_id] = {
