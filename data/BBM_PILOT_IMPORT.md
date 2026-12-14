@@ -49,3 +49,9 @@ Se o PDF não tiver camada de texto legível, o script interrompe a extração. 
 ## Estado de aprovação
 
 No commit inicial deste fluxo, os três documentos continuam pending_human_review, not_downloaded e not_authorized. Nenhuma linha foi inserida automaticamente no registro de direitos e nenhum arquivo foi baixado.
+
+## Diagnóstico da qualidade da extração
+
+A extração agora gera métricas por documento: cobertura de páginas com texto, páginas vazias, caracteres totais, média de caracteres por página, caracteres de substituição, caracteres de controle inesperados e páginas duplicadas. Alertas indicam baixa cobertura, extração possivelmente incompleta ou problemas de codificação.
+
+Esses indicadores são triagem automática, não uma certificação de fidelidade. Mesmo quando nenhum alerta é emitido, o manifesto marca requires_human_sample_review=true. Uma pessoa ainda precisa comparar amostras do texto extraído com as páginas correspondentes do PDF, incluindo início, meio, fim e páginas com tabelas, notas ou elementos especiais.
