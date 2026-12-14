@@ -17,7 +17,7 @@ A auditoria inicial contém 104 ocorrências em 64 documentos (62 no treino, 2 n
 | **Pendente após este lote** | **41** | **59** | fac-símile ainda não conferido em 41 documentos |
 | **Total** | — | **104** | contagem integral preservada |
 
-A tabela é uma atualização de progresso, não uma aprovação de correção.
+A linha de 42 documentos/63 ocorrências registra a situação imediatamente antes deste lote; o novo caso de 1 documento/4 ocorrências é um subconjunto dessa linha, não uma fonte adicional. A tabela é uma atualização de progresso, não uma aprovação de correção.
 
 ## Lote visual conferido: Memórias Póstumas de Brás Cubas, capítulo XIV
 
@@ -43,7 +43,7 @@ A impressão mostra as duas ocorrências de «linda Marcella», uma na página 5
 
 - Esaú e Jacó/XLI continua em HOLD. O contexto visual disponível não permite decidir com segurança se existe sinal de fechamento na posição correspondente.
 - Os 40 casos previamente examinados continuam sem a segunda revisão humana independente registrada. Não substituir essa exigência por uma releitura do mesmo assistente.
-- Os 59 casos restantes (41 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em cinco há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
+- Os 59 casos restantes (41 documentos) ainda precisam ser mapeados para a página exata e confrontados com a imagem impressa. O CSV de evidências fornece offsets e contextos curtos; em 37 desses documentos não há URL direta de página DjVu no campo source_urls. Em quatro dos 41 documentos restantes há candidatos de páginas DjVu, que também precisam ser abertos e alinhados à ocorrência exata.
 
 ## Direitos — resultado da verificação disponível
 
