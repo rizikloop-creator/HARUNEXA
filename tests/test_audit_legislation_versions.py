@@ -14,7 +14,7 @@ from scripts.audit_legislation_versions import (
 class TestLegislationVersionAudit(unittest.TestCase):
     def test_visible_text_excludes_scripts_and_navigation(self):
         parser = VisibleTextParser()
-        parser.feed("<html><nav>menu</nav><main><p>Art. 1º texto</p><script>secret</script></main></html>")
+        parser.feed("<html><nav><div>menu</div></nav><main><p>Art. 1º texto</p><script>secret</script></main></html>")
         self.assertIn("Art. 1º texto", parser.text())
         self.assertNotIn("menu", parser.text())
         self.assertNotIn("secret", parser.text())
