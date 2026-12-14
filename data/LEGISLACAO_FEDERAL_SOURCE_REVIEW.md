@@ -85,3 +85,21 @@ Consulte também [DOU_SOURCE_REVIEW.md](DOU_SOURCE_REVIEW.md) e [dou_audit.md](.
 **Status: CANDIDATA PARA AUDITORIA CONTROLADA; NÃO APROVADA PARA TREINO.** Não baixar em massa, não criar allowlist, não gerar embeddings e não iniciar treinamento com base apenas na disponibilidade dos portais ou no art. 8º, IV.
 
 Próximo passo: construir uma amostra documental pequena de atos normativos oficiais, comparar os textos entre REFLEGIS/Planalto e DOU, registrar versão e proveniência e executar revisão de privacidade e integridade. Só registros que passem por todos os gates poderão avançar.
+
+
+## 8. Conector de metadados — implementação inicial (13/12/2026)
+
+Foi adicionado um extrator de metadados JSON-LD, sem texto integral:
+- `scripts/harvest_legislation_metadata.py`
+- `tests/test_harvest_legislation_metadata.py`
+- `data/legislation_metadata_urls.txt` (uma única página de norma para piloto)
+- `.github/workflows/legislation-metadata.yml` (execução manual; testes + coleta + artefato)
+- `data/LEGISLATION_METADATA_CONNECTOR.md` (procedimento e limites)
+
+A página institucional do projeto LexML informa que o Senado publica metadados das normas federais em JSON-LD Schema.org/Legislation e orienta localizar o bloco `application/ld+json` no código-fonte da página. A página identificada para o piloto é a Lei nº 11.340/2006, URN `urn:lex:br:federal:lei:2006-08-07;11340`. O registro público mostra a publicação original no DOU e links separados para texto atualizado no Planalto, publicação original na Câmara e publicação original no Senado. Isso permite comparar versões sem tratar a página de descoberta como texto oficial definitivo.
+
+**Limite atual:** o extrator e os testes foram gravados no repositório, mas a coleta ao vivo e a execução dos testes em GitHub Actions ainda não foram confirmadas. O workflow está preparado para execução manual; não declarar sucesso até haver um run concluído e o artefato ser inspecionado.
+
+O SIGEN tem serviços oficiais documentados para pesquisa e detalhamento por URN/código/tipo-número-ano. O Swagger do serviço de pesquisa foi localizado, mas seu esquema OpenAPI não ficou legível nesta auditoria; por isso, o conector ainda não faz chamadas SIGEN. O SRU do LexML também permanece desligado até que o endpoint e a resposta XML sejam verificados de ponta a ponta. Não usar HTTP 200 isoladamente como prova de resposta válida.
+
+Todos os metadados gerados ficam com `training_allowed=false`, `embedding_allowed=false` e `rag_allowed=false`. Nenhum texto legal é obtido por esse script.
