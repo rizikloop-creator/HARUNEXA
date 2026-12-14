@@ -150,8 +150,26 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             replacement_count = decoded.count("\ufffd")
             control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
             mojibake_count = len(re.findall(r"Ã.|Â.|â€|ï¿½", text))
+            senado_metadata = None
+            if item.get("source_portal") == "Senado Federal":
+                heading = re.search(
+                    r"LEI\s*N[º°o]\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
+                    page_text,
+                    re.IGNORECASE,
+                )
+                norm_id_match = re.search(r"/norma/(\d+)", final_url)
+                if heading and norm_id_match:
+                    senado_metadata = {
+                        "source_portal": "Senado Federal",
+                        "source_url": final_url,
+                        "norm_id": norm_id_match.group(1),
+                        "title": normalize_text(heading.group(0)),
+                        "legislation_date": "2006-08-07",
+                        "extraction_method": "official_publication_page_heading",
+                    }
             entries.append({
                 "label": label,
+                "senado_metadata": senado_metadata,
                 "version_kind": item["version_kind"],
                 "source_url": item["url"],
                 "final_url": final_url,
@@ -207,6 +225,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "act_identifier": config.get("act_identifier"),
         "entries": entries,
+        "senado_metadata_records": [x["senado_metadata"] for x in entries if x.get("senado_metadata")],
         "errors": errors,
         "exact_normalized_text_duplicate_groups": duplicate_groups,
         "pairwise_version_comparisons": pairwise_comparisons,
@@ -242,6 +261,7 @@ def main():
         "sources_failed": report["integrity_summary"]["sources_failed"],
         "duplicate_groups": len(report["exact_normalized_text_duplicate_groups"]),
         "comparisons": report["pairwise_version_comparisons"],
+        "senado_metadata_records": report["senado_metadata_records"],
         "all_permissions_false": report["integrity_summary"]["all_permissions_false"],
         "report": str(report_path),
     }))
