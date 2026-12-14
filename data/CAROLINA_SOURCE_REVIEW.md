@@ -4,7 +4,22 @@
 **Versão de referência:** v2.0.1 (Bea), conforme o cartão atual do Hugging Face  
 **Decisão:** **candidata prioritária para triagem por documento; nenhum texto autorizado para treinamento neste registro.**
 
-## 1. Por que esta fonte foi priorizada
+#
+## 0. Divergência de versão e licença do cabeçalho — bloqueio adicional
+
+A página oficial de download da USP, consultada em 13/12/2026, ainda identifica a versão 1.3 Ada como a versão disponibilizada e informa última atualização em 26/11/2024. Já o cartão do Hugging Face identifica 2.0.1 Bea como versão atual. Não foi encontrada, nesta auditoria, uma confirmação institucional que explique essa diferença. **Não fixar uma versão de treinamento nem misturar metadados entre releases até a equipe Carolina confirmar qual artefato é canônico e como obter a versão indicada.**
+
+Há também diferença explícita entre os termos publicados: a página de termos da USP diz que o cabeçalho do corpus está sob CC BY-NC-SA 4.0; o cartão HF atual identifica os cabeçalhos sob CC BY 4.0. Os textos continuam com múltiplas licenças por origem, em ambos os casos. Essa divergência deve ser resolvida por escrito antes de redistribuir, publicar ou incluir cabeçalhos/metadados em artefatos do treinamento. A allowlist HARUNEXA não é ampliada por esta leitura.
+
+O cartão HF descreve o Corpus Carolina como compilado para fins acadêmicos, especificamente análise linguística e computacional. Isso não é interpretado aqui como proibição automática de treino de modelos nem como autorização automática: é outro ponto a esclarecer com a equipe, sobretudo para pré-treinamento de um modelo próprio e eventual distribuição de checkpoints.
+
+Fontes primárias verificadas:
+- USP — versão 1.3, termos e licença dos cabeçalhos: https://sites.usp.br/corpuscarolina/corpus/
+- Hugging Face — versão 2.0.1, taxonomias, estrutura, licença declarada dos cabeçalhos e finalidade acadêmica: https://huggingface.co/datasets/carolina-c4ai/corpus-carolina
+
+**Decisão operacional reforçada:** nenhum item Carolina passa do estado de candidato enquanto versão, termos do cabeçalho e uso pretendido não estiverem esclarecidos; e cada texto ainda exige revisão independente de sua própria licença e fonte.
+
+# 1. Por que esta fonte foi priorizada
 
 O Corpus Carolina é mantido por equipe da USP/C4AI e reúne português brasileiro contemporâneo, com textos de diferentes tipologias e metadados de procedência. O cartão do dataset identifica as taxonomias dat, jud, leg, pub, soc, uni e wik. Na versão indicada como atual pelo cartão, aparecem 2.108.999 instâncias; a categoria pub tem 26 instâncias e cerca de 4,5 MB. Os arquivos contêm duas informações distintas: text e meta, sendo esta última um cabeçalho XML TEI.
 
