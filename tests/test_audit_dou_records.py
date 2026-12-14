@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.audit_dou_records import audit_records, text_flags
+from scripts.audit_dou_records import audit_records, official_inlabs_url, text_flags
 
 
 def dou_row(**overrides):
@@ -64,6 +64,20 @@ class TestDouRecordAudit(unittest.TestCase):
         self.assertEqual(report["records"][0]["review_status"], "hold_review_required")
         self.assertIn("email", report["records"][0]["flags"])
         self.assertIn("formatted_cpf", report["records"][0]["flags"])
+
+    def test_official_legacy_http_viewer_url_is_allowed(self):
+        self.assertTrue(official_inlabs_url(
+            "http://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=29/12/2025"
+        ))
+        self.assertFalse(official_inlabs_url("http://example.org/file.pdf"))
+        self.assertFalse(official_inlabs_url("https://pesquisa.in.gov.br.evil.test/file.pdf"))
+
+    def test_identifica_is_used_when_titulo_is_blank(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dou.jsonl"
+            path.write_text(json.dumps(dou_row(titulo="")) + "\\n", encoding="utf-8")
+            report = audit_records(path)
+        self.assertEqual(report["records"][0]["title"], "Portaria GM/MDIC No 353, DE 26 DE DEZEMBRO DE 2025")
 
     def test_nonofficial_pdf_url_is_held(self):
         with tempfile.TemporaryDirectory() as folder:
