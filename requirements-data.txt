@@ -1,2 +1,3 @@
-# Optional dataset ingestion dependency.
+# Optional dataset ingestion and PDF text extraction dependencies.
 datasets>=3.0
+pypdf>=5.0
