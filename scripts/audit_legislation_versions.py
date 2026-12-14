@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from collections import Counter
 import json
 import re
 import sys
@@ -217,12 +218,20 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             right_tokens = set(re.findall(r"\w+", right_text.lower(), re.UNICODE))
             token_union = left_tokens | right_tokens
             token_jaccard = len(left_tokens & right_tokens) / len(token_union) if token_union else 1.0
+            left_token_counts = Counter(re.findall(r"\w+", left_text.lower(), re.UNICODE))
+            right_token_counts = Counter(re.findall(r"\w+", right_text.lower(), re.UNICODE))
+            token_intersection_count = sum((left_token_counts & right_token_counts).values())
+            token_union_count = sum((left_token_counts | right_token_counts).values())
+            token_multiset_jaccard = token_intersection_count / token_union_count if token_union_count else 1.0
             pairwise_comparisons.append({
                 "left": left["label"],
                 "right": right["label"],
                 "exact_normalized_text_match": left["normalized_text_sha256"] == right["normalized_text_sha256"],
                 "line_set_jaccard_similarity": round(line_jaccard, 6),
                 "token_set_jaccard_similarity": round(token_jaccard, 6),
+                "token_multiset_jaccard_similarity": round(token_multiset_jaccard, 6),
+                "shared_token_occurrences": token_intersection_count,
+                "token_union_occurrences": token_union_count,
                 "left_line_count": len(left_lines),
                 "right_line_count": len(right_lines),
                 "left_only_line_count": len(set(left_lines) - set(right_lines)),
