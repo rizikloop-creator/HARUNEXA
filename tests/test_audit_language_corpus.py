@@ -42,8 +42,21 @@ class LanguageCorpusAuditTests(unittest.TestCase):
                     "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
                     encoding="utf-8",
                 )
+            # Add a form-feed control character to one train document.
+            train_rows = rows["train"]
+            train_rows[0]["text"] += "\\f"
+            paths["train"].write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in train_rows),
+                encoding="utf-8",
+            )
             report = audit_corpus(paths, review_samples_per_split=1)
             self.assertEqual(report["total_documents"], 3)
+            train_summary = report["splits"]["train"]
+            self.assertEqual(train_summary["control_codepoint_counts"], {"U+000C <not named>": 1})
+            candidates = report["flagged_manual_review_candidates"]
+            self.assertEqual(len(candidates), 1)
+            self.assertIn("control_characters", candidates[0]["flags"])
+            self.assertIn("U+000C <not named>", candidates[0]["control_codepoints"])
             self.assertEqual(report["cross_split_exact_duplicate_content_count"], 1)
             self.assertEqual(len(report["manual_review_candidates"]), 3)
             self.assertEqual(report["decision"], "manual_language_and_source_review_required")
