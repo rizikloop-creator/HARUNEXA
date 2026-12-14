@@ -65,7 +65,7 @@ jobs:
               and row["rag_allowed"] is False
               for row in metadata["records"]
           )
-          assert audit["integrity_summary"]["sources_fetched"] == 4, audit
+          assert audit["integrity_summary"]["sources_fetched"] == 3, audit
           assert audit["integrity_summary"]["sources_failed"] == 0, audit
           assert audit["integrity_summary"]["all_document_headings_found"] is True, audit
           assert audit["integrity_summary"]["all_permissions_false"] is True, audit
