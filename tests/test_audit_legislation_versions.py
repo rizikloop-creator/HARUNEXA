@@ -3,6 +3,7 @@ import unittest
 from scripts.audit_legislation_versions import (
     VisibleTextParser,
     extract_act_text,
+    article_identifiers,
     extract_senado_metadata,
     allowed_url,
     normalize_text,
@@ -67,6 +68,12 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertFalse(end_found)
         self.assertIn("Art. 1º texto", act)
 
+
+    def test_article_identifiers_include_inline_articles_and_suffix_articles(self):
+        original = "Art. 42. Texto\\n(NR) Art. 43. Texto\\n(NR) Art. 45. Texto\\nArt. 46. Fim"
+        current = "Art. 10-A. Novo\\nArt. 12-B. Novo\\nArt. 46. Fim"
+        self.assertEqual(article_identifiers(original), ["42", "43", "45", "46"])
+        self.assertEqual(article_identifiers(current), ["10-A", "12-B", "46"])
 
     def test_extracts_senado_norm_metadata_from_official_publication(self):
         page = "LEI Nº 11.340, DE 7 DE AGOSTO DE 2006\nArt. 1º"
