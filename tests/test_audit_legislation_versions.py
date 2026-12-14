@@ -46,6 +46,21 @@ class TestLegislationVersionAudit(unittest.TestCase):
         self.assertNotIn("Menu", act)
         self.assertNotIn("Rodapé", act)
 
+    def test_repeated_page_title_does_not_pollute_act_extraction(self):
+        page = (
+            "LEI Nº 11.340, DE 7 DE AGOSTO DE 2006 - Publicação Original - Portal Câmara\\n"
+            "Legislação Informatizada\\nVeja também: Texto Atualizado\\n"
+            "LEI Nº 11.340, DE 7 DE AGOSTO DE 2006\\n"
+            "Cria mecanismos legais.\\nArt. 1º texto\\n"
+            "Brasília, 7 de agosto de 2006\\nRodapé"
+        )
+        act, start_found, end_found = extract_act_text(page)
+        self.assertTrue(start_found)
+        self.assertTrue(end_found)
+        self.assertTrue(act.startswith("LEI Nº 11.340, DE 7 DE AGOSTO DE 2006\\n"))
+        self.assertNotIn("Publicação Original", act)
+        self.assertNotIn("Veja também", act)
+
     def test_missing_signature_is_flagged(self):
         act, start_found, end_found = extract_act_text("LEI Nº 11.340, DE 7 DE AGOSTO DE 2006 Art. 1º texto")
         self.assertTrue(start_found)
