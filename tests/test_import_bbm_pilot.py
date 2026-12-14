@@ -145,6 +145,10 @@ class DownloadSafetyTests(unittest.TestCase):
         from scripts.import_bbm_pilot import download_pdf
 
         class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
             headers = {}
             def geturl(self):
                 return "https://example.com/redirected.pdf"
@@ -163,6 +167,10 @@ class DownloadSafetyTests(unittest.TestCase):
         from scripts.import_bbm_pilot import download_pdf
 
         class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
             headers = {}
             def geturl(self):
                 return "https://digital.bbm.usp.br/sample.pdf"
@@ -181,6 +189,10 @@ class DownloadSafetyTests(unittest.TestCase):
         from scripts.import_bbm_pilot import download_pdf
 
         class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
             headers = {}
             def geturl(self):
                 return "https://digital.bbm.usp.br/sample.pdf"
