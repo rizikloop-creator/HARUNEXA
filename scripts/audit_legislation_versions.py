@@ -113,6 +113,25 @@ def extract_act_text(page_text: str) -> tuple[str, bool, bool]:
     return normalize_text(tail), True, False
 
 
+def extract_senado_metadata(page_text: str, source_url: str) -> dict | None:
+    heading = re.search(
+        r"LEI\s*N[º°o]\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
+        page_text,
+        re.IGNORECASE,
+    )
+    norm_id_match = re.search(r"/norma/(\d+)", source_url)
+    if not heading or not norm_id_match:
+        return None
+    return {
+        "source_portal": "Senado Federal",
+        "source_url": source_url,
+        "norm_id": norm_id_match.group(1),
+        "title": normalize_text(heading.group(0)),
+        "legislation_date": "2006-08-07",
+        "extraction_method": "official_publication_page_heading",
+    }
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -150,23 +169,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             replacement_count = decoded.count("\ufffd")
             control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
             mojibake_count = len(re.findall(r"Ã.|Â.|â€|ï¿½", text))
-            senado_metadata = None
-            if item.get("source_portal") == "Senado Federal":
-                heading = re.search(
-                    r"LEI\s*N[º°o]\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
-                    page_text,
-                    re.IGNORECASE,
-                )
-                norm_id_match = re.search(r"/norma/(\d+)", final_url)
-                if heading and norm_id_match:
-                    senado_metadata = {
-                        "source_portal": "Senado Federal",
-                        "source_url": final_url,
-                        "norm_id": norm_id_match.group(1),
-                        "title": normalize_text(heading.group(0)),
-                        "legislation_date": "2006-08-07",
-                        "extraction_method": "official_publication_page_heading",
-                    }
+            senado_metadata = extract_senado_metadata(page_text, final_url) if item.get("source_portal") == "Senado Federal" else None
             entries.append({
                 "label": label,
                 "senado_metadata": senado_metadata,
