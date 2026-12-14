@@ -137,7 +137,6 @@ def audit_pdf(
 
     return {
         "source_pdf": pdf_path.name,
-        "source_path": str(pdf_path),
         "file_size_bytes": pdf_path.stat().st_size,
         "page_count": page_count,
         "sampled_page_numbers": [index + 1 for index in sample_indexes],
