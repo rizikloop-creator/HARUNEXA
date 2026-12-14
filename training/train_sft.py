@@ -131,6 +131,10 @@ def assert_disjoint_splits(train: list[dict[str, Any]], valid: list[dict[str, An
     valid_ids = {row["id"] for row in valid}
     if train_ids & valid_ids:
         raise ValueError("train/validation ID leakage detected")
+    train_groups = {row["group_id"] for row in train}
+    valid_groups = {row["group_id"] for row in valid}
+    if train_groups & valid_groups:
+        raise ValueError("conversation group leakage between train and validation")
     train_text = {json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":")) for row in train}
     valid_text = {json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":")) for row in valid}
     if train_text & valid_text:
