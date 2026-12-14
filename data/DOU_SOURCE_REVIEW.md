@@ -49,6 +49,32 @@ Este recorte tem valor como **complemento formal/jurídico-administrativo**. Nã
 A avaliação pt-BR de 30 tarefas continua congelada e fora do treinamento.
 
 
+
+## 7. Resultado da auditoria real do snapshot fixado
+
+**Execução:** GitHub Actions, run [49191069316](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49191069316), commit do pipeline `9ff3bc08e6ff7826dba4d627686fe99c55f3d6d8`. O workflow terminou com sucesso.
+
+Verificações de integridade:
+- Parquet: 30.169.798 bytes.
+- SHA-256: `44faec35a011fd9eab3aee68e4668dcdd7641bc4dfe76eb7305fac17ffe8d607` (correspondente ao snapshot fixado).
+- Linhas esperadas e auditadas: 20.124.
+- Erros de JSON: 0.
+- IDs `id_materia` duplicados: 0.
+- Caracteres do corpo examinados em memória: 75.633.413.
+- Hosts dos PDFs: todos os 20.124 links usam `pesquisa.in.gov.br`.
+
+Resultado da triagem automática:
+- 18.718 `candidate_for_human_review`: passaram nas verificações básicas do auditor, mas **não estão aprovados**.
+- 1.406 `hold_review_required`: precisam de revisão específica.
+- 1.339 registros têm ao menos um sinalizador heurístico de privacidade/conteúdo. Os tipos de sinalizador foram: 1.201 ocorrências de termos associados a contexto sensível, 120 telefones, 32 CPFs formatados e 0 e-mails detectados. Os grupos se sobrepõem; não somar as categorias para obter total de registros.
+- 88 registros não têm o identificador curto `identifica`; 21 deles também têm sinalizador de privacidade, resultando em 1.406 registros retidos no total.
+
+O sinalizador de contexto sensível pode produzir falsos positivos. Telefones e CPFs formatados são indícios que precisam ser conferidos; não se declarou que todos sejam dados pessoais válidos. A busca por regex também não detecta todos os nomes ou dados sensíveis.
+
+**Permissão:** 0 registros aprovados. Todas as 20.124 linhas permanecem com `training_allowed=false` e `embedding_allowed=false`. A categoria `candidate_for_human_review` significa somente que não foram encontrados os bloqueios automáticos acima; ainda é necessário abrir a fonte oficial, confirmar que a matéria é o próprio ato oficial, verificar material de terceiros, privacidade, qualidade e fazer revisão humana.
+
+O relatório sem o corpo das matérias foi guardado como artifact do Actions por 14 dias. O Parquet/JSONL bruto permaneceu em diretório temporário e não foi adicionado ao Git.
+
 ## 6. Ferramentas de auditoria preparadas
 
 - `scripts/audit_dou_records.py`: varre um JSONL exportado, detecta sinalizadores de privacidade/qualidade e problemas de origem sem gravar o corpo das matérias no relatório.
