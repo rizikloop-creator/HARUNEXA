@@ -60,3 +60,16 @@ The current scripts/validate_rights_registry.py intentionally has a conservative
 Continue with targeted, per-document evidence collection. Keep the 57 GB archive out of the workflow; use the catalogue and individually selected PDF URLs, with size and request limits. Populate data/rights_registry.template.tsv only after review of primary evidence. Until a row passes the registry validator, it is not an approved training or embedding source.
 
 **Current result:** BC-TEXTO is a promising source to investigate, but the audited sample contains zero approved records. No BC-TEXTO content has been added to the training corpus or RAG index.
+
+
+## 5. Existing document inventory converted to a per-file review queue — 14/12/2026
+
+A separate export, `bc_texto_author_inventory_snapshot.csv`, contains 188 author groups and 585 distinct PDF filenames. The declared group counts sum to 585. Nine groups have a mismatch between the number of title candidates and filenames; in the other 179 groups the counts match, but the one-to-one association by order has not been independently verified. The queue therefore leaves `work_title` blank, records an `author_group_id`, and preserves candidate titles in a separate group index. It does not silently assign titles to files.
+
+Another separate export, `bc_texto_20_file_download_attempts_snapshot.csv`, records 20 attempts, all with HTTP 404 at the tested route `/bc-texto/obras/{filename}`. All 20 filenames are present in the inventory. This proves failure of that attempted route, not permanent unavailability at the source; the other 565 files were not tested in this 20-file snapshot.
+
+Do not merge these 20 attempts with the 50-record sample described in section 2. They are distinct audit snapshots, and no record-level manifest was supplied to reconcile them.
+
+The preserved inputs are packaged in `data/bc_texto_source_snapshots.zip`; `scripts/build_bc_texto_review_queue.py` generates one TSV row per file, a separate group-title index, and a summary report. The general GitHub Actions test workflow produces the queue as artifact `harunexa-bc-texto-document-review-queue`.
+
+All 585 files remain pending individual review; per-file licences are not verified; `training_allowed=false`, `embedding_allowed=false`, and `rag_allowed=false`. The queue does not download PDFs, extract text, create embeddings, populate RAG, or authorize training.

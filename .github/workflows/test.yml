@@ -27,3 +27,35 @@ jobs:
       - run: python -m compileall -q scripts training tests
       - run: python scripts/validate_legal_device_registry.py
       - run: python -m unittest discover -s tests -v
+      - name: Build BC-TEXTO per-file review queue
+        run: |
+          python -m zipfile -e data/bc_texto_source_snapshots.zip data
+          python scripts/build_bc_texto_review_queue.py \
+            --inventory data/bc_texto_author_inventory_snapshot.csv \
+            --attempts data/bc_texto_20_file_download_attempts_snapshot.csv \
+            --output reports/bc-texto-review-queue/document-review-queue.tsv \
+            --group-index reports/bc-texto-review-queue/author-group-index.tsv \
+            --summary reports/bc-texto-review-queue/summary.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("reports/bc-texto-review-queue/summary.json").read_text(encoding="utf-8"))
+          assert report["author_groups"] == 188, report
+          assert report["documents"] == 585, report
+          assert report["unique_filenames"] == 585, report
+          assert report["author_groups_with_ambiguous_title_file_mapping"] == 9, report
+          assert report["attempts_in_separate_20_file_snapshot"] == 20, report
+          assert report["http_404_attempts"] == 20, report
+          assert report["all_permissions_false"] is True, report
+          assert report["errors"] == [], report
+          PY
+      - name: Upload BC-TEXTO review queue
+        uses: actions/upload-artifact@v7
+        with:
+          name: harunexa-bc-texto-document-review-queue
+          path: |
+            reports/bc-texto-review-queue/document-review-queue.tsv
+            reports/bc-texto-review-queue/author-group-index.tsv
+            reports/bc-texto-review-queue/summary.json
+          if-no-files-found: error
+          retention-days: 90
