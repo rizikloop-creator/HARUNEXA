@@ -19,6 +19,9 @@ FIELDS = (
     "license",
     "license_evidence_url",
     "training_permission",
+    "commercial_use_permission",
+    "checkpoint_distribution_permission",
+    "attribution_obligations",
     "decision",
     "reviewed_at",
     "reviewer",
@@ -63,6 +66,12 @@ def validate_row(row: dict[str, str], line_number: int) -> list[str]:
         errors.append(f"line {line_number}: license is not on the importer's permitted list")
     if row["training_permission"] != "yes":
         errors.append(f"line {line_number}: explicit training permission is required")
+    if row["commercial_use_permission"] != "yes":
+        errors.append(f"line {line_number}: explicit commercial-use permission is required")
+    if row["checkpoint_distribution_permission"] != "yes":
+        errors.append(f"line {line_number}: explicit checkpoint-distribution permission is required")
+    if len(row["attribution_obligations"].strip()) < 10:
+        errors.append(f"line {line_number}: attribution_obligations must document the applicable attribution duties or why none apply")
     if row["decision"] != "approve":
         errors.append(f"line {line_number}: decision is not approve")
     try:
