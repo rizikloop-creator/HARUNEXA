@@ -48,6 +48,12 @@ Este arquivo é uma triagem técnica, não uma autorização jurídica. Nenhuma 
 O importador está em `scripts/import_hf_books.py`. Ele mantém todos os segmentos do mesmo arquivo na mesma divisão para evitar vazamento entre treino e validação. Não criar allowlist até verificar a obra e sua tradução na fonte oficial. Não usar a licença do conjunto como prova isolada.
 
 
+
+
+### Conector de metadados legislativos
+
+Foi adicionado um piloto metadata-only para páginas oficiais com JSON-LD Schema.org/Legislation. Ele coleta metadados de uma única página por URL explicitamente allowlisted, sem texto integral, e mantém todas as permissões de RAG/embeddings/treino desativadas. Consulte [LEGISLATION_METADATA_CONNECTOR.md](LEGISLATION_METADATA_CONNECTOR.md) e [LEGISLACAO_FEDERAL_SOURCE_REVIEW.md](LEGISLACAO_FEDERAL_SOURCE_REVIEW.md). A execução real do workflow ainda precisa ser confirmada; não considerar a fonte aprovada.
+
 ## Verificação atualizada das fontes (13/12/2026)
 
 - **Common Voice:** a documentação oficial informa que, a partir da versão 23.0, os datasets são obtidos pelo Mozilla Data Collective. O catálogo atualmente apresenta *Common Voice Scripted Speech 27.0 - Portuguese* (locale `pt`, tarefa ASR) sob CC0-1.0. O idioma `pt` não deve ser rotulado automaticamente como português brasileiro; mantenha o locale e a versão originais nos metadados. A licença CC0 do conjunto não elimina a obrigação de respeitar os termos do serviço e a regra de não tentar identificar participantes.
