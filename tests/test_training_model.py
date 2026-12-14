@@ -34,7 +34,7 @@ class CausalModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one-dimensional"):
             sample_batch(data.reshape(1, -1), 2, block_size, torch.device("cpu"))
         with self.assertRaisesRegex(ValueError, "block_size"):
-            sample_batch(data[:block_size + 1], 2, block_size, torch.device("cpu"))
+            sample_batch(data[:block_size], 2, block_size, torch.device("cpu"))
         with self.assertRaisesRegex(ValueError, "positive"):
             sample_batch(data, 0, block_size, torch.device("cpu"))
 
