@@ -130,3 +130,16 @@ Exemplo de registro individual consultado: `O caminho da porta`, Machado de Assi
 - Revisão HARUNEXA: [MEC_LIVROS_SOURCE_REVIEW.md](MEC_LIVROS_SOURCE_REVIEW.md)
 
 **Estado:** candidato prioritário; 0 livros aprovados pela HARUNEXA; nenhum texto extraído ou usado em treino.
+
+
+### Project Gutenberg — textos literários em português (13–14/12/2026)
+
+Candidata complementar para obras literárias originais. O catálogo fornece texto simples/UTF-8 e fichas bibliográficas, mas o rótulo de domínio público consultado refere-se aos EUA. A licença manda usuários fora dos EUA verificar a lei local e informa que a transcrição pode incluir modernização ortográfica/edição. Pela regra geral do art. 41 da Lei 9.610/1998 (70 anos a partir de 1º de janeiro seguinte à morte), os textos originais de Machado de Assis (1908), Aluísio Azevedo (1913), Lima Barreto (1922) e José de Alencar (1877) ultrapassaram o prazo no Brasil. Isso não libera automaticamente biografias, prefácios, notas, imagens, traduções, edições recentes ou texto editorial embutido.
+
+Foram localizados para inspeção individual: Memórias póstumas de Brás Cubas (#54829), Quincas Borba (#55682), Dom Casmurro (#55752), O Cortiço (#69187), Triste Fim de Policarpo Quaresma (#67535) e Iracema (#67740). O Cortiço tem divergência entre a data no resumo e a ficha da edição-base; Iracema inclui notícia biográfica e requer separar esse material. Nada foi extraído ou aprovado.
+
+- Licença: https://www.gutenberg.org/policy/license
+- Termos: https://www.gutenberg.org/policy/terms_of_use.html
+- Revisão HARUNEXA: [PROJECT_GUTENBERG_SOURCE_REVIEW.md](PROJECT_GUTENBERG_SOURCE_REVIEW.md)
+
+**Estado:** 0 eBooks aprovados; qualquer uso depende de confirmar a lei brasileira, a obra/edição exata, os termos da transcrição e a separação de elementos editoriais.
