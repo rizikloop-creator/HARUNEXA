@@ -20,6 +20,7 @@ def dou_row(**overrides):
         "edition_number": "230",
         "page_number": "1",
         "pdf_url": "https://www.in.gov.br/web/dou/-/decreto-exemplo",
+        "identifica": "Portaria GM/MDIC No 353, DE 26 DE DEZEMBRO DE 2025",
         "titulo": "Decreto de Exemplo",
         "ementa": "Dispõe sobre um assunto de exemplo.",
         "text": "Este é um texto oficial de exemplo, com conteúdo suficiente para análise.",
