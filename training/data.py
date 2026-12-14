@@ -26,8 +26,8 @@ def decode_tokens(tokens: list[int]) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
-def load_token_stream(path: Path) -> list[int]:
-    tokens: list[int] = []
+def load_texts(path: Path) -> list[str]:
+    texts: list[str] = []
     with path.open("r", encoding="utf-8") as stream:
         for line_number, raw in enumerate(stream, start=1):
             if not raw.strip():
@@ -38,7 +38,17 @@ def load_token_stream(path: Path) -> list[int]:
                 raise ValueError(f"invalid JSON on line {line_number}") from exc
             if not isinstance(row, dict) or not isinstance(row.get("text"), str) or not row["text"].strip():
                 raise ValueError(f"missing text on line {line_number}")
-            tokens.extend(encode_text(row["text"].strip()))
-    if not tokens:
+            texts.append(row["text"].strip())
+    if not texts:
         raise ValueError(f"no training text found in {path}")
+    return texts
+
+
+def load_token_stream(path: Path, tokenizer=None) -> list[int]:
+    texts = load_texts(path)
+    if tokenizer is not None:
+        return [token for text in texts for token in tokenizer.encode(text)]
+    tokens: list[int] = []
+    for text in texts:
+        tokens.extend(encode_text(text))
     return tokens
