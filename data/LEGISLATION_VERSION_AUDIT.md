@@ -112,3 +112,14 @@ A extração OCR de um DOU com três colunas mistura o ato com publicidade e col
 **Estrutura de artigos:** o parser encontrou 46 artigos (1–46) na cópia original do Senado e 57 identificadores na consolidação atual, incluindo 11 identificadores alfanuméricos adicionais (`10-A`, `12-A`, `12-B`, `12-C`, `12-D`, `14-A`, `16-A`, `17-A`, `24-A`, `38-A`, `40-A`). Nenhum identificador numérico original ficou ausente no diff textual. Isso é apenas uma diferença estrutural; não atesta vigência. O histórico preliminar de leis modificadoras e decisões está em `LEGISLATION_11340_CHANGELOG_PRELIMINARY.md`.
 
 Todas as permissões do workflow permaneceram false. **Decisão: PENDENTE — NÃO APROVADO.** A revisão de direitos é especialmente necessária porque a própria Biblioteca Digital informa direitos reservados salvo indicação em contrário.
+
+
+## Registro por dispositivo — primeira carga
+
+A estrutura agora é mantida em `data/lei_11340_device_events.jsonl`, sob o contrato `data/LEGAL_DEVICE_REGISTRY.schema.json`. Cada linha é um evento referente a um único dispositivo, com identificador estável, norma modificadora, publicação no DOU, cláusula de vigência, status de veto/revogação, campos SHA-256 separados e permissões bloqueadas.
+
+A carga inicial contém 19 registros de eventos documentados de 2025–2026. Inclui a inclusão do art. 22, § 5º pela Lei 15.125/2025 e sua revogação expressa pela Lei 15.383/2026, além de dispositivos introduzidos/alterados pelas Leis 15.383, 15.411, 15.412, 15.438 e 15.455/2026.
+
+Os campos `source_artifact_sha256`, `prior_device_text_sha256` e `resulting_device_text_sha256` permanecem nulos de propósito: o artefato oficial integral ainda precisa ser arquivado no fluxo automatizado e o texto de cada dispositivo extraído de maneira determinística. Não calcular hashes de paráfrases nem de OCR misto.
+
+O validador `scripts/validate_legal_device_registry.py` é executado em CI e os testes incluem uma leitura do JSONL real do repositório. A situação legal e os direitos de cada artefato continuam pendentes de revisão humana; nenhuma permissão foi liberada.
