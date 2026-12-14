@@ -54,7 +54,7 @@ def download_dataset(destination: Path) -> dict:
     with urllib.request.urlopen(request, timeout=90) as response:
         final_url = response.geturl()
         host = urllib.parse.urlparse(final_url).hostname or ""
-        if host not in ALLOWED_HOSTS and host != "huggingface.co" and not host.endswith(".huggingface.co") and not host.endswith(".xethub.hf.co"):
+        if host not in ALLOWED_HOSTS and host != "huggingface.co" and not host.endswith(".huggingface.co") and not host.endswith(".xethub.hf.co") and not host.endswith(".cdn.hf.co"):
             raise ValueError(f"unexpected dataset download host: {host}")
         with destination.open("wb") as output:
             while True:
