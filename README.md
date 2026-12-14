@@ -9,13 +9,20 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [x] Testes iniciais do núcleo e pipeline de CI.
 - [x] Primeiro pipeline de validação, deduplicação e separação de corpus JSONL.
 - [ ] Auditoria de fontes, licenças, consentimento e privacidade de um corpus real.
-- [x] Tokenizer BPE versionado e baseline causal treinável (ainda sem treino real em corpus aprovado).
+- [x] Tokenizer BPE versionado e baseline causal treinável.
+- [x] Primeiro smoke training concluído do zero com corpus sintético original interno (100 passos; 152.256 parâmetros; checkpoint e avaliação de teste publicados como artefato).
 - [ ] Avaliação linguística pt-BR, factualidade, instruções e robustez.
 - [ ] Memória RAG local com proveniência e referências.
 - [ ] Visão local e transcrição local de áudio.
 - [ ] Integração multimodal com o modelo central.
 
-**Ainda não existe um modelo HARUNEXA treinado ou conectado.** Não afirmar que o modelo foi treinado nem que módulos futuros funcionam até existirem artefatos e resultados reproduzíveis.
+**Estado preciso:** existe um checkpoint experimental treinado do zero exclusivamente com um pequeno corpus sintético original interno (GitHub Actions run 49309925811). Ele valida o pipeline de treinamento, mas não é um modelo conversacional pronto, não foi treinado com os 585 PDFs da Biblioteca Comum nem com o DOU/Corpus Carolina, e ainda não está conectado à interface. Nenhum documento externo foi aprovado para treinamento.
+
+## Primeiro treinamento experimental — 14/12/2026
+
+O workflow [HARUNEXA synthetic smoke training](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49309925811) concluiu com sucesso. Foi criado do zero um modelo causal experimental com 152.256 parâmetros, 2 camadas, largura 64 e tokenizer UTF-8 em 100 passos CPU. O corpus sintético original interno continha 15 documentos de treino, 5 de validação e 3 de teste, separados por documento. A perda de validação caiu de 4,8502 no passo 20 para 3,2608 no passo 100. No teste reservado, 2.050 alvos tiveram entropia cruzada média de 3,2809 bytes e perplexidade de 26,60 bytes.
+
+O artefato `harunexa-synthetic-smoke-training` contém checkpoint, métricas, benchmark e manifesto de proveniência. Este resultado comprova que o ciclo técnico de treinamento e avaliação funciona; não mede capacidade conversacional, factualidade ou qualidade geral. O corpus sintético não substitui o corpus real aprovado. O estado de aprovação de documentos externos continua em zero, e nenhum dos 585 arquivos BC-TEXTO, dos registros DOU ou das três edições BBM foi usado nesse treino.
 
 ## Arquitetura planejada
 1. **HARUNEXA GPT:** modelo causal de linguagem próprio.
