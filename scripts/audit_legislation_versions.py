@@ -145,7 +145,7 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             raw_path = output_dir / f"{label}.source.html"
             text_path = output_dir / f"{label}.extracted.txt"
             raw_path.write_bytes(raw)
-            text_path.write_text(text + "\\n", encoding="utf-8")
+            text_path.write_text(text + "\n", encoding="utf-8")
             normalized_bytes = text.encode("utf-8")
             replacement_count = decoded.count("\ufffd")
             control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
