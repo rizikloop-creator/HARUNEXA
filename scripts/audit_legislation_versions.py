@@ -24,7 +24,6 @@ from urllib.request import Request, urlopen
 ALLOWED_HOSTS = {
     "www2.camara.leg.br",
     "legis.senado.leg.br",
-    "pesquisa.in.gov.br",
 }
 MAX_RESPONSE_BYTES = 4_000_000
 USER_AGENT = "HARUNEXA-LegislationVersionAudit/0.1 (metadata-and-integrity review)"
