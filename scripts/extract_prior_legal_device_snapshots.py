@@ -23,28 +23,28 @@ PRIOR_SOURCES = {
         "file": "lei_15125_2025.visible.txt",
         "source_label": "lei_15125_2025",
         "version_label": None,
-        "anchor": r"^§\\s*5º Nos casos previstos neste artigo,",
+        "anchor": r"^§\s*5º Nos casos previstos neste artigo,",
     },
     "HNX-11340-2026-ART12C-CAPUT-AMEND-015": {
         "directory": "amending",
         "file": "lei_14188_2021.visible.txt",
         "source_label": "lei_14188_2021",
         "version_label": None,
-        "anchor": r'^"?Art\\. 12-C\\.',
+        "anchor": r'^"?Art\. 12-C\.',
     },
     "HNX-11340-2026-ART22-P4-AMEND-016": {
         "directory": "versions",
         "file": "original_camara_2006.extracted.txt",
         "source_label": None,
         "version_label": "original_camara_2006",
-        "anchor": r"^§\\s*4º Aplica-se às hipóteses previstas neste artigo,",
+        "anchor": r"^§\s*4º Aplica-se às hipóteses previstas neste artigo,",
     },
 }
 
 
 def canonicalize(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
-    return text.replace("\\r\\n", "\\n").replace("\\r", "\\n").strip()
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 def strip_publication_wrappers(line: str) -> str:
@@ -52,9 +52,9 @@ def strip_publication_wrappers(line: str) -> str:
     if text.startswith('"') or text.startswith("“"):
         text = text[1:]
     for pattern in (
-        r'["”]\\s*\\(NR\\)(?=\\s*Art\\.\\s*\\d+|$)',
-        r'["”]\\s*Art\\.\\s*\\d+',
-        r'["”]\\s*\\(NR\\).*$', 
+        r'["”]\s*\(NR\)(?=\s*Art\.\s*\d+|$)',
+        r'["”]\s*Art\.\s*\d+',
+        r'["”]\s*\(NR\).*$', 
     ):
         match = re.search(pattern, text)
         if match:
@@ -70,7 +70,7 @@ def extract_line(source_text: str, anchor: str) -> dict:
     matches = []
     offset = 0
     for line_number, raw_line in enumerate(source_text.splitlines(keepends=True), 1):
-        line = raw_line.rstrip("\\r\\n")
+        line = raw_line.rstrip("\r\n")
         if regex.search(line):
             matches.append({
                 "line_number": line_number,
@@ -224,7 +224,7 @@ def main() -> int:
     result = build_report(Path(args.registry), Path(args.amending_sources_dir), Path(args.versions_dir))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         key: result[key] for key in (
             "records_total", "prior_snapshots_extracted", "prior_not_applicable",
