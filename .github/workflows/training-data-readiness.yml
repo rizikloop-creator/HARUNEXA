@@ -1,0 +1,93 @@
+name: HARUNEXA training data readiness audit
+
+on:
+  push:
+    branches:
+      - prep/training-data-readiness
+    paths:
+      - "training/prepare_training_data.py"
+      - "training/import_machado_corpus.py"
+      - "tests/test_prepare_training_data.py"
+      - ".github/workflows/training-data-readiness.yml"
+      - "data/rights_registry.tsv"
+      - "data/rights_registry.template.tsv"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-and-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout data-readiness branch
+        uses: actions/checkout@v4
+        with:
+          ref: prep/training-data-readiness
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run data curation tests
+        run: python -m unittest discover -s tests -p "test_prepare_training_data.py" -v
+
+      - name: Import the pinned Machado candidate corpus
+        run: |
+          python -m training.import_machado_corpus \
+            --output data/machado_assis_candidate \
+            --report outputs/machado-corpus-source-audit.json
+
+      - name: Resolve the document-level rights registry
+        run: |
+          mkdir -p outputs/training-readiness
+          if [ -f data/rights_registry.tsv ]; then
+            cp data/rights_registry.tsv outputs/training-readiness/rights_registry.tsv
+          else
+            cp data/rights_registry.template.tsv outputs/training-readiness/rights_registry.tsv
+          fi
+
+      - name: Prepare derived candidates and enforce all gates
+        run: |
+          python -m training.prepare_training_data \
+            --data-dir data/machado_assis_candidate \
+            --rights-registry outputs/training-readiness/rights_registry.tsv \
+            --output outputs/training-readiness
+
+      - name: Verify training is not falsely marked ready
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("outputs/training-readiness/readiness-report.json")
+          report = json.loads(p.read_text(encoding="utf-8"))
+          assert report["target_profile"] == "ptbr_assistant"
+          assert report["training_ready_for_ptbr_assistant"] is False, (
+              "The Machado literary corpus must not be marked as a pt-BR assistant corpus."
+          )
+          assert report["eligible_splits"]["train"]["documents"] == 0
+          assert report["eligible_splits"]["validation"]["documents"] == 0
+          assert report["eligible_splits"]["test"]["documents"] == 0
+          assert report["counts"]["held_profile_mismatch"] > 0
+          print(json.dumps({
+              "training_ready": report["training_ready_for_ptbr_assistant"],
+              "input_documents": report["counts"]["input_documents"],
+              "held_rights": report["counts"]["held_rights"],
+              "held_quality": report["counts"]["held_quality"],
+              "held_profile_mismatch": report["counts"]["held_profile_mismatch"],
+              "eligible_documents": report["counts"].get("eligible_documents", 0),
+          }, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload metadata-only readiness reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-training-data-readiness
+          path: |
+            outputs/machado-corpus-source-audit.json
+            outputs/training-readiness/readiness-report.json
+            outputs/training-readiness/review_queue.jsonl
+          if-no-files-found: error
+          retention-days: 14
