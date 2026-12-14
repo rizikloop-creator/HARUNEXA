@@ -1,59 +1,64 @@
 # HARUNEXA — plano de evolução da base de linguagem
 
 **Atualizado:** 14/12/2026  
-**Objetivo:** evoluir o modelo causal próprio com dados rastreáveis, medir a qualidade textual e só depois iniciar treinamento conversacional.
+**Objetivo:** melhorar a qualidade linguística comprovada do modelo causal próprio antes de ampliar vocabulário, contexto ou orçamento de treinamento.
 
 ## Estado comprovado
 
-- Smoke test sintético concluído anteriormente: comprova apenas o funcionamento do pipeline de treino.
-- Piloto literário Machado de Assis concluído em uma primeira configuração: corpus reconstruído com 1.744 documentos, 13.757.074 caracteres e 2.374.758 palavras; 12 registros Gutenberg e 1.732 registros Wikisource; 443 grupos de obra; separação por obra em 1.583 treino, 89 validação e 72 teste.
-- Esse piloto de referência foi treinado por 5.000 passos com Transformer causal de 2 camadas, largura 64, 2 cabeças, contexto 128 e tokenizer UTF-8 byte. Melhor perda de validação: 2,0897; perda média no teste: 2,0981; perplexidade por byte no teste: 8,1503.
-- Direitos: a página do dataset declara CC0-1.0 e as fontes subjacentes são apresentadas como domínio público. A revisão humana independente continua pendente; esse piloto não é uma aprovação jurídica para uso comercial nem distribuição de pesos.
+- O piloto literário usa 1.744 documentos, 13.757.074 caracteres e 2.374.758 palavras de Machado de Assis; 443 grupos de obra; divisão por obra em 1.583 treino, 89 validação e 72 teste.
+- O experimento BPE-1024, 15.000 passos, contexto 256, 4 camadas, largura 128: bits por byte 1,8907; perplexidade por token 26,0865; checkpoint SHA-256 `a7633f4e78db071cf0531d785339ddab3cd7005f2b3f6ad3b4ae7c3dfcd9d356`.
+- O experimento BPE-2048, 15.000 passos, contexto 220, mesma arquitetura e corpus: bits por byte 1,8507; perplexidade por token 41,5291; checkpoint SHA-256 `3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35`.
+- A perplexidade por token não deve eleger o vencedor entre tokenizadores diferentes. BPE-2048 teve vantagem modesta de aproximadamente 2,1% em bits por byte, mas isso não provou melhor escrita.
+- As amostras de geração já examinadas nos dois checkpoints ainda apresentam palavras deformadas, pseudo-palavras e continuidades incoerentes. A avaliação qualitativa humana formal continua pendente; o conjunto inicial tinha apenas três amostras.
+- O importador do corpus normaliza quebras de linha e remove espaços periféricos, mas preserva a ortografia histórica e o conteúdo original. O conjunto é literatura de Machado de Assis, não um corpus representativo de conversação contemporânea em português brasileiro.
+- Direitos do dataset: o publicador declara CC0-1.0 e identifica as obras como domínio público, mas a revisão humana independente permanece pendente. Não há autorização comercial ou de distribuição de pesos comprovada por este piloto.
 
-## Fase 1 — consolidar e avaliar o modelo literário
+## Fase imediata — medir qualidade linguística antes de novo treinamento
 
-1. Preservar o SHA-256 do corpus e do checkpoint, a versão do catálogo Wikisource, os URLs originais, os grupos de obras e os manifestos.
-2. Treinar a configuração ampliada em execução separada e registrar a configuração que realmente foi salva no melhor checkpoint, não apenas os parâmetros solicitados à linha de comando.
-3. Avaliar o teste somente depois do treino, sem selecionar hiperparâmetros pelo conjunto de teste.
-4. Gerar amostras reproduzíveis com prompts de continuação em português, registrar o seed e revisar manualmente coerência, gramática, continuidade, repetição e contaminação/cópia de trechos.
-5. Comparar amostras e métricas com a configuração de referência. Não aprovar um aumento de modelo se a validação/teste piorar ou a geração colapsar.
+O próximo teste é exclusivamente de avaliação e geração; não retreina nem altera os dois checkpoints.
 
-**Critério de saída:** checkpoint, proveniência, métricas em obras não vistas e amostras qualitativas arquivados; limitações explicitadas.
+1. Reutilizar os checkpoints existentes BPE-1024 e BPE-2048.
+2. Selecionar 20 prompts de 20 obras distintas do conjunto de teste reservado; usar os mesmos prompts e seeds nos dois candidatos.
+3. Comparar três condições de amostragem: conservadora (temperatura 0,65; top-k 20), referência (0,8; top-k 50) e exploratória (0,95; top-k 80).
+4. Ajustar o máximo de tokens de saída para aproximar o orçamento em bytes entre os tokenizadores. Isso é uma aproximação, não equivalência exata.
+5. Gerar pacotes pareados com ordem A/B aleatória e chave de identificação separada.
+6. Revisar, sem corrigir os textos, ortografia, gramática, coerência local, coesão, naturalidade, repetição/degeneração e fidelidade ao prompt. Registrar preferência A/B/empate e erros críticos.
 
-## Fase 2 — melhorar representação e contexto
+**Critério de saída:** revisão humana preenchida para as 20 duplas em cada condição. Estatísticas automáticas servem apenas como sinais auxiliares; não aprovam português natural.
 
-1. Comparar o tokenizer UTF-8 byte atual com uma implementação BPE rápida e reproduzível em português.
-2. Medir taxa de compressão em tokens, tempo de treinamento, tamanho do vocabulário, perda de validação e qualidade da geração. Treinar o tokenizer somente com o split de treino.
-3. Aumentar o contexto gradualmente (por exemplo, 256 e depois 512 tokens) e medir custo de memória/tempo; não aumentar vários fatores ao mesmo tempo.
-4. Fazer uma matriz de experimentos com seeds e orçamento fixos para distinguir ganhos reais de variação aleatória.
-5. Manter o checkpoint byte-level como baseline reproduzível.
+## Como decidir após a revisão
 
-**Critério de saída:** tokenizer/contexto alternativos vencem o baseline em métricas e inspeção de amostras, sem vazamento entre splits.
+- Se a configuração conservadora reduzir erros de repetição sem destruir coerência, ajustar a amostragem do gerador; isso melhora a apresentação, não os conhecimentos internos do modelo.
+- Se nenhuma condição produzir texto aceitável, não mascarar o problema com parâmetros de geração. Auditar a qualidade linguística do corpus e as limitações de capacidade/contexto do modelo.
+- Separar explicitamente erros de ortografia histórica, erros linguísticos, artefatos de extração e falhas próprias do modelo. Não modernizar automaticamente textos históricos, pois isso pode alterar a fonte.
+- Não iniciar outro treino de 15k/30k passos nem ampliar vocabulário até existir uma hipótese linguística verificável e um benchmark capaz de medir seu efeito.
 
-## Fase 3 — escalar o pré-treinamento
+## Fase seguinte — adequar os dados ao português brasileiro pretendido
 
-- Só após as fases anteriores, aumentar passos/épocas e capacidade do Transformer de forma medida.
-- Adicionar scheduler de learning rate, warmup, checkpoint “best” e “last”, clipping, métricas por intervalo e parada segura.
-- Registrar tokens efetivamente processados, duração, uso de CPU/GPU, hash do corpus, hash dos arquivos de treino/validação/teste e configuração completa.
-- Separar validação e teste por obra; nunca dividir capítulos da mesma obra entre splits.
+A continuação literária de Machado é útil para estudar modelagem de linguagem histórica, mas não basta para formar um assistente geral em português brasileiro atual.
 
-**Critério de saída:** ganhos consistentes em mais de um seed e sem divergência/overfitting.
+1. Construir uma lista de fontes contemporâneas de português brasileiro e verificar licença, titularidade, termos de uso, privacidade e proveniência documento a documento.
+2. Não misturar automaticamente dados literários históricos, legislação, conteúdo web e diálogos. Cada domínio precisa de política e avaliação próprias.
+3. Só incluir materiais aprovados para o uso pretendido; manter os itens pendentes em HOLD.
+4. Criar divisões independentes por documento/obra e um benchmark humano de português brasileiro atual, com textos e tarefas reservados.
+5. Auditar ortografia, gramática, pontuação, duplicação, ruído de OCR/HTML, caracteres inválidos e distribuição de tamanho. Triagens automáticas nunca substituem a revisão humana.
 
-## Fase 4 — capacidade conversacional própria
+**Critério de saída:** corpus linguístico com proveniência e direitos documentados, amostras humanas aprovadas e conjunto de teste independente.
 
-Pré-treinamento literário não ensina automaticamente o modelo a obedecer instruções, dialogar, usar ferramentas ou responder fatos. Essa fase será um treino distinto:
+## Fase posterior — treinamento e capacidade conversacional própria
 
-1. Criar um corpus de instruções e respostas em português com conteúdo original ou licença comprovada para o uso pretendido.
-2. Registrar proveniência, direitos e política de privacidade por documento.
-3. Fazer supervised fine-tuning em pares de instrução/resposta, preservando uma divisão independente para avaliação.
-4. Medir seguimento de instruções, respostas úteis, consistência de turnos, recusa segura, factualidade e alucinações.
-5. Integrar busca/RAG, memória e ferramentas como módulos separados, com avaliações próprias; não atribuir a esses módulos capacidades que o modelo não demonstrou.
+Pré-treinamento literário não ensina automaticamente a obedecer instruções, dialogar, usar ferramentas ou responder fatos. Depois de resolver a qualidade e os direitos dos dados:
 
-**Critério de saída:** avaliação conversacional consistente e reproduzível. Só então considerar disponibilizar um assistente de uso geral.
+1. Fazer primeiro um experimento pequeno e controlado de adaptação linguística em dados autorizados, preservando o checkpoint original.
+2. Comparar antes/depois nos mesmos testes linguísticos, incluindo regressões em continuação literária.
+3. Só depois criar um corpus separado de instruções e respostas em português, com conteúdo original ou licença comprovada, para supervised fine-tuning.
+4. Avaliar seguimento de instruções, consistência de turnos, utilidade, factualidade, calibração e segurança em benchmarks independentes.
+5. Integrar busca/RAG, memória e ferramentas como módulos separados, com avaliações próprias.
 
-## Regra de integridade
+## Regras de integridade
 
-- Smoke test, piloto literário, pré-treinamento geral e ajuste conversacional são etapas diferentes.
-- Perplexidade baixa ou texto com aparência literária não demonstram raciocínio, conhecimento factual amplo ou seguimento de instruções.
-- Não mudar estados de direitos para aprovado sem revisão humana e evidência suficiente.
-- Não publicar pesos derivados para uso comercial enquanto as condições de direitos relevantes não estiverem resolvidas.
+- Não confundir redução de loss, compressão do tokenizer, naturalidade literária e capacidade conversacional.
+- Não comparar perplexidade por token entre tokenizadores diferentes como se fosse a mesma escala.
+- Não declarar revisão humana concluída sem registros preenchidos.
+- Não aprovar direitos sem evidência suficiente nem incluir em treinamento documentos em HOLD.
+- Preservar os checkpoints e suas proveniências; novos experimentos devem ser versionados e reproduzíveis.
