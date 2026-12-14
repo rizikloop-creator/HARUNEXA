@@ -45,6 +45,18 @@ class TestCarolinaMetadataAudit(unittest.TestCase):
         self.assertEqual(result["review_status"], "candidate_for_human_rights_review")
         self.assertFalse(result["training_allowed"])
 
+    def test_negated_public_domain_claim_is_not_accepted(self):
+        result = classify_metadata(tei(
+            "https://example.org/original-record",
+            "Não é domínio público",
+        ))
+        self.assertEqual(result["license"], "unknown")
+        self.assertEqual(result["review_status"], "hold_license_not_on_current_allowlist")
+
+    def test_non_https_source_url_is_held(self):
+        result = classify_metadata(tei(source_url="http://example.org/work"))
+        self.assertEqual(result["review_status"], "hold_incomplete_provenance")
+
     def test_restricted_availability_is_held(self):
         result = classify_metadata(tei(availability="restricted"))
         self.assertEqual(result["review_status"], "hold_access_not_confirmed_free")
