@@ -18,6 +18,26 @@ class CausalModelTests(unittest.TestCase):
         loss.backward()
         self.assertTrue(any(parameter.grad is not None for parameter in model.parameters()))
 
+    def test_sample_batch_includes_last_valid_window_and_validates_input(self):
+        import torch
+        from training.train import sample_batch
+
+        block_size = 8
+        data = torch.arange(103)
+        torch.manual_seed(7)
+        x, y = sample_batch(data, 2048, block_size, torch.device("cpu"))
+        self.assertEqual(tuple(x.shape), (2048, block_size))
+        self.assertEqual(tuple(y.shape), (2048, block_size))
+        self.assertEqual(int(x[:, 0].max()), data.numel() - block_size - 1)
+        self.assertTrue(torch.equal(y, x + 1))
+
+        with self.assertRaisesRegex(ValueError, "one-dimensional"):
+            sample_batch(data.reshape(1, -1), 2, block_size, torch.device("cpu"))
+        with self.assertRaisesRegex(ValueError, "block_size"):
+            sample_batch(data[:block_size + 1], 2, block_size, torch.device("cpu"))
+        with self.assertRaisesRegex(ValueError, "positive"):
+            sample_batch(data, 0, block_size, torch.device("cpu"))
+
     def test_future_tokens_do_not_change_past_logits(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
