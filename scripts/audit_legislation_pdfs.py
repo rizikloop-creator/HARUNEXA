@@ -124,17 +124,30 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
             full_text = "\n".join(pages_text)
             act_text, start_found, end_found = extract_act_text(full_text)
             source_path = output_dir / f"{label}.source.pdf"
-            text_path = output_dir / f"{label}.act.txt"
             source_path.write_bytes(raw)
-            text_path.write_text(act_text + "\n", encoding="utf-8")
-            writer = PdfWriter()
-            start_page = next((i for i, page in enumerate(pages_text) if re.search(r"LEI\s*N[º°o]", page, re.I)), None)
+            is_ocr_source = extraction_info["method"] == "tesseract_ocr"
+            start_page = next((i for i, page in enumerate(pages_text) if re.search(r"LEI\s*N[º°o]?\s*[-–.]?\s*11\.340", page, re.I)), None)
             end_page = next((i for i, page in enumerate(pages_text) if re.search(r"Bras[ií]lia,\s*7\s*de\s*agosto\s*de\s*2006", page, re.I)), None)
-            if start_page is not None and end_page is not None and end_page >= start_page:
-                for page in reader.pages[start_page:end_page + 1]:
-                    writer.add_page(page)
-                with (output_dir / f"{label}.act_pages.pdf").open("wb") as output:
-                    writer.write(output)
+            if is_ocr_source:
+                # The DOU scan has a three-column layout. OCR interleaves the
+                # statute with ads and colophon; keep this as source evidence,
+                # never label it as clean act-only text.
+                (output_dir / f"{label}.ocr.txt").write_text(full_text + "\n", encoding="utf-8")
+                act_text = ""
+                privacy_text = full_text
+                privacy_scope = "all_source_pages_including_editorial_and_adjacent_publication_content"
+                act_text_isolated = False
+            else:
+                (output_dir / f"{label}.act.txt").write_text(act_text + "\n", encoding="utf-8")
+                privacy_text = act_text
+                privacy_scope = "isolated_act_text"
+                act_text_isolated = True
+                writer = PdfWriter()
+                if start_page is not None and end_page is not None and end_page >= start_page:
+                    for page in reader.pages[start_page:end_page + 1]:
+                        writer.add_page(page)
+                    with (output_dir / f"{label}.act_pages.pdf").open("wb") as output:
+                        writer.write(output)
             entries.append({
                 "label": label,
                 "version_kind": item["version_kind"],
@@ -146,20 +159,24 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
                 "source_bytes": len(raw),
                 "source_sha256": sha256(raw),
                 "page_count": len(reader.pages),
-                "act_text_characters": len(act_text),
-                "act_text_sha256": sha256(act_text.encode("utf-8")),
+                "act_text_isolated": act_text_isolated,
+                "act_text_characters": len(act_text) if act_text_isolated else None,
+                "act_text_sha256": sha256(act_text.encode("utf-8")) if act_text_isolated else None,
+                "ocr_text_characters": len(full_text) if is_ocr_source else None,
+                "ocr_text_sha256": sha256(full_text.encode("utf-8")) if is_ocr_source else None,
                 "document_start_found": start_found,
                 "document_end_found": end_found,
                 "start_page_zero_based": start_page,
                 "end_page_zero_based": end_page,
-                "act_pages_pdf_created": start_page is not None and end_page is not None and end_page >= start_page,
-                "replacement_character_count": act_text.count("\ufffd"),
-                "control_character_count": sum(1 for c in act_text if ord(c) < 32 and c not in "\n\t"),
+                "act_pages_pdf_created": act_text_isolated and start_page is not None and end_page is not None and end_page >= start_page,
+                "replacement_character_count": (full_text if is_ocr_source else act_text).count("\ufffd"),
+                "control_character_count": sum(1 for c in (full_text if is_ocr_source else act_text) if ord(c) < 32 and c not in "\n\t"),
+                "privacy_scan_scope": privacy_scope,
                 "privacy_signals": {
-                    "cpf_like": len(re.findall(r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?!\d)", act_text)),
-                    "cnpj_like": len(re.findall(r"(?<!\d)\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}(?!\d)", act_text)),
-                    "email_like": len(re.findall(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", act_text)),
-                    "phone_like": len(re.findall(r"(?<!\d)(?:\+?55[ .-]?)?(?:\(?\d{2}\)?[ .-]?)?9?\d{4}[ .-]?\d{4}(?!\d)", act_text)),
+                    "cpf_like": len(re.findall(r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?!\d)", privacy_text)),
+                    "cnpj_like": len(re.findall(r"(?<!\d)\d{2}[. ]?\d{3}[ /]?\d{4}[- ]?\d{2}(?!\d)", privacy_text)),
+                    "email_like": len(re.findall(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", privacy_text)),
+                    "phone_like": len(re.findall(r"(?<!\d)(?:\+?55[ .-]?)?(?:\(?\d{2}\)?[ .-]?)?9?\d{4}[ .-]?\d{4}(?!\d)", privacy_text)),
                 },
                 "training_allowed": False,
                 "embedding_allowed": False,
@@ -170,6 +187,8 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
     pairs = []
     for i, left in enumerate(entries):
         for right in entries[i + 1:]:
+            if not left.get("act_text_isolated") or not right.get("act_text_isolated"):
+                continue
             a = (output_dir / f"{left['label']}.act.txt").read_text(encoding="utf-8").strip()
             b = (output_dir / f"{right['label']}.act.txt").read_text(encoding="utf-8").strip()
             at = re.findall(r"\w+", a.lower(), re.UNICODE)
@@ -191,7 +210,7 @@ def audit(config: dict, output_dir: Path, html_dir: Path | None = None) -> dict:
         }
         for entry in entries:
             html_label = html_labels_by_pdf.get(entry["label"])
-            if not html_label:
+            if not html_label or not entry.get("act_text_isolated"):
                 continue
             html_path = html_dir / f"{html_label}.extracted.txt"
             if html_path.exists():
