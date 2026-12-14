@@ -1,3 +1,4 @@
+# Versioned C1 review evidence exporter; triggered by source review workflow.
 """Export only short contexts around C1 control characters for human source review."""
 from __future__ import annotations
 import argparse, csv, hashlib, json, unicodedata
