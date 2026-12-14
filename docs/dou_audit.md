@@ -33,6 +33,12 @@ O executor baixa somente o Parquet da revisão fixada em `23d9aef6ab7744ae76ef3a
 
 Também existe o notebook [HARUNEXA — auditoria inicial do DOU no Colab](../notebooks/harunexa_dou_source_audit.ipynb) e o workflow manual [dou-source-audit.yml](../.github/workflows/dou-source-audit.yml). No GitHub, abra **Actions → HARUNEXA DOU source audit → Run workflow**. O workflow guarda apenas o relatório sem texto como artefato por 14 dias; não publica o Parquet ou JSONL bruto.
 
+## Campos e URLs da fonte
+
+O esquema fixado tem `identifica` e `titulo`; `titulo` pode estar vazio. O auditor exige `identifica` e usa `titulo` quando preenchido, com fallback para `identifica`. Não trate ausência de `titulo` isoladamente como falha do registro.
+
+Os PDFs/visualizadores nesta versão usam links legados `http://pesquisa.in.gov.br/...`. O validador aceita HTTP somente para o host exato `pesquisa.in.gov.br` e HTTPS para hosts sob `in.gov.br`; isso é validação de formato/domínio declarado, não confirmação de que o documento foi obtido ou conferido. A conferência do PDF oficial permanece uma etapa humana.
+
 ## Interpretação
 
 - `candidate_for_human_review`: passou apenas pelas checagens automáticas básicas. Ainda exige PDF oficial, confirmação de que é ato oficial e revisão humana de direitos, privacidade e qualidade.
