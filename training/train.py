@@ -36,16 +36,27 @@ def sample_batch(data: torch.Tensor, batch_size: int, block_size: int, device: t
 
 @torch.no_grad()
 def evaluate(model, train_data, valid_data, batch_size, block_size, device, batches):
+    """Evaluate fixed, evenly spaced windows so metrics are comparable between steps."""
+    was_training = model.training
     model.eval()
     scores = {}
-    for name, data in (("train", train_data), ("validation", valid_data)):
-        losses = []
-        for _ in range(batches):
-            x, y = sample_batch(data, batch_size, block_size, device)
-            _, loss = model(x, y)
-            losses.append(float(loss.item()))
-        scores[name] = sum(losses) / len(losses)
-    model.train()
+    try:
+        for name, data in (("train", train_data), ("validation", valid_data)):
+            max_start = data.numel() - block_size - 1
+            if max_start < 0:
+                raise ValueError(f"{name} data is shorter than block_size + 2 tokens")
+            count = min(batches, max_start + 1)
+            starts = torch.linspace(0, max_start, steps=count).round().long().tolist()
+            losses = []
+            offsets = torch.arange(block_size)
+            for start in starts:
+                x = data[start + offsets].unsqueeze(0).to(device)
+                y = data[start + offsets + 1].unsqueeze(0).to(device)
+                _, loss = model(x, y)
+                losses.append(float(loss.item()))
+            scores[name] = sum(losses) / len(losses)
+    finally:
+        model.train(was_training)
     return scores
 
 
