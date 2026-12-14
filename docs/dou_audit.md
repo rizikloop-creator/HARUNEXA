@@ -18,7 +18,7 @@ python scripts/audit_dou_records.py \
   --output reports/dou-candidate-audit.json
 ```
 
-O relatório guarda SHA-256 da entrada, contagens por status, tipo e categoria, domínios dos PDFs, identificadores de matéria/artigo e sinalizadores. **O corpo das matérias nunca é escrito no relatório.** A ferramenta procura e-mails, telefones, CPF formatado, termos de contexto sensível, caractere de substituição, problemas de origem, duplicatas e divergência de contagem de caracteres.
+O relatório guarda SHA-256 da entrada, contagens por status, tipo e categoria, domínios dos PDFs, identificadores de matéria/artigo e sinalizadores. **O corpo das matérias nunca é escrito no relatório.** A ferramenta procura e-mails, telefones, CPF formatado e termos de contexto sensível; verifica caracteres quebrados, mojibake, caracteres de controle, textos muito curtos, contagens divergentes de caracteres/palavras e duplicatas de texto normalizado. Também resume distribuições de tamanho sem revelar o conteúdo.
 
 ## Execução reproduzível do snapshot fixado
 
