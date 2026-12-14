@@ -48,16 +48,19 @@ def validate(a):
     priorm={x["record_id"]:x for x in pr["entries"]}
     expected=set(reg)
     for name,ids in (("extração posterior",set(post)),("manifesto posterior",set(postm)),
-                     ("manifesto histórico",set(priorm)),("snapshots históricos persistidos",set(prior_saved))):
+                     ("manifesto histórico",set(priorm))):
         if ids!=expected: errors.append(f"{name}: IDs divergentes; faltam={sorted(expected-ids)} extras={sorted(ids-expected)}")
+    expected_saved={rid for rid,row in priorm.items() if row.get("prior_text_status")=="prior_snapshot_extracted"}
+    if set(prior_saved)!=expected_saved: errors.append(f"snapshots históricos persistidos: IDs divergentes; faltam={sorted(expected_saved-set(prior_saved))} extras={sorted(set(prior_saved)-expected_saved)}")
     counts={"records":len(reg),"post_verified":0,"prior_verified":0,"prior_not_applicable":0,"repeal_markers_verified":0}
     for rid,r in reg.items():
         permissions(r.get("permissions",{}),rid+" registro",errors)
         h=r.get("hashes",{}); e=r.get("event",{}); typ=e.get("event_type")
         x=post.get(rid); m=postm.get(rid); q=priorm.get(rid); saved=prior_saved.get(rid)
-        if not all((x,m,q,saved)): continue
+        if not all((x,m,q)): continue
+        saved=prior_saved.get(rid)
         permissions(x,rid+" texto posterior",errors); permissions(m,rid+" manifesto posterior",errors)
-        permissions(q,rid+" manifesto anterior",errors); permissions(saved,rid+" snapshot salvo",errors)
+        permissions(q,rid+" manifesto anterior",errors); if saved is not None: permissions(saved,rid+" snapshot salvo",errors)
         text=x.get("device_text")
         if x.get("extraction_status")!="exact_source_line_extracted" or m.get("extraction_status")!="exact_source_line_extracted":
             errors.append(f"{rid}: extração posterior incompleta")
@@ -80,7 +83,7 @@ def validate(a):
         status=q.get("prior_text_status")
         if status=="device_absent_before_event":
             counts["prior_not_applicable"]+=1
-            if typ!="addition" or saved.get("prior_text_status")!=status or saved.get("prior_device_text") is not None or saved.get("prior_device_text_sha256") is not None or h.get("prior_device_text_sha256") is not None:
+            if typ!="addition" or saved is not None or h.get("prior_device_text_sha256") is not None:
                 errors.append(f"{rid}: ausência histórica de inclusão inconsistente")
         elif status=="prior_snapshot_extracted":
             t=q.get("prior_device_text"); src=q.get("prior_source") or {}
@@ -89,13 +92,13 @@ def validate(a):
                 actual=sha(t)
                 for label,value in (("manifesto",q.get("prior_device_text_sha256")),("proveniência",src.get("extracted_text_sha256")),("arquivo persistido",saved.get("prior_device_text_sha256")),("registro principal",h.get("prior_device_text_sha256"))):
                     if value!=actual: errors.append(f"{rid}: SHA anterior diverge ({label})")
-                if saved.get("prior_device_text")!=t or saved.get("prior_source")!=src: errors.append(f"{rid}: snapshot/proveniência persistidos divergem")
+                if saved is None or saved.get("prior_device_text")!=t or saved.get("prior_source")!=src: errors.append(f"{rid}: snapshot/proveniência persistidos divergem")
                 source_path=(a.amending_sources if src.get("source_file","").endswith(".visible.txt") else a.versions_sources)/src.get("source_file","")
                 check_offsets(source_path,src.get("source_line_number"),src.get("source_char_start"),src.get("source_char_end"),src.get("source_line"),rid+" anterior",errors)
                 counts["prior_verified"]+=1
         else:
             errors.append(f"{rid}: estado histórico pendente ou inválido ({status})")
-        if saved.get("training_allowed") is not False or saved.get("embedding_allowed") is not False or saved.get("rag_allowed") is not False: errors.append(f"{rid}: permissões do snapshot não estão bloqueadas")
+        if saved is not None and any(saved.get(k) is not False for k in PERMISSIONS): errors.append(f"{rid}: permissões do snapshot não estão bloqueadas")
     if pm.get("records_failed")!=0 or pm.get("records_extracted")!=len(reg): errors.append("manifesto posterior relata falhas/contagem divergente")
     if pr.get("records_failed")!=0 or pr.get("prior_snapshots_pending")!=0 or pr.get("records_total")!=len(reg): errors.append("manifesto histórico relata falhas/pendências/contagem divergente")
     if pm.get("all_permissions_false") is not True or pr.get("all_permissions_false") is not True: errors.append("manifestos não confirmam permissões bloqueadas")
