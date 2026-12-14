@@ -1,0 +1,44 @@
+# HARUNEXA — shortlist do primeiro corpus-piloto
+
+**Data da pesquisa:** 2026-12-13  
+**Estado:** shortlist documental; nenhum arquivo foi baixado ou aprovado para treinamento nesta etapa.
+
+## Critério de seleção
+
+- Obra original em português, sem tradutor indicado.
+- Registro de edição identificável em repositório institucional.
+- Campo de direitos do item explicitamente marcado como domínio público.
+- Fonte e evidência de direitos acessíveis por HTTPS.
+- Começar com três obras, não com um corpus de dezenas de gigabytes.
+- Manter revisão humana individual antes de qualquer ingestão.
+
+A Lei brasileira 9.610/1998, art. 41, estabelece proteção patrimonial por 70 anos contados de 1º de janeiro do ano seguinte ao falecimento do autor. O catálogo da Biblioteca Brasiliana Guita e José Mindlin (USP) identifica Machado de Assis (1839–1908) e marca os registros abaixo como “Domínio Público”. Isso fornece uma base documental forte para a triagem, mas não substitui a revisão final da edição/arquivo e o preenchimento do registro de direitos pela pessoa responsável.
+
+## Obras candidatas
+
+| Obra / edição | Registro institucional | Direitos no registro | Estado HARUNEXA |
+|---|---|---|---|
+| Dom Casmurro, edição Garnier, 1899 | https://digital.bbm.usp.br/handle/bbm/4828 | Domínio Público | pending_human_review |
+| Memórias póstumas de Brás Cubas, Typographia Nacional, 1881 | https://digital.bbm.usp.br/handle/bbm/4826?locale=pt_BR | Domínio público | pending_human_review |
+| Quincas Borba, B. L. Garnier, 1891 | https://digital.bbm.usp.br/handle/bbm/5251 | Domínio público | pending_human_review |
+
+Os três registros indicam Machado de Assis como autor e não apresentam tradutor, pois são obras originais em português. Os metadados também identificam a edição e a instituição custodiante. Não usar outras edições, transcrições modernas ou prefácios sem uma revisão própria.
+
+## Fontes legais e institucionais
+
+- Lei 9.610/1998, art. 41: https://www.gov.br/propriedade-intelectual/pt-br/legislacao/direitos-autorais/legislacao-nacional/lei-9610.pdf
+- Orientações da Biblioteca Nacional sobre reutilização e atribuição: https://bndigital.bn.gov.br/orientacoes-de-uso-de-arquivos-digitais/
+- Dom Casmurro — metadados BBM/USP: https://digital.bbm.usp.br/handle/bbm/4828
+- Memórias póstumas — metadados BBM/USP: https://digital.bbm.usp.br/handle/bbm/4826?locale=pt_BR
+- Quincas Borba — metadados BBM/USP: https://digital.bbm.usp.br/handle/bbm/5251
+
+## Limites e decisão
+
+O status “Domínio Público” exibido no catálogo é evidência por item, não uma autorização genérica para qualquer arquivo que use o mesmo título. Antes de importar:
+1. abrir o PDF específico e confirmar que corresponde à edição catalogada;
+2. verificar que o arquivo não inclui introdução, notas, ilustrações ou material editorial protegido que será ingerido junto;
+3. registrar a fonte e a evidência no arquivo data/rights_registry.tsv;
+4. um revisor humano deve confirmar training_permission=yes, decision=approve e preencher identificação apropriada e data;
+5. só então executar scripts/validate_rights_registry.py e a preparação de corpus.
+
+A HARUNEXA não deve preencher a aprovação em nome do revisor. Por isso, esta shortlist não cria allowlist, não cria JSONL de treino e não autoriza o download automático. O piloto recomendado é limitado a estas três edições, após a revisão, com extração de texto e inspeção de amostras. Separar treino/validação/teste por obra, nunca por trecho aleatório da mesma obra.
