@@ -79,3 +79,12 @@ Foi identificado e corrigido um falso positivo do detector de mojibake que conta
 A etapa seguinte adicionou coleta dos PDFs oficiais: edição original do DOU pela Imprensa Nacional e PDF consolidado da Câmara. O resultado dessa coleta ainda depende da execução do workflow atualizado. A edição do DOU é um PDF da edição oficial completa; o pipeline guarda a origem e deriva páginas que abrangem o ato, mas o texto de saída é isolado entre o cabeçalho e a assinatura.
 
 **Decisão permanece PENDENTE — NÃO APROVADO.** Nenhum dos arquivos HTML/PDF foi incorporado ao RAG, aos embeddings ou ao treinamento. A ausência de sinais nos padrões automatizados não substitui revisão humana de privacidade, integridade, versão e direitos.
+
+
+## PDF consolidado e verificação cruzada
+
+A execução final do workflow obteve o PDF oficial consolidado da Câmara (16 páginas), com SHA-256 do arquivo e do texto do ato registrados em `data/LEGISLATION_11340_HASH_MANIFEST.tsv`. A extração encontrou o cabeçalho e a assinatura, sem caracteres de substituição/controle ou sinais heurísticos de CPF/CNPJ/e-mail/telefone. A comparação do texto consolidado HTML com o PDF obteve Jaccard de multiconjunto de palavras 1.0, embora os textos normalizados não sejam idênticos devido à apresentação e quebras de linha.
+
+O PDF original do DOU ainda não foi obtido: o host legado da Imprensa Nacional falhou por DNS e o visualizador dinâmico não forneceu texto bruto extraível. A publicação original continua sustentada pelas páginas oficiais da Câmara e do Senado e pela referência bibliográfica ao DOU, mas não declaramos que o PDF original foi coletado.
+
+**Estado: PENDENTE — NÃO APROVADO.** Os três registros HTML e o PDF consolidado mantêm treino, embeddings e RAG desativados.
