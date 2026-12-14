@@ -72,6 +72,7 @@ Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental]
 
 Antes de treinar, consulte:
 - [Revisão legal/técnica do Corpus Carolina](data/CAROLINA_SOURCE_REVIEW.md). Há divergência de versão e licença do cabeçalho; nenhum item aprovado.
+- [Revisão do MEC Livros](data/MEC_LIVROS_SOURCE_REVIEW.md). Seção pública de domínio público e política de acervo com critérios jurídicos/editoriais; nenhum livro aprovado ainda.
 - [Revisão do recorte Diário Oficial da União](data/DOU_SOURCE_REVIEW.md). A fonte declara CC0 e tem base promissora para atos oficiais, mas requer auditoria de privacidade e revisão humana.
 - [Auditoria do DOU no Google Colab](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_dou_source_audit.ipynb). Baixa somente um Parquet de 30 MB fixado por commit e SHA-256, gera relatório sem copiar o texto e não autoriza treino.
 - [Auditoria manual pelo GitHub Actions](https://github.com/rizikloop-creator/HARUNEXA/actions/workflows/dou-source-audit.yml): use **Run workflow** para gerar o relatório sem texto; o workflow não é executado em cada push.
