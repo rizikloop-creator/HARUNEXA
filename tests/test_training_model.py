@@ -73,5 +73,28 @@ class CausalModelTests(unittest.TestCase):
         self.assertFalse(model.training)
 
 
+    def test_benchmark_scores_every_target_deterministically(self):
+        import torch
+        from training.benchmark import benchmark
+        from training.model import HarunexaGPT, ModelConfig
+
+        model = HarunexaGPT(ModelConfig(block_size=8, n_layer=1, n_head=1, n_embd=8, dropout=0.2))
+        tokens = torch.arange(25) % 257
+        first = benchmark(model, tokens, torch.device("cpu"))
+        second = benchmark(model, tokens, torch.device("cpu"))
+        self.assertEqual(first["targets_scored"], 24)
+        self.assertEqual(first["mean_byte_cross_entropy"], second["mean_byte_cross_entropy"])
+        self.assertTrue(model.training)
+
+    def test_benchmark_rejects_too_short_stream(self):
+        import torch
+        from training.benchmark import benchmark
+        from training.model import HarunexaGPT, ModelConfig
+
+        model = HarunexaGPT(ModelConfig(block_size=8, n_layer=1, n_head=1, n_embd=8, dropout=0.0))
+        with self.assertRaisesRegex(ValueError, "at least two"):
+            benchmark(model, torch.tensor([1]), torch.device("cpu"))
+
+
 if __name__ == "__main__":
     unittest.main()
