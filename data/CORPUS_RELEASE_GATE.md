@@ -63,3 +63,9 @@ Ajustar o caminho de entrada ao artefato real do importador; não criar um arqui
 **Treinamento autorizado nesta etapa: não.**
 
 A próxima ação é revisão documental humana e resolução de direitos por arquivo. Não baixar o arquivo de 57 GB, não fazer download em massa, não alterar os snapshots e não converter status pendente/HOLD em aprovação automática.
+
+## Atualização — primeiro smoke training (14/12/2026)
+
+O workflow [HARUNEXA synthetic smoke training](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49309925811) concluiu com sucesso. Foi treinado do zero um modelo experimental de 152.256 parâmetros em 100 passos CPU, usando somente um corpus sintético original interno (15 documentos de treino, 5 de validação e 3 de teste), separado por documento. O benchmark reservado avaliou 2.050 alvos: entropia cruzada média de 3,2809 bytes e perplexidade de 26,60 bytes. O checkpoint e os relatórios estão no artefato `harunexa-synthetic-smoke-training`.
+
+**Esta execução não altera o gate do corpus externo:** documentos BC-TEXTO, DOU, Corpus Carolina, Project Gutenberg, MEC e BBM continuam sem aprovação para treinamento. O smoke corpus só prova a execução técnica do pipeline e não deve ser misturado ao corpus de produção nem usado para alegar capacidade conversacional.
