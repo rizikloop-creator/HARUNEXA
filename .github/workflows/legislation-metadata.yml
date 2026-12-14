@@ -48,7 +48,7 @@ jobs:
           from pathlib import Path
           metadata = json.loads(Path("reports/legislation-metadata.json").read_text(encoding="utf-8"))
           audit = json.loads(Path("reports/lei-11340/version-audit.json").read_text(encoding="utf-8"))
-          assert metadata["records_collected"] >= 1, metadata
+          assert metadata["records_collected"] >= 2, metadata
           assert all(
               row["training_allowed"] is False
               and row["embedding_allowed"] is False
