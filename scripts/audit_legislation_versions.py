@@ -97,6 +97,22 @@ def fetch(url: str, timeout: int = 15) -> tuple[bytes, str, str]:
         return raw, charset, final_url
 
 
+def extract_act_text(page_text: str) -> tuple[str, bool, bool]:
+    """Isolate the act body between its official heading and enactment signature."""
+    start = re.search(
+        r"LEI\\s*N[º°o]\\s*11\\.340\\s*,?\\s*DE\\s*7\\s*DE\\s*AGOSTO\\s*DE\\s*2006",
+        page_text,
+        re.IGNORECASE,
+    )
+    if not start:
+        return "", False, False
+    tail = page_text[start.start():]
+    end = re.search(r"Bras[ií]lia,\\s*7\\s*de\\s*agosto\\s*de\\s*2006", tail, re.IGNORECASE)
+    if end:
+        return normalize_text(tail[:end.end()]), True, True
+    return normalize_text(tail), True, False
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -124,11 +140,12 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             decoded = raw.decode(charset, errors="replace")
             parser = VisibleTextParser()
             parser.feed(decoded)
-            text = parser.text()
+            page_text = parser.text()
+            text, start_found, end_found = extract_act_text(page_text)
             raw_path = output_dir / f"{label}.source.html"
             text_path = output_dir / f"{label}.extracted.txt"
             raw_path.write_bytes(raw)
-            text_path.write_text(text + "\n", encoding="utf-8")
+            text_path.write_text(text + "\\n", encoding="utf-8")
             normalized_bytes = text.encode("utf-8")
             replacement_count = decoded.count("\ufffd")
             control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
@@ -141,8 +158,13 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
                 "http_content_type": "text/html",
                 "charset": charset,
                 "raw_bytes": len(raw),
+                "page_extracted_characters": len(page_text),
                 "extracted_characters": len(text),
+                "document_start_found": start_found,
+                "document_end_found": end_found,
+                "document_extraction_scope": "act_heading_to_enactment_signature",
                 "raw_sha256": sha256(raw),
+                "page_text_sha256": sha256(page_text.encode("utf-8")),
                 "normalized_text_sha256": sha256(normalized_bytes),
                 "replacement_character_count": replacement_count,
                 "control_character_count": control_count,
@@ -193,6 +215,8 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             "sources_fetched": len(entries),
             "sources_failed": len(errors),
             "all_extractions_nonempty": bool(entries) and all(x["extraction_nonempty"] for x in entries),
+            "all_document_headings_found": bool(entries) and all(x["document_start_found"] for x in entries),
+            "all_enactment_signatures_found": bool(entries) and all(x["document_end_found"] for x in entries),
             "all_permissions_false": all(
                 x["training_allowed"] is False and x["embedding_allowed"] is False and x["rag_allowed"] is False
                 for x in entries
@@ -217,6 +241,7 @@ def main():
         "sources_fetched": report["integrity_summary"]["sources_fetched"],
         "sources_failed": report["integrity_summary"]["sources_failed"],
         "duplicate_groups": len(report["exact_normalized_text_duplicate_groups"]),
+        "comparisons": report["pairwise_version_comparisons"],
         "all_permissions_false": report["integrity_summary"]["all_permissions_false"],
         "report": str(report_path),
     }))
