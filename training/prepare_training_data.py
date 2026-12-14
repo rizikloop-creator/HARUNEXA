@@ -277,7 +277,7 @@ def prepare_corpus(data_dir: Path, rights_registry: Path | None, output_dir: Pat
     output_dir.mkdir(parents=True, exist_ok=True)
     eligible = {split: [] for split in SPLITS}
     review_queue = []
-    counts = Counter()
+    counts = Counter({key: 0 for key in ("input_documents", "duplicate_within_split", "held_rights", "held_quality", "held_profile_mismatch", "eligible_documents", "held_documents")})
     clean_manifests = {}
     for split, rows in rows_by_split.items():
         seen = set()
