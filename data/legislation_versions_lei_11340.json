@@ -1,0 +1,20 @@
+{
+  "act_identifier": "urn:lex:br:federal:lei:2006-08-07;11340",
+  "versions": [
+    {
+      "label": "original_camara_2006",
+      "version_kind": "original_publication_2006",
+      "url": "https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-publicacaooriginal-57150-pl.html"
+    },
+    {
+      "label": "updated_camara_current",
+      "version_kind": "current_consolidated_text",
+      "url": "https://www2.camara.leg.br/legin/fed/lei/2006/lei-11340-7-agosto-2006-545133-normaatualizada-pl.html"
+    },
+    {
+      "label": "original_senado_copy",
+      "version_kind": "official_crosscheck_copy_of_original",
+      "url": "https://legis.senado.leg.br/norma/572125/publicacao/15732035"
+    }
+  ]
+}\n
