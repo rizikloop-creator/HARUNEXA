@@ -91,7 +91,7 @@ def fetch(url: str, timeout: int = 15) -> tuple[bytes, str, str]:
             raise ValueError("Resposta não é HTML: " + content_type)
         raw = response.read(MAX_RESPONSE_BYTES + 1)
         if len(raw) > MAX_RESPONSE_BYTES:
-            raise ValueError("Página excedeu limite de 8 MB")
+            raise ValueError("Página excedeu limite de 4 MB")
         match = re.search(r"charset=([\w-]+)", content_type)
         charset = match.group(1) if match else "utf-8"
         return raw, charset, final_url
@@ -207,12 +207,12 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
             right_text = (output_dir / f"{right['label']}.extracted.txt").read_text(encoding="utf-8").strip()
             left_lines = left_text.splitlines()
             right_lines = right_text.splitlines()
-            matcher = difflib.SequenceMatcher(a=left_text, b=right_text, autojunk=False)
+            matcher = difflib.SequenceMatcher(a=left_lines, b=right_lines, autojunk=True)
             pairwise_comparisons.append({
                 "left": left["label"],
                 "right": right["label"],
                 "exact_normalized_text_match": left["normalized_text_sha256"] == right["normalized_text_sha256"],
-                "similarity_ratio": round(matcher.ratio(), 6),
+                "line_similarity_ratio": round(matcher.ratio(), 6),
                 "left_line_count": len(left_lines),
                 "right_line_count": len(right_lines),
                 "left_only_line_count": len(set(left_lines) - set(right_lines)),
