@@ -194,7 +194,7 @@ class CausalModelTests(unittest.TestCase):
                         "category": "compreensao",
                         "prompt": "Responda em português: diga olá.",
                         "review_criteria": "Resposta pertinente em português.",
-                    }, ensure_ascii=False) + "\\n",
+                    }, ensure_ascii=False) + "\n",
                     encoding="utf-8",
                 )
                 evaluation_path = root / "evaluation.json"
