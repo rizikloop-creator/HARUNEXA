@@ -81,7 +81,7 @@ class TestLegislationMetadataHarvest(unittest.TestCase):
 
 
     def test_extracts_senado_metadata_from_official_page_without_jsonld(self):
-        html = """<html><head><title>Lei nº 11.340 de 07/08/2006 - Legislação Federal</title></head>
+        html = """<html><head><title>Legislação Federal - Senado Federal</title></head>
         <body><div>Lei nº 11.340 de 07/08/2006 Ementa Brasil Federal</div></body></html>"""
         rows = extract_legislation_metadata(html, "https://legis.senado.leg.br/norma/572125")
         self.assertEqual(len(rows), 1)
