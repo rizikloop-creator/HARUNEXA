@@ -78,11 +78,14 @@ Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental]
 
 ## Baseline experimental de treinamento
 
-O primeiro treinador e o decoder-only causal já estão implementados. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
+O treinador e o decoder-only causal já estão implementados. O tokenizer legado usa bytes UTF-8 (257 IDs incluindo EOS). Também há um tokenizer BPE próprio com fallback para bytes, que aprende merges somente no conjunto de treino e registra a tabela no checkpoint. Checkpoints antigos continuam usando o tokenizer de bytes original. O modelo usa bytes UTF-8 (257 tokens incluindo EOS), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via `scaled_dot_product_attention`):
 
 ```bash
 pip install -r requirements-training.txt
 python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
+
+# Novo treinamento com BPE aprendido apenas no conjunto train:
+python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
 ```
 
 Para avaliar um checkpoint em um fluxo completo de validação ou teste, sem amostragem aleatória, execute:
