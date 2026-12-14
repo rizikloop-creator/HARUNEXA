@@ -79,3 +79,8 @@ A versão do dataset é resolvida para um SHA imutável antes de carregar os dad
 - Documentação Hugging Face sobre `revision`: https://huggingface.co/docs/datasets/main/loading
 
 A licença CC0 declarada pelo publicador é relevante, mas não elimina o dever de revisar a proveniência e os direitos dos documentos upstream. Nenhuma obra foi aprovada automaticamente por esta atualização.
+
+
+### BC-TEXTO sample audit
+
+The UEL catalogue is a candidate source, not an approved corpus. See [the dedicated review](BC_TEXTO_SOURCE_REVIEW.md) for the institutional claims, the catalogue snapshot discrepancy, and the 50-record audit. All 50 sampled entries still require manual review; none were cleared for training or embeddings. Keep per-document approval mandatory.
