@@ -75,7 +75,7 @@ class TestDouRecordAudit(unittest.TestCase):
     def test_identifica_is_used_when_titulo_is_blank(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "dou.jsonl"
-            path.write_text(json.dumps(dou_row(titulo="")) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(dou_row(titulo="")) + "\n", encoding="utf-8")
             report = audit_records(path)
         self.assertEqual(report["records"][0]["title"], "Portaria GM/MDIC No 353, DE 26 DE DEZEMBRO DE 2025")
 
