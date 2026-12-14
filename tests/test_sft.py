@@ -17,7 +17,7 @@ from training.train_sft import (
 
 def approved_row(identifier: str, user: str = "Explique fotossíntese.", answer: str = "É o processo pelo qual plantas usam luz para produzir energia química."):
     return {
-        "id": identifier, "language": "pt-BR",
+        "id": identifier, "group_id": "group-" + identifier, "language": "pt-BR",
         "messages": [{"role": "user", "content": user}, {"role": "assistant", "content": answer}],
         "source_id": "harunexa-original-reviewed", "license": "CC0-1.0",
         "rights_status": "verified_license", "rights_evidence_url": "https://example.org/license-record",
@@ -60,9 +60,9 @@ class SFTDataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ID leakage"):
                 assert_disjoint_splits(loaded, [loaded[0]])
 
-    def test_masks_prompt_and_keeps_assistant_targets(self):
+    def test_conversation_group_cannot_cross_splits(self):\n        train = [validate_conversation(approved_row("one"))]\n        other = approved_row("two", user="Pergunta diferente?", answer="Resposta diferente.")\n        other["group_id"] = train[0]["group_id"]\n        valid = [validate_conversation(other)]\n        with self.assertRaisesRegex(ValueError, "group leakage"):\n            assert_disjoint_splits(train, valid)\n\n    def test_masks_prompt_and_keeps_assistant_targets(self):
         row = approved_row("one")
-        example = prepare_example(row["messages"], tokenizer=None, block_size=64)
+        example = prepare_example(row["messages"], tokenizer=None, block_size=220)
         self.assertLessEqual(len(example["input_ids"]), 64)
         self.assertEqual(len(example["input_ids"]), len(example["target_ids"]))
         self.assertIn(IGNORE_INDEX, example["target_ids"])
@@ -70,9 +70,9 @@ class SFTDataTests(unittest.TestCase):
 
     def test_collation_and_masked_model_loss_are_finite(self):
         rows = [approved_row("one"), approved_row("two", user="Quanto é 2 + 2?", answer="4.")]
-        encoded = [prepare_example(row["messages"], tokenizer=None, block_size=64) for row in rows]
+        encoded = [prepare_example(row["messages"], tokenizer=None, block_size=220) for row in rows]
         x, y = collate_examples(encoded, torch.device("cpu"))
-        model = HarunexaGPT(ModelConfig(vocab_size=257, block_size=64, n_layer=1, n_head=2, n_embd=16, dropout=0.0))
+        model = HarunexaGPT(ModelConfig(vocab_size=257, block_size=220, n_layer=1, n_head=2, n_embd=16, dropout=0.0))
         logits, _ = model(x)
         loss = torch.nn.functional.cross_entropy(logits.reshape(-1, 257), y.reshape(-1), ignore_index=IGNORE_INDEX)
         self.assertTrue(torch.isfinite(loss).item())
