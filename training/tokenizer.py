@@ -42,12 +42,21 @@ class ByteBPETokenizer:
         if not texts or any(not isinstance(text, str) for text in texts):
             raise ValueError("texts must be a non-empty list of strings")
 
-        sequences = [[byte + BYTE_OFFSET for byte in text.encode("utf-8")] for text in texts if text]
+        # Identical documents have identical token sequences at every merge.
+        # Keep their multiplicity as a weight so deduplication does not change
+        # pair frequencies or the learned merge order.
+        sequence_weights: Counter[tuple[int, ...]] = Counter(
+            tuple(byte + BYTE_OFFSET for byte in text.encode("utf-8"))
+            for text in texts
+            if text
+        )
+        sequences = [(list(sequence), weight) for sequence, weight in sequence_weights.items()]
         merges: list[tuple[int, int]] = []
         while BASE_VOCAB_SIZE + len(merges) < vocab_size:
             counts: Counter[tuple[int, int]] = Counter()
-            for sequence in sequences:
-                counts.update(zip(sequence, sequence[1:]))
+            for sequence, weight in sequences:
+                for pair in zip(sequence, sequence[1:]):
+                    counts[pair] += weight
             if not counts:
                 break
             best_count = max(counts.values())
@@ -58,7 +67,7 @@ class ByteBPETokenizer:
             new_id = BASE_VOCAB_SIZE + len(merges)
             merges.append(best_pair)
             updated = []
-            for sequence in sequences:
+            for sequence, weight in sequences:
                 result: list[int] = []
                 index = 0
                 while index < len(sequence):
@@ -68,7 +77,7 @@ class ByteBPETokenizer:
                     else:
                         result.append(sequence[index])
                         index += 1
-                updated.append(result)
+                updated.append((result, weight))
             sequences = updated
         return cls(merges)
 
