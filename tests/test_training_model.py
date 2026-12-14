@@ -185,6 +185,27 @@ class CausalModelTests(unittest.TestCase):
                 self.assertGreater(report["metrics"]["targets_scored"], 0)
                 self.assertTrue(report["checkpoint_sha256"])
                 self.assertTrue(report["data_sha256"])
+
+                from training.evaluate_tasks import evaluate_tasks
+                tasks_path = root / "tasks.jsonl"
+                tasks_path.write_text(
+                    json.dumps({
+                        "id": "smoke-001",
+                        "category": "compreensao",
+                        "prompt": "Responda em português: diga olá.",
+                        "review_criteria": "Resposta pertinente em português.",
+                    }, ensure_ascii=False) + "\\n",
+                    encoding="utf-8",
+                )
+                evaluation_path = root / "evaluation.json"
+                evaluation = evaluate_tasks(
+                    checkpoint_path, tasks_path, evaluation_path,
+                    device_name="cpu", max_new_tokens=2, temperature=1.0, top_k=4, seed=7,
+                )
+                self.assertEqual(evaluation["task_count"], 1)
+                self.assertEqual(evaluation["results"][0]["manual_score"], None)
+                self.assertTrue(evaluation["checkpoint_sha256"])
+                self.assertTrue(evaluation_path.is_file())
             finally:
                 torch.set_num_threads(previous_threads)
 
