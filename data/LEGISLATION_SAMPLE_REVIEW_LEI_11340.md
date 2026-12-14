@@ -37,9 +37,9 @@
 | Identidade | Confirmada por URN, tipo, número e data | Manter como candidata |
 | Publicação original | Referência ao DOU identificada | Extrair somente o ato, não a edição inteira |
 | Versão consolidada | Planalto e Câmara identificam alterações posteriores | Registrar separadamente e datar a captura |
-| Integridade textual | Não concluída por comparação binária/textual integral | Calcular hashes após obter arquivos oficiais separados |
-| Duplicatas | Não avaliado ainda | Comparar hash bruto e texto normalizado entre cópias da mesma versão |
-| Privacidade | O ato normativo é texto geral; o PDF da edição contém outros elementos editoriais e material fora do ato | Isolar o ato; não ingerir a edição completa |
+| Integridade textual | Hashes dos HTMLs e PDFs calculados; comparação lexical automática concluída; comparação jurídica linha a linha pendente | Conferir diferenças de pontuação, artigos, incisos, notas e OCR visualmente |
+| Duplicatas | Nenhuma duplicata exata por hash de texto normalizado; original Câmara × Senado tem Jaccard de multiconjunto 1,0 | Manter arquivos brutos separados; equivalência lexical não é identidade binária |
+| Privacidade | HTML original e consolidado isolados sem sinais heurísticos; OCR das quatro páginas do DOU encontrou sete padrões de telefone no conteúdo misto (anúncios/colofão) | Não tratar OCR integral como texto do ato; revisão humana do artefato |
 | Direitos | O ato oficial é uma classe promissora à luz do art. 8º, IV, da Lei 9.610/1998; layout, compilação, anexos e conteúdo de terceiros exigem análise própria | Revisão humana por versão e artefato |
 | Permissões | Nenhuma autorização concedida | Treino=false; embeddings=false; RAG=false |
 
@@ -76,7 +76,7 @@ Os hashes SHA-256 dos HTMLs e dos textos isolados estão preservados no artefato
 
 Foi identificado e corrigido um falso positivo do detector de mojibake que contava o Ã legítimo de palavras portuguesas como “situação”. O teste agora diferencia acentuação válida de sequências corrompidas.
 
-A etapa seguinte adicionou coleta dos PDFs oficiais: edição original do DOU pela Imprensa Nacional e PDF consolidado da Câmara. O resultado dessa coleta ainda depende da execução do workflow atualizado. A edição do DOU é um PDF da edição oficial completa; o pipeline guarda a origem e deriva páginas que abrangem o ato, mas o texto de saída é isolado entre o cabeçalho e a assinatura.
+A etapa seguinte adicionou a coleta dos PDFs oficiais. O workflow foi executado com sucesso em 14/12/2026: o PDF consolidado da Câmara foi extraído por texto nativo; o recorte do DOU foi obtido na Biblioteca Digital do Ministério da Justiça e submetido a OCR. Como o OCR de três colunas mistura publicidade e colofão com o texto legal, o pipeline agora preserva o OCR integral apenas como evidência e não o classifica como texto do ato isolado.
 
 **Decisão permanece PENDENTE — NÃO APROVADO.** Nenhum dos arquivos HTML/PDF foi incorporado ao RAG, aos embeddings ou ao treinamento. A ausência de sinais nos padrões automatizados não substitui revisão humana de privacidade, integridade, versão e direitos.
 
@@ -85,7 +85,7 @@ A etapa seguinte adicionou coleta dos PDFs oficiais: edição original do DOU pe
 
 A execução final do workflow obteve o PDF oficial consolidado da Câmara (16 páginas), com SHA-256 do arquivo e do texto do ato registrados em `data/LEGISLATION_11340_HASH_MANIFEST.tsv`. A extração encontrou o cabeçalho e a assinatura, sem caracteres de substituição/controle ou sinais heurísticos de CPF/CNPJ/e-mail/telefone. A comparação do texto consolidado HTML com o PDF obteve Jaccard de multiconjunto de palavras 1.0, embora os textos normalizados não sejam idênticos devido à apresentação e quebras de linha.
 
-O PDF original do DOU ainda não foi obtido: o host legado da Imprensa Nacional falhou por DNS e o visualizador dinâmico não forneceu texto bruto extraível. A publicação original continua sustentada pelas páginas oficiais da Câmara e do Senado e pela referência bibliográfica ao DOU, mas não declaramos que o PDF original foi coletado.
+Naquela execução, o PDF original ainda não havia sido obtido; essa limitação foi superada pela cópia institucional de quatro páginas localizada na Biblioteca Digital do Ministério da Justiça. O PDF foi baixado e teve seu hash calculado. Seu OCR, porém, contém material editorial e adjacente, então não declaramos que exista uma extração OCR limpa do ato.
 
 **Estado: PENDENTE — NÃO APROVADO.** Os três registros HTML e o PDF consolidado mantêm treino, embeddings e RAG desativados.
 
