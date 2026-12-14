@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import json
 import os
 import tempfile
@@ -179,29 +178,64 @@ def download_pdf(url: str, destination: Path, max_bytes: int = MAX_PDF_BYTES) ->
     return digest, len(data)
 
 
-def extract_text(pdf_path: Path, destination: Path) -> tuple[int, int]:
+def assess_extracted_pages(pages: list[str]) -> dict:
+    """Return transparent extraction diagnostics; never silently label text as clean."""
+    page_count = len(pages)
+    nonempty = [page for page in pages if page.strip()]
+    chars = sum(len(page) for page in pages)
+    replacement_chars = sum(page.count("\ufffd") for page in pages)
+    control_chars = sum(
+        1 for page in pages for char in page
+        if ord(char) < 32 and char not in "\n\r\t"
+    )
+    normalized = [" ".join(page.split()) for page in nonempty]
+    duplicate_pages = len(normalized) - len(set(normalized))
+    empty_pages = page_count - len(nonempty)
+    coverage = (len(nonempty) / page_count) if page_count else 0.0
+    average_chars = (chars / page_count) if page_count else 0.0
+
+    warnings = []
+    if coverage < 0.8:
+        warnings.append("low_page_text_coverage_review_scanned_pages")
+    if average_chars < 500:
+        warnings.append("low_average_characters_per_page_review_extraction")
+    if replacement_chars:
+        warnings.append("replacement_characters_detected_review_encoding")
+    if control_chars:
+        warnings.append("unexpected_control_characters_detected")
+    if duplicate_pages:
+        warnings.append("duplicate_extracted_pages_review_possible_repetition")
+
+    return {
+        "page_count": page_count,
+        "pages_with_text": len(nonempty),
+        "empty_pages": empty_pages,
+        "text_coverage": round(coverage, 4),
+        "total_characters": chars,
+        "average_characters_per_page": round(average_chars, 2),
+        "replacement_characters": replacement_chars,
+        "unexpected_control_characters": control_chars,
+        "duplicate_nonempty_pages": duplicate_pages,
+        "warnings": warnings,
+        "requires_human_sample_review": True,
+    }
+
+
+def extract_text(pdf_path: Path, destination: Path) -> tuple[dict, str]:
     try:
         from pypdf import PdfReader
     except ImportError as exc:
         raise RuntimeError("Install pypdf from requirements-data.txt to extract PDF text") from exc
 
     reader = PdfReader(str(pdf_path), strict=False)
-    pages = []
-    pages_with_text = 0
-    for page in reader.pages:
-        text = (page.extract_text() or "").strip()
-        if text:
-            pages_with_text += 1
-            pages.append(text)
-        else:
-            pages.append("")
+    pages = [(page.extract_text() or "").strip() for page in reader.pages]
+    quality = assess_extracted_pages(pages)
     text_content = "\n\n".join(pages).strip()
     if not text_content:
         raise ValueError(f"no text layer found in {pdf_path.name}; OCR is not run automatically")
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text_content + "\n", encoding="utf-8")
-    return len(reader.pages), pages_with_text
-
+    return quality, text_content
 
 def run(
     candidate_path: Path,
@@ -239,7 +273,7 @@ def run(
         expected = PILOT[candidate["candidate_id"]]
         pdf_path = document_dir / expected["pdf_filename"]
         digest, size = download_pdf(expected["pdf_url"], pdf_path)
-        page_count, pages_with_text = extract_text(
+        quality, extracted_text = extract_text(
             pdf_path, text_dir / f"{candidate['candidate_id']}.txt"
         )
         result["documents"].append({
@@ -250,8 +284,8 @@ def run(
             "source_record_url": expected["record_url"],
             "sha256": digest,
             "size_bytes": size,
-            "page_count": page_count,
-            "pages_with_extractable_text": pages_with_text,
+            "extraction_quality": quality,
+            "extracted_text_characters": len(extracted_text),
             "rights_review": rights,
             "text_file": f"text/{candidate['candidate_id']}.txt",
         })
