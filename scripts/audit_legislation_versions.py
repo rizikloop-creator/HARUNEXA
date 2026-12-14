@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Fetch and audit separately published official versions of one legal act.
+
+The script saves official source pages and extracted text as CI artifacts, computes
+raw and normalized SHA-256 hashes, checks basic text integrity, detects exact
+duplicates, and counts privacy-risk patterns. It does not approve data for RAG,
+embeddings, or training.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+ALLOWED_HOSTS = {
+    "www2.camara.leg.br",
+    "legis.senado.leg.br",
+}
+MAX_RESPONSE_BYTES = 8_000_000
+USER_AGENT = "HARUNEXA-LegislationVersionAudit/0.1 (metadata-and-integrity review)"
+
+
+class VisibleTextParser(HTMLParser):
+    """Extract visible text while excluding page chrome and executable content."""
+    SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "button"}
+    SKIP_HINTS = ("menu", "nav", "breadcrumb", "sidebar", "toolbar", "cookie", "accessibility")
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.skip_depth = 0
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        hint = " ".join([attrs.get("id", ""), attrs.get("class", "")]).lower()
+        should_skip = tag.lower() in self.SKIP_TAGS or any(x in hint for x in self.SKIP_HINTS)
+        if self.skip_depth:
+            self.skip_depth += 1
+        elif should_skip:
+            self.skip_depth = 1
+        elif tag.lower() in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if self.skip_depth:
+            self.skip_depth -= 1
+        elif tag.lower() in {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.skip_depth:
+            self.parts.append(data)
+
+    def text(self):
+        return normalize_text("".join(self.parts))
+
+
+def normalize_text(value: str) -> str:
+    value = value.replace("\u00a0", " ")
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    value = re.sub(r"[ \t\f\v]+", " ", value)
+    value = re.sub(r" *\n *", "\n", value)
+    value = re.sub(r"\n{3,}", "\n\n", value)
+    return value.strip()
+
+
+def allowed_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and not parsed.username and not parsed.password
+
+
+def fetch(url: str) -> tuple[bytes, str, str]:
+    if not allowed_url(url):
+        raise ValueError("URL fora da lista de hosts oficiais permitidos")
+    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
+    with urlopen(req, timeout=30) as response:
+        final_url = response.geturl()
+        if not allowed_url(final_url):
+            raise ValueError("Redirecionamento para host não autorizado")
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "text/html" not in content_type:
+            raise ValueError("Resposta não é HTML: " + content_type)
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError("Página excedeu limite de 8 MB")
+        match = re.search(r"charset=([\w-]+)", content_type)
+        charset = match.group(1) if match else "utf-8"
+        return raw, charset, final_url
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def privacy_signals(text: str) -> dict:
+    patterns = {
+        "cpf_like": r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?!\d)",
+        "cnpj_like": r"(?<!\d)\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}(?!\d)",
+        "email_like": r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
+        "phone_like": r"(?<!\d)(?:\+?55[ .-]?)?(?:\(?\d{2}\)?[ .-]?)?9?\d{4}[ .-]?\d{4}(?!\d)",
+    }
+    return {name: len(re.findall(pattern, text)) for name, pattern in patterns.items()}
+
+
+def audit_versions(config: dict, output_dir: Path) -> dict:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    entries = []
+    errors = []
+    for item in config["versions"]:
+        label = item["label"]
+        try:
+            raw, charset, final_url = fetch(item["url"])
+            decoded = raw.decode(charset, errors="replace")
+            parser = VisibleTextParser()
+            parser.feed(decoded)
+            text = parser.text()
+            raw_path = output_dir / f"{label}.source.html"
+            text_path = output_dir / f"{label}.extracted.txt"
+            raw_path.write_bytes(raw)
+            text_path.write_text(text + "\n", encoding="utf-8")
+            normalized_bytes = text.encode("utf-8")
+            replacement_count = decoded.count("\ufffd")
+            control_count = sum(1 for ch in text if ord(ch) < 32 and ch not in "\n\t")
+            mojibake_count = len(re.findall(r"Ã.|Â.|â€|ï¿½", text))
+            entries.append({
+                "label": label,
+                "version_kind": item["version_kind"],
+                "source_url": item["url"],
+                "final_url": final_url,
+                "http_content_type": "text/html",
+                "charset": charset,
+                "raw_bytes": len(raw),
+                "extracted_characters": len(text),
+                "raw_sha256": sha256(raw),
+                "normalized_text_sha256": sha256(normalized_bytes),
+                "replacement_character_count": replacement_count,
+                "control_character_count": control_count,
+                "mojibake_pattern_count": mojibake_count,
+                "article_marker_count": len(re.findall(r"(?im)^Art\.?\s*\d+", text)),
+                "privacy_signals": privacy_signals(text),
+                "extraction_nonempty": bool(text),
+                "training_allowed": False,
+                "embedding_allowed": False,
+                "rag_allowed": False,
+            })
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+            errors.append({"label": label, "error": type(exc).__name__ + ": " + str(exc)})
+
+    by_hash: dict[str, list[str]] = {}
+    for entry in entries:
+        by_hash.setdefault(entry["normalized_text_sha256"], []).append(entry["label"])
+    duplicate_groups = [labels for labels in by_hash.values() if len(labels) > 1]
+    return {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "act_identifier": config.get("act_identifier"),
+        "entries": entries,
+        "errors": errors,
+        "exact_normalized_text_duplicate_groups": duplicate_groups,
+        "integrity_summary": {
+            "sources_requested": len(config["versions"]),
+            "sources_fetched": len(entries),
+            "sources_failed": len(errors),
+            "all_extractions_nonempty": bool(entries) and all(x["extraction_nonempty"] for x in entries),
+            "all_permissions_false": all(
+                x["training_allowed"] is False and x["embedding_allowed"] is False and x["rag_allowed"] is False
+                for x in entries
+            ),
+        },
+        "privacy_scan_limit": "Heuristic counts only (CPF/CNPJ/email/phone patterns); not a legal or comprehensive PII review.",
+        "decision": "pending_manual_version_integrity_privacy_and_rights_review",
+        "text_artifacts_are_official_source_extractions_not_approved_training_data": True,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args()
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    report = audit_versions(config, args.output_dir)
+    report_path = args.output_dir / "version-audit.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "sources_fetched": report["integrity_summary"]["sources_fetched"],
+        "sources_failed": report["integrity_summary"]["sources_failed"],
+        "duplicate_groups": len(report["exact_normalized_text_duplicate_groups"]),
+        "all_permissions_false": report["integrity_summary"]["all_permissions_false"],
+        "report": str(report_path),
+    }))
+    if report["errors"] or not report["integrity_summary"]["all_extractions_nonempty"]:
+        raise SystemExit(2)
+
+
+if __name__ == "__main__":
+    main()
