@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 REQUIRED_TOP = {
     "schema_version", "record_id", "target_law", "device", "event", "status",
-    "hashes", "verification", "veto", "revocation", "permissions"
+    "hashes", "verification", "veto", "revocation", "permissions", "extraction"
 }
 PERMISSION_KEYS = ("training_allowed", "embedding_allowed", "rag_allowed")
 
@@ -39,7 +39,7 @@ def validate_records(lines: list[str]) -> tuple[list[dict], list[str]]:
         if missing:
             errors.append(f"linha {line_no}: campos obrigatórios ausentes: {', '.join(sorted(missing))}")
             continue
-        if record.get("schema_version") != "1.0.0":
+        if record.get("schema_version") != "1.1.0":
             errors.append(f"linha {line_no}: schema_version desconhecida")
         record_id = record.get("record_id")
         if not isinstance(record_id, str) or not re.fullmatch(r"HNX-[A-Z0-9-]+", record_id):
@@ -99,7 +99,8 @@ def validate_records(lines: list[str]) -> tuple[list[dict], list[str]]:
                 errors.append(f"linha {line_no}: URL inválida para {label}")
 
         hashes = record.get("hashes", {})
-        for key in ("source_artifact_sha256", "prior_device_text_sha256", "resulting_device_text_sha256"):
+        for key in ("source_artifact_sha256", "prior_device_text_sha256",
+                    "resulting_device_text_sha256", "source_disposition_text_sha256"):
             value = hashes.get(key)
             if value is not None and not SHA256_RE.fullmatch(value):
                 errors.append(f"linha {line_no}: {key} não é SHA-256 hexadecimal")
@@ -107,6 +108,40 @@ def validate_records(lines: list[str]) -> tuple[list[dict], list[str]]:
             if any(hashes.get(key) is None for key in
                    ("source_artifact_sha256", "resulting_device_text_sha256")):
                 errors.append(f"linha {line_no}: hashes declarados verificados mas incompletos")
+
+        extraction = record.get("extraction", {})
+        if not isinstance(extraction, dict):
+            errors.append(f"linha {line_no}: extraction deve ser objeto")
+            extraction = {}
+        for key in ("method_version", "source_file", "source_line_number", "source_char_start",
+                    "source_char_end", "extracted_text_sha256", "extracted_text_role", "prior_text_status"):
+            if key not in extraction:
+                errors.append(f"linha {line_no}: metadado de extração ausente: {key}")
+        if extraction.get("method_version") != "1.0.0-line-anchored-exact":
+            errors.append(f"linha {line_no}: versão do método de extração inválida")
+        if not isinstance(extraction.get("source_line_number"), int) or extraction.get("source_line_number", 0) < 1:
+            errors.append(f"linha {line_no}: número da linha de origem inválido")
+        start, end = extraction.get("source_char_start"), extraction.get("source_char_end")
+        if not isinstance(start, int) or not isinstance(end, int) or start < 0 or end <= start:
+            errors.append(f"linha {line_no}: offsets da origem inválidos")
+        extracted_hash = extraction.get("extracted_text_sha256")
+        if extracted_hash is not None and not SHA256_RE.fullmatch(extracted_hash):
+            errors.append(f"linha {line_no}: hash do texto extraído inválido")
+        if event_type == "repeal":
+            if extraction.get("extracted_text_role") != "explicit_repeal_marker":
+                errors.append(f"linha {line_no}: revogação deve apontar para marcador explícito")
+            if hashes.get("source_disposition_text_sha256") != extracted_hash:
+                errors.append(f"linha {line_no}: hash do marcador de revogação difere da extração")
+            if hashes.get("resulting_device_text_sha256") is not None:
+                errors.append(f"linha {line_no}: revogação não pode inventar texto vigente resultante")
+        else:
+            if extraction.get("extracted_text_role") != "resulting_wording_from_amending_publication":
+                errors.append(f"linha {line_no}: papel do texto extraído incompatível com o evento")
+            if hashes.get("resulting_device_text_sha256") != extracted_hash:
+                errors.append(f"linha {line_no}: hash do texto resultante difere da extração")
+        expected_prior = "device_absent_before_event" if event_type == "addition" else "prior_snapshot_pending"
+        if extraction.get("prior_text_status") != expected_prior:
+            errors.append(f"linha {line_no}: estado do texto anterior não corresponde ao tipo do evento")
 
         permissions = record.get("permissions", {})
         if not isinstance(permissions, dict):
