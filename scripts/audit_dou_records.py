@@ -145,6 +145,7 @@ def audit_records(path: Path) -> dict:
                 "art_type": art_type or None,
                 "art_category": art_category or None,
                 "pdf_url": pdf_url or None,
+                "title": str(record.get("titulo", "")).strip() or None,
                 "review_status": status,
                 "issues": issues,
                 "flags": sorted(set(flags)),
