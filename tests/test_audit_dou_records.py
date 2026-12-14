@@ -105,15 +105,16 @@ class TestDouRecordAudit(unittest.TestCase):
         self.assertEqual(report["duplicate_id_materia_count"], 1)
         self.assertIn("duplicate_id_materia", report["records"][1]["issues"])
 
-    def test_word_count_mismatch_is_held_as_quality_issue(self):
+    def test_word_count_delta_is_diagnostic_not_a_rejection_gate(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "dou.jsonl"
             path.write_text(json.dumps(dou_row(n_words=999)) + "\n", encoding="utf-8")
             report = audit_records(path)
         result = report["records"][0]
-        self.assertEqual(result["review_status"], "hold_review_required")
-        self.assertIn("word_count_mismatch", result["flags"])
-        self.assertIn("text_quality_review_required", result["issues"])
+        self.assertEqual(result["review_status"], "candidate_for_human_review")
+        self.assertEqual(result["n_words_delta"], 983)
+        self.assertNotIn("word_count_mismatch", result["flags"])
+        self.assertIn("word_count_delta_distribution", report)
 
     def test_exact_normalized_duplicate_text_is_flagged_without_copying_text(self):
         with tempfile.TemporaryDirectory() as folder:
