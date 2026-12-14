@@ -117,3 +117,28 @@ Próxima sequência técnica:
 6. somente depois importar, deduplicar, revisar qualidade/privacidade e separar documentos por split.
 
 O relatório de triagem é evidência auxiliar, não decisão jurídica. Não usar a métrica de qualidade textual para substituir a revisão de direitos.
+
+## 9. Conferência cruzada adicional — páginas oficiais e histórico de versões (13/12/2026)
+
+Foi feita uma conferência entre a página atual da USP, a documentação do dataset no Hugging Face e o README da revisão v1.3:
+
+- A página de download da USP lista v1.3 Ada como versão mais recente disponibilizada e aponta atualização em 26/11/2024.
+- O cartão atual do Hugging Face identifica v2.0.1 Bea, com 2.108.999 instâncias, 15 GB na tabela de taxonomias e 3,11 GB como tamanho total dos arquivos do repositório. O mesmo cartão declara que os textos vieram de repositórios com licenças múltiplas e que a finalidade original do corpus é pesquisa acadêmica/linguística e computacional.
+- O README versionado da v1.3 identifica CC BY-NC-SA 4.0 para o cabeçalho, enquanto o cartão atual da branch principal informa CC BY 4.0 para os cabeçalhos. Isso reforça que não se deve misturar releases nem presumir que a licença de metadados da versão atual vale para releases anteriores.
+- A USP declara expressamente que os direitos dos documentos são individuais e constam dos metadados; a página da coleção também mostra licenças restritivas entre itens que aparecem em categorias de obras públicas.
+
+Fontes oficiais consultadas:
+- USP — página de download: https://sites.usp.br/corpuscarolina/corpus/
+- Hugging Face — cartão atual: https://huggingface.co/datasets/carolina-c4ai/corpus-carolina
+- Hugging Face — README v1.3: https://huggingface.co/datasets/carolina-c4ai/corpus-carolina/blob/v1.3/README.md
+- Hugging Face — coleção v1.2: https://corpuscarolina.ime.usp.br/pt-br/corpus/1_2_Ada/collection
+
+### Resultado desta conferência
+
+1. **Não selecionar uma versão para ingestão ainda.** A diferença entre o que a USP publica e o cartão atual do Hugging Face precisa de confirmação do mantenedor.
+2. **Não usar a licença do dataset nem a licença dos cabeçalhos como licença dos textos.** O conteúdo de cada documento mantém a licença da fonte de origem.
+3. **Não presumir que a taxonomia `pub` equivale a domínio público.** O nome da categoria não substitui a licença e a verificação da obra/edição/tradução.
+4. **Nenhum registro foi baixado, extraído, indexado, usado em embeddings ou treino.** Esta é uma revisão documental de páginas e metadados publicados, não uma auditoria linha a linha do conteúdo do dataset.
+5. Para avançar, solicitar à equipe Carolina confirmação escrita da versão recomendada para uso e do escopo da licença dos cabeçalhos; em paralelo, só considerar itens cuja licença individual seja CC0-1.0 ou domínio público comprovado na fonte primária, sujeito à revisão humana e à compatibilidade com o uso pretendido.
+
+**Status permanece: 0 documentos aprovados; treino e embeddings bloqueados.**
