@@ -181,3 +181,5 @@ Fontes: https://meclivros.mec.gov.br/search/view-work?id=300000136 e https://dom
 A primeira amostra documental selecionada é a [Lei nº 11.340/2006 — revisão de versões e fontes](LEGISLATION_SAMPLE_REVIEW_LEI_11340.md). O registro permanece pendente; nenhuma permissão foi concedida.
 
 - [Auditoria preliminar das alterações da Lei 11.340/2006](LEGISLATION_11340_CHANGELOG_PRELIMINARY.md) — mapa de eventos legislativos/judiciais e dispositivos segundo a ficha oficial do Senado; não é parecer jurídico nem autorização de uso.
+
+- [Manifesto SHA-256 da Lei 11.340/2006](LEGISLATION_11340_HASH_MANIFEST.tsv) — hashes de origem e extrações de conferência, com permissões de uso mantidas desativadas.
