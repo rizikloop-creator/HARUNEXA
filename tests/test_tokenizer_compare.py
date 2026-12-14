@@ -19,6 +19,11 @@ class TokenizerComparisonTests(unittest.TestCase):
             self.assertEqual(1, item["splits"]["validation"]["documents"])
             self.assertGreater(item["actual_vocab_size"], 0)
 
+    def test_byte_baseline_ratio_is_one_at_base_vocabulary(self):
+        report = compare_vocab_sizes(["á", "abc"], {"validation": ["🙂"]}, [257])
+        measured = report["results"][0]["splits"]["validation"]
+        self.assertEqual(1.0, measured["compression_vs_byte_baseline"])
+
     def test_evaluation_text_does_not_change_learned_merges(self):
         train = ["casa coração ação"] * 4
         first = compare_vocab_sizes(train, {"validation": ["palavra inédita"]}, [280])
