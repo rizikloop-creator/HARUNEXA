@@ -53,7 +53,7 @@ class TestExtractPriorLegalDeviceSnapshots(unittest.TestCase):
                 (amending / name).write_text(value, encoding="utf-8")
             (amending / "source-archive-manifest.json").write_text(
                 json.dumps({
-                    "sources": [
+                    "entries": [
                         {
                             "label": label,
                             "source_archived": True,
