@@ -88,7 +88,11 @@ jobs:
           assert len(pdf_audit["cross_format_comparisons"]) == 2, pdf_audit
           cross = {row["pdf_label"]: row for row in pdf_audit["cross_format_comparisons"]}
           assert cross["updated_camara_current_pdf"]["token_multiset_jaccard_similarity"] == 1.0, cross
-          assert "original_dou_2006_pdf" in cross, cross
+          assert cross["original_dou_2006_pdf"]["token_multiset_jaccard_similarity"] >= 0.75, cross
+          original_pdf = next(x for x in pdf_audit["entries"] if x["label"] == "original_dou_2006_pdf")
+          assert original_pdf["page_count"] == 4, original_pdf
+          assert original_pdf["text_extraction"]["method"] == "tesseract_ocr", original_pdf
+          assert original_pdf["act_text_characters"] >= 20000, original_pdf
           print({
               "metadata_records": metadata["records_collected"],
               "version_sources": audit["integrity_summary"]["sources_fetched"],
