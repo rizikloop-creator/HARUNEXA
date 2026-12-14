@@ -24,7 +24,7 @@ SENSITIVE_CONTEXT_RE = re.compile(
 )
 REQUIRED = (
     "id_materia", "article_id", "pub_name", "pub_date", "art_type",
-    "pdf_url", "titulo", "text",
+    "pdf_url", "identifica", "text",
 )
 
 
@@ -39,11 +39,9 @@ def sha256_file(path: Path) -> str:
 def official_inlabs_url(value: str) -> bool:
     parsed = urlparse(value.strip())
     host = (parsed.hostname or "").lower()
-    return (
-        parsed.scheme == "https"
-        and (host == "in.gov.br" or host.endswith(".in.gov.br"))
-        and bool(parsed.path)
-    )
+    allowed_host = host == "pesquisa.in.gov.br" or host == "in.gov.br" or host.endswith(".in.gov.br")
+    allowed_scheme = parsed.scheme == "https" or (parsed.scheme == "http" and host == "pesquisa.in.gov.br")
+    return allowed_scheme and allowed_host and bool(parsed.path) and not parsed.username and not parsed.password and parsed.port in (None, 80, 443)
 
 
 def text_flags(value: str) -> list[str]:
@@ -145,7 +143,7 @@ def audit_records(path: Path) -> dict:
                 "art_type": art_type or None,
                 "art_category": art_category or None,
                 "pdf_url": pdf_url or None,
-                "title": str(record.get("titulo", "")).strip() or None,
+                "title": (str(record.get("titulo", "")).strip() or str(record.get("identifica", "")).strip() or None),
                 "review_status": status,
                 "issues": issues,
                 "flags": sorted(set(flags)),
