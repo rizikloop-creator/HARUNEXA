@@ -117,7 +117,7 @@ def extract_act_text(page_text: str) -> tuple[str, bool, bool]:
 def article_identifiers(text: str) -> list[str]:
     """Return unique article identifiers for this law, including inline Art. 43/45."""
     matches = re.findall(
-        r"(?:^|\\n|\\(NR\\)\\s*)Art\\.\\s*(\\d+(?:-[A-Z])?)\\s*[º°o.]?",
+        r"(?:^|\n|\(NR\)\s*)Art\.\s*(\d+(?:-[A-Z])?)\s*[º°o.]?",
         text,
         re.MULTILINE,
     )
@@ -209,7 +209,8 @@ def audit_versions(config: dict, output_dir: Path) -> dict:
                 "replacement_character_count": replacement_count,
                 "control_character_count": control_count,
                 "mojibake_pattern_count": mojibake_count,
-                "article_marker_count": len(re.findall(r"(?im)^Art\.?\s*\d+", text)),
+                "article_marker_count": len(article_identifiers(text)),
+                "article_identifiers": article_identifiers(text),
                 "privacy_signals": privacy_signals(text),
                 "extraction_nonempty": bool(text),
                 "training_allowed": False,
