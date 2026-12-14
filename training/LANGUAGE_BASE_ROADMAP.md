@@ -71,3 +71,6 @@ A auditoria do corpus identificou 104 ocorrências de controles C1 em 64 documen
 O relatório detalhado está em `training/LINGUISTIC_CORPUS_FINDINGS_2026-12-14.md`. A auditoria completa encontrou 0 vazamentos de IDs e 0 duplicatas exatas entre splits. Os 402 documentos sinalizados não são 402 erros: há sobreposição entre categorias e o limite de 1.000 caracteres é um filtro de inspeção, não uma reprovação automática.
 
 **Próximo passo obrigatório:** revisar as 64 ocorrências C1 contra as fontes originais; construir um corpus derivado experimental que mantenha o original, o hash, o índice e cada transformação; corrigir apenas pontuação confirmada; manter qualquer caso duvidoso em HOLD. Só após validação humana comparar a versão derivada com o corpus original. Não modernizar grafia histórica e não retreinar ainda.
+
+
+**Ressalva de direitos adicional:** a página primária do Wikisource consultada declara CC BY-SA 4.0 para a transcrição, enquanto o manifesto importado registra CC0-1.0 declarado pelo agregador. A obra subjacente pode ser de domínio público, mas isso não resolve por si só a licença das contribuições/transcrição. Manter `PENDING_INDEPENDENT_HUMAN_REVIEW`; reconciliar licença do agregador e licença visível em cada fonte original antes de treinamento posterior ou distribuição. Achado detalhado em `training/LINGUISTIC_CORPUS_FINDINGS_2026-12-14.md`.
