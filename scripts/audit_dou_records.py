@@ -13,14 +13,14 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlparse
 
-EMAIL_RE = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
+EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 PHONE_RE = re.compile(
-    r"(?<!\\d)(?:\\+55[\\s.-]*)?(?:\\(?\\d{2}\\)?[\\s.-]*)?9?\\d{4}[\\s.-]?\\d{4}(?!\\d)"
+    r"(?<!\d)(?:\+55[\s.-]*)?(?:\(?\d{2}\)?[\s.-]*)9?\d{4}[\s.-]?\d{4}(?!\d)"
 )
-CPF_RE = re.compile(r"(?<!\\d)\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}(?!\\d)")
+CPF_RE = re.compile(r"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
 SENSITIVE_CONTEXT_RE = re.compile(
-    r"(?i)\\b(?:CPF|RG|passaporte|data de nascimento|prontu[aá]rio|diagn[oó]stico|"
-    r"conta banc[aá]ria|chave PIX|endereço residencial)\\b"
+    r"(?i)\b(?:CPF|RG|passaporte|data de nascimento|prontu[aá]rio|diagn[oó]stico|"
+    r"conta banc[aá]ria|chave PIX|endereço residencial)\b"
 )
 REQUIRED = (
     "id_materia", "article_id", "pub_name", "pub_date", "art_type",
@@ -56,7 +56,7 @@ def text_flags(value: str) -> list[str]:
         flags.append("formatted_cpf")
     if SENSITIVE_CONTEXT_RE.search(value):
         flags.append("sensitive_identifier_or_context")
-    if "\\ufffd" in value:
+    if "\ufffd" in value:
         flags.append("replacement_character")
     if value and not any(char.isalpha() for char in value):
         flags.append("no_alphabetic_characters")
@@ -134,12 +134,7 @@ def audit_records(path: Path) -> dict:
 
             if flags:
                 issues.append("privacy_or_content_review_required")
-            flags.extend(
-                issue for issue in issues
-                if issue not in flags
-            )
 
-            # All records remain blocked pending source, privacy, and human review.
             status = "candidate_for_human_review" if not issues else "hold_review_required"
             row = {
                 "record_index": line_number,
@@ -205,7 +200,7 @@ def main() -> None:
     report = audit_records(args.input)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
