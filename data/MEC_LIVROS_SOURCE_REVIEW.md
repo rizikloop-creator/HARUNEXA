@@ -77,3 +77,21 @@ Nenhuma dessas fontes, isoladamente, representa todas as variedades do portuguê
 **Status MEC Livros: candidato prioritário; 0 obras HARUNEXA aprovadas até agora.** Não houve download, extração, indexação, RAG ou treinamento com textos do MEC Livros nesta etapa.
 
 A próxima ação técnica é levantar uma lista pequena de títulos da seção Domínio Público, recolher a ficha individual e verificar o arquivo e a edição de cada um. Não gerar checkpoint até que o primeiro lote de obras esteja registrado e aprovado no fluxo de direitos.
+
+## 8. Anomalia de catálogo a esclarecer antes da seleção (14/12/2026)
+
+Uma conferência adicional de resultados indexados do próprio portal encontrou registros com o campo **“Domínio Público: Sim”** associados a metadados editoriais que, isoladamente, não demonstram domínio público:
+
+- “Acordar e despertar: pequenos toques para acordar ao lado da felicidade”, atribuído a Priscila Lima Rovedo, com editora “Edição do Autor”: https://meclivros.mec.gov.br/search/view-work?id=300000594
+- “Antes que os jardins”, atribuído a Lucas Daniel Tomáz de Aquino e Lucas Feat, também com editora “Edição do Autor”: https://meclivros.mec.gov.br/search/view-work?id=300000258
+
+Esses registros **não provam que houve erro jurídico**: pode existir uma cessão, autorização, licença ou outro fundamento que não aparece no resumo do catálogo. Porém, demonstram que o rótulo “Domínio Público: Sim” não deve ser tratado como evidência suficiente, sozinho, para obras contemporâneas ou de autoria editorial não esclarecida.
+
+A política do próprio MEC distingue obras em domínio público de obras com direitos reservados incorporadas por licenciamento, parceria ou acesso controlado. Para qualquer registro, exigir evidência específica que explique a situação jurídica da obra, da edição e do arquivo exato. Caso o fundamento não esteja visível na ficha nem na política/termo aplicável, manter em HOLD e solicitar esclarecimento ao responsável pelo acervo.
+
+Fontes consultadas:
+- Política de Desenvolvimento de Acervo: https://meclivros.mec.gov.br/institucional/politica-do-acervo
+- Registro “Acordar e despertar”: https://meclivros.mec.gov.br/search/view-work?id=300000594
+- Registro “Antes que os jardins”: https://meclivros.mec.gov.br/search/view-work?id=300000258
+
+**Decisão reforçada:** manter somente o registro histórico “O caminho da porta” como candidato de inspeção, ainda sem download/extração. Não estender a seleção a outros registros com base apenas no campo booleano do catálogo; primeiro validar a evidência de direitos individual.
