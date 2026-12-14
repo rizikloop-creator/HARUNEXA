@@ -99,3 +99,23 @@ A edição de referência identificada para o arquivo é H. Garnier, Rio de Jane
 Próxima ação técnica: obter acesso direto ao arquivo DjVu/PDF original ou a uma cópia espelhada verificável, localizar cada contexto pelo texto OCR/transcrição da página e abrir a imagem correspondente. Até isso ocorrer, as cinco ocorrências permanecem pendentes. Não inferir paginação impressa por simples subtração do índice DjVu.
 
 **Resultado deste lote:** 5/59 ocorrências mapeadas até um intervalo candidato; 0/5 com imagem visualmente conferida; 0 correções aplicadas.
+
+
+## Conferência visual com PDF original acessível — Esaú e Jacó (BBM-USP)
+
+Foi localizado e aberto o exemplar original digitalizado pela Biblioteca Brasiliana Guita e José Mindlin (BBM-USP): edição H. Garnier, Rio de Janeiro, 1904, 362 páginas impressas. O registro institucional identifica o item como domínio público e oferece PDF de 380 páginas digitais (inclui folhas preliminares).
+
+- Registro BBM: https://digital.bbm.usp.br/handle/bbm/4763
+- PDF original: https://digital.bbm.usp.br/bitstream/bbm/4763/4/45000017798_Output.o.pdf
+
+As páginas foram abertas como imagens do próprio PDF; a transcrição/OCR foi usada somente para localizar o trecho, nunca como prova visual.
+
+| Documento/capítulo | Documento ID | Offset Unicode | Offset UTF-8 | Código original | Página impressa | Página PDF (1-based) | Observação visual | Estado |
+|---|---|---:|---:|---|---:|---:|---|---|
+| Esaú e Jacó/LXXI | cdcc3c7be7218a1d29b08f37c73a1a2202c32f097ac600e770c1d348f1153bc5 | 1161 | 1212 | U+0094 | 223 | 237 | O fac-símile mostra o fechamento » após “logar de governador.” | visualmente confirmado; proposta U+00BB; segunda revisão humana pendente |
+| Esaú e Jacó/LXXIII | b857ede75dc535ff9be886298b0f3d2691fec574fa527cfc4ba4ebe0a3546c4c | 4358 | 4474 | U+0094 | 230 | 246 | O fac-símile mostra o fechamento » após “leva o cocheiro a passear.” | visualmente confirmado; proposta U+00BB; segunda revisão humana pendente |
+| Esaú e Jacó/C | 41aec5d88628f2bd93a51fbdddf7b222c52620a185527d6bb40872c1993eeaf4 | 3023 | 3110 | U+0094 | 305 | 321 | A imagem da página termina “Não importa; é um caso embrulhado.” sem sinal » claramente visível depois do ponto. | não aprovado; manter pendente/HOLD para inspeção ampliada e confronto com a página DjVu 314 |
+
+Imagens consultadas diretamente no PDF: página impressa 223 (página PDF 237), página impressa 230 (página PDF 246) e página impressa 305 (página PDF 321). A terceira posição não foi aprovada porque o fac-símile aberto não sustenta a substituição proposta. A diferença de paginação entre DjVu, PDF e número impresso foi mantida explicitamente; não foi inferida por subtração fixa.
+
+**Resultado deste lote:** 3 ocorrências alinhadas a páginas exatas; 2 visualmente confirmadas como »; 1 mantida pendente/HOLD; nenhuma edição no corpus. Restam 57 ocorrências sem conferência visual completa, além da ocorrência C que exige segunda inspeção específica.
