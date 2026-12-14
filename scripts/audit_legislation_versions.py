@@ -100,14 +100,14 @@ def fetch(url: str, timeout: int = 15) -> tuple[bytes, str, str]:
 def extract_act_text(page_text: str) -> tuple[str, bool, bool]:
     """Isolate the act body between its official heading and enactment signature."""
     start = re.search(
-        r"LEI\\s*N[º°o]\\s*11\\.340\\s*,?\\s*DE\\s*7\\s*DE\\s*AGOSTO\\s*DE\\s*2006",
+        r"LEI\s*N[º°o]\s*11\.340\s*,?\s*DE\s*7\s*DE\s*AGOSTO\s*DE\s*2006",
         page_text,
         re.IGNORECASE,
     )
     if not start:
         return "", False, False
     tail = page_text[start.start():]
-    end = re.search(r"Bras[ií]lia,\\s*7\\s*de\\s*agosto\\s*de\\s*2006", tail, re.IGNORECASE)
+    end = re.search(r"Bras[ií]lia,\s*7\s*de\s*agosto\s*de\s*2006", tail, re.IGNORECASE)
     if end:
         return normalize_text(tail[:end.end()]), True, True
     return normalize_text(tail), True, False
