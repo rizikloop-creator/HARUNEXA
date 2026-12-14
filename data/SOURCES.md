@@ -176,3 +176,6 @@ O Portal da Legislação/REFLEGIS da Presidência da República, os serviços we
 **Outra constatação de triagem:** o item MEC Livros “O caminho da porta” (registro 300000136) exibe “Domínio Público: Sim”, mas a ficha do antigo portal Domínio Público indica como edição de referência *Teatro de Machado de Assis*, Martins Fontes, 2003. Essa edição moderna precisa de análise própria e não será usada como atalho para aprovar o texto. O registro permanece em HOLD até a identificação da edição digital e a comprovação de direitos de todos os elementos incluídos.
 
 Fontes: https://meclivros.mec.gov.br/search/view-work?id=300000136 e https://dominiopublico.mec.gov.br/pesquisa/DetalheObraDownload.do?co_midia=2&co_obra=17459
+
+
+A primeira amostra documental selecionada é a [Lei nº 11.340/2006 — revisão de versões e fontes](LEGISLATION_SAMPLE_REVIEW_LEI_11340.md). O registro permanece pendente; nenhuma permissão foi concedida.
