@@ -39,9 +39,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: harunexa-machado-bpe2048-context220-15k
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 49357861173
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: models
 
       - name: Load checkpoint, verify SHA and generate a real response
