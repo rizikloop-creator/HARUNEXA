@@ -1,0 +1,55 @@
+name: HARUNEXA literary corpus language-quality audit
+
+on:
+  push:
+    paths:
+      - ".github/workflows/language-corpus-audit.yml"
+      - "training/audit_language_corpus.py"
+      - "tests/test_audit_language_corpus.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test the language audit
+        run: |
+          python -m unittest discover -s tests -p 'test_audit_language_corpus.py' -v
+
+      - name: Download and reconstruct the pinned literary corpus
+        run: |
+          python -m training.import_machado_corpus \
+            --output data/machado_assis_candidate \
+            --report outputs/machado-corpus-audit.json
+
+      - name: Audit linguistic and extraction signals without exporting text
+        run: |
+          python -m training.audit_language_corpus \
+            --train data/machado_assis_candidate/train.jsonl \
+            --validation data/machado_assis_candidate/validation.jsonl \
+            --test data/machado_assis_candidate/test.jsonl \
+            --output outputs/machado-language-quality-audit.json \
+            --review-samples-per-split 12
+
+      - name: Upload audit report and review metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-machado-language-corpus-audit
+          path: |
+            outputs/machado-language-quality-audit.json
+            outputs/machado-corpus-audit.json
+            data/machado_assis_candidate/manifest.json
+          if-no-files-found: error
+          retention-days: 30
