@@ -27,6 +27,7 @@ class TestLegislationVersionAudit(unittest.TestCase):
     def test_url_allowlist_and_https(self):
         self.assertTrue(allowed_url("https://www2.camara.leg.br/lei"))
         self.assertTrue(allowed_url("https://legis.senado.leg.br/norma/572125"))
+        self.assertTrue(allowed_url("https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp"))
         self.assertFalse(allowed_url("http://legis.senado.leg.br/norma/572125"))
         self.assertFalse(allowed_url("https://legis.senado.leg.br.evil.test/x"))
 
