@@ -12,6 +12,7 @@ from training.serve import (
     load_engine,
     validate_generation_options,
     validate_messages,
+    RequestRateLimiter,
 )
 
 
@@ -148,6 +149,23 @@ class ModelServiceTests(unittest.TestCase):
             engine = load_engine(path, device_name="cpu", expected_sha256=digest)
             self.assertEqual(engine.health()["model_architecture"], LEGACY_ARCHITECTURE)
             self.assertEqual(engine.health()["checkpoint_step"], 15000)
+
+    def test_unvalidated_checkpoint_health_is_explicitly_experimental(self):
+        model = FakeModel()
+        engine = HarunexaEngine(
+            model, ByteTokenizerStub(), ModelConfig(vocab_size=257, block_size=64, n_layer=1, n_head=1, n_embd=8),
+            checkpoint_sha256="a" * 64, checkpoint_step=120, model_id="synthetic-smoke", device=torch.device("cpu"),
+        )
+        self.assertEqual(engine.health()["quality_status"], "not_conversation_validated")
+        self.assertTrue(engine.health()["experimental"])
+
+    def test_rate_limiter_allows_configured_requests_then_blocks(self):
+        limiter = RequestRateLimiter(max_requests=2, window_seconds=60)
+        self.assertTrue(limiter.allow("client-a", now=100.0))
+        self.assertTrue(limiter.allow("client-a", now=101.0))
+        self.assertFalse(limiter.allow("client-a", now=102.0))
+        self.assertTrue(limiter.allow("client-b", now=102.0))
+        self.assertTrue(limiter.allow("client-a", now=161.1))
 
     def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):
         from pathlib import Path
