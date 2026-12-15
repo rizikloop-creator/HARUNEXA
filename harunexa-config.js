@@ -4,6 +4,6 @@
 // Nunca coloque chaves de API, tokens ou credenciais neste arquivo do navegador.
 // Enquanto apiBaseUrl estiver vazio, a interface permanece honesta e não simula respostas.
 globalThis.HARUNEXA_CONFIG = Object.freeze({
-  apiBaseUrl: "",
+  apiBaseUrl: "https://harunexa-rizik-api.onrender.com",
   requestTimeoutMs: 90000,
 });
