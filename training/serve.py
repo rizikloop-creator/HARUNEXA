@@ -123,8 +123,8 @@ def build_prompt_tokens(
     if not user_rows:
         raise InvalidRequestError("at least one user message is required")
     latest_user = user_rows[-1]["content"]
-    prefix = encode("INSTRUÇÕES:\\n")
-    suffix = encode("\\n\\nHARUNEXA:")
+    prefix = encode("INSTRUÇÕES:\n")
+    suffix = encode("\n\nHARUNEXA:")
     budget = max_tokens - len(prefix) - len(suffix)
     if budget < 8:
         raise ValueError("context window is too small for prompt markers")
@@ -132,13 +132,13 @@ def build_prompt_tokens(
     user_budget = max(4, budget // 2)
     history_budget = max(0, budget - system_budget - user_budget)
     system_ids = _fit_token_ids(encode(system), system_budget, preserve_edges=True)
-    user_ids = _fit_token_ids(encode("USUÁRIO:\\n" + latest_user), user_budget)
+    user_ids = _fit_token_ids(encode("USUÁRIO:\n" + latest_user), user_budget)
     history_ids: list[int] = []
     if history_budget:
         previous = [row for row in messages if row["role"] in {"user", "assistant"}]
         previous = previous[:-1]
-        history_text = "\\n".join(
-            ("USUÁRIO:" if row["role"] == "user" else "HARUNEXA:") + "\\n" + row["content"]
+        history_text = "\n".join(
+            ("USUÁRIO:" if row["role"] == "user" else "HARUNEXA:") + "\n" + row["content"]
             for row in previous[-4:]
         )
         if history_text:
