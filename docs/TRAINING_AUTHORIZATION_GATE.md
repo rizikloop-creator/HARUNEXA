@@ -1,6 +1,6 @@
 # HARUNEXA — bloqueio de autorização do treinamento
 
-**Estado:** ativo na branch de auditoria. Corpus externo sem revisão documental individual continua bloqueado.
+**Estado:** aplicado ao comando de pré-treinamento nesta branch de integração. Corpus externo sem revisão documental individual continua bloqueado.
 
 ## Regra de execução
 
@@ -40,3 +40,8 @@ O gate verifica integridade, proveniência registrada e presença das decisões 
 python -m unittest tests.test_training_authorization -v
 python -m unittest discover -s tests -v
 ```
+
+
+## Integração no treinador e isolamento dos splits — 15/12/2026
+
+O comando `python -m training.train` agora exige `--manifest`. O gate é executado antes de carregar tokenizer/modelo ou iniciar otimização. A validação compara SHA-256, bytes, contagem de documentos, diretório de origem, proveniência individual e identificadores. Também rejeita `document_id` repetido ou texto normalizado idêntico entre treino, validação e, quando fornecido, teste. O workflow de smoke passa o manifesto e o teste reservado explicitamente. A autorização sintética continua marcada como exceção técnica interna e nunca como aprovação legal de corpus externo.
