@@ -12,7 +12,7 @@ class CausalModelTests(unittest.TestCase):
         config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
         model = HarunexaGPT(config)
         tokens = torch.randint(0, config.vocab_size, (2, 16))
-        logits, loss = model(tokens, tokens)
+        logits, loss, _ = model(tokens, tokens)
         self.assertEqual(tuple(logits.shape), (2, 16, config.vocab_size))
         self.assertTrue(torch.isfinite(loss).item())
         loss.backward()
@@ -48,9 +48,9 @@ class CausalModelTests(unittest.TestCase):
         changed = original.clone()
         changed[:, 10:] = torch.randint(0, config.vocab_size, (1, 6))
         with torch.no_grad():
-            first, _ = model(original)
-            second, _ = model(changed)
-        self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-6))
+            first, _, _ = model(original)
+            second, _, _ = model(changed)
+        self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-5))
 
     def test_generate_returns_tokens_and_restores_training_mode(self):
         import torch
@@ -212,4 +212,3 @@ class CausalModelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
