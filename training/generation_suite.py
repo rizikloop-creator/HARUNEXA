@@ -152,6 +152,15 @@ def main() -> None:
     tokenizer_serialized = json.dumps(
         tokenizer_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
+    tokenizer_sidecar = args.checkpoint.with_suffix(".tokenizer.json")
+    tokenizer_fingerprint = (
+        sha256_file(tokenizer_sidecar) if tokenizer_sidecar.is_file()
+        else hashlib.sha256(tokenizer_serialized).hexdigest()
+    )
+    tokenizer_fingerprint_source = (
+        "checkpoint-adjacent-sidecar" if tokenizer_sidecar.is_file()
+        else "canonical-embedded-tokenizer-metadata"
+    )
     model_config = model.config.to_dict() if hasattr(model, "config") else None
     model_architecture = (
         "legacy-layernorm-learned-position-v1"
@@ -165,7 +174,8 @@ def main() -> None:
         "model_architecture": model_architecture,
         "model_config": model_config,
         "tokenizer_type": tokenizer_payload.get("type", "utf8-byte"),
-        "tokenizer_sha256": hashlib.sha256(tokenizer_serialized).hexdigest(),
+        "tokenizer_sha256": tokenizer_fingerprint,
+        "tokenizer_fingerprint_source": tokenizer_fingerprint_source,
         "device": str(device),
         "prompt_mode": "held-out-work-prefixes" if args.prompt_data else "fixed-literary-prompts",
         "generation_config": {
