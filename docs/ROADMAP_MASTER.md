@@ -201,3 +201,18 @@ O responsável confirmou explicitamente que os 33 diálogos originais em pt-BR p
 A autorização de uso não altera o gate de qualidade. O SFT continua exigindo `review_status=approved`, revisor e data válidos em cada conversa. Não preencher esses campos automaticamente nem iniciar treino até terminar a revisão humana individual.
 
 O auditor e a CI foram atualizados para contabilizar separadamente autorização privada, aprovação humana de qualidade e prontidão para treinamento. A fila V2 não altera a autorização da fila de 18 diálogos nem de quaisquer fontes externas.
+
+
+## Estado operacional confirmado após a correção do checkpoint — 15/12/2026
+
+Esta atualização substitui somente os estados de implantação descritos acima que ficaram desatualizados; os registros históricos de experimentos e decisões anteriores permanecem preservados.
+
+- **Integridade:** o serviço usa o asset público da Release harunexa-synthetic-smoke, com SHA-256 obrigatório `ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0`. O hash foi alinhado ao binário efetivamente baixado; a verificação não foi desativada.
+- **Render:** deploy `dep-dcgr4k8u01pc73emobs0` concluiu como `live`. O log de inicialização confirma `ready=true`, `provider=own-model`, arquitetura `rope-rmsnorm-v2`, tokenizer `utf8-byte`, contexto 64, checkpoint de 120 passos e `generation_enabled=false`.
+- **Site:** `harunexa-config.js` aponta para `https://harunexa-rizik-api-gmnc.onrender.com`, o domínio real do serviço. A conexão de transporte está configurada; isso não significa que a geração esteja liberada.
+- **CI:** a execução geral mais recente observada concluiu com 270 testes aprovados; o deploy de Pages também concluiu com sucesso.
+- **Dados:** o lote Gutenberg documentado em `docs/GUTENBERG_APPROVED_BATCH_2026-12-15.md` contém 10 obras inteiras destinadas ao treino e duas obras inteiras separadas (uma validação e uma teste), com hashes no manifesto. Memórias póstumas (#54829) permanece preservada separadamente. O lote V2 de 33 diálogos tem autorização privada e revisão do responsável; o lote V3 de 1.200 diálogos tem autorização privada em lote, sem leitura humana independente item a item. Ambos proíbem uso comercial e distribuição dos pesos derivados.
+- **Bloqueio técnico decisivo:** nenhum checkpoint avaliado demonstrou ainda qualidade conversacional. O checkpoint atualmente servido continua sintético e de 120 passos; por isso a geração permanece desabilitada. Não promover nem conectar esse checkpoint como cérebro pronto.
+- **Próxima sequência:** (1) consolidar e validar o corpus Gutenberg com hashes e splits por obra no formato aceito pelo gate; (2) executar pré-treinamento experimental com checkpoint novo e original preservado; (3) avaliar geração pt-BR e bits por byte no conjunto de validação, mantendo o teste reservado intocado; (4) somente após linguagem legível, executar SFT privado autorizado e avaliação humana; (5) habilitar geração no serviço apenas após aprovação.
+
+**Não concluído:** pré-treinamento real com o lote Gutenberg, SFT válido de produção, avaliação humana independente, geração liberada, RAG de biblioteca e aprovação conversacional. O serviço está online como diagnóstico/health, não como assistente pronto.
