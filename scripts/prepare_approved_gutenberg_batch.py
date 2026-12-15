@@ -173,7 +173,8 @@ def prepare(args: argparse.Namespace) -> dict:
             "prepared_jsonl_sha256": sha256_bytes(per_work_payload),
             "word_sequence_preserved": True,
             "rights_registry_filename": rights["filename"],
-            "platform_license_policy_url": work["license_evidence_url"],
+            "platform_license_policy_url": work["platform_license_policy_url"],
+            "brazilian_license_evidence_url": rights["license_evidence_url"],
         })
 
     if len(split_books["train"]) != 10 or len(split_books["validation"]) != 1 or len(split_books["test"]) != 1:
