@@ -102,6 +102,30 @@ class ModelServiceTests(unittest.TestCase):
         self.assertEqual(model.received["repetition_penalty"], 1.08)
         self.assertFalse(model.training)
 
+    def test_loaded_sft_checkpoint_identifies_tuned_stage(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from training.model import HarunexaGPT
+        from training.serve import load_engine
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sft.pt"
+            config = ModelConfig(vocab_size=257, block_size=32, n_layer=1, n_head=1, n_embd=8, dropout=0.0)
+            model = HarunexaGPT(config)
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": config.to_dict(),
+                "tokenizer": {"type": "utf8-byte"},
+                "step": 15000,
+                "sft_steps": 120,
+            }, path)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            engine = load_engine(path, device_name="cpu", expected_sha256=digest)
+            status = engine.health()
+            self.assertEqual(status["sft_steps"], 120)
+            self.assertTrue(engine.model_id.endswith("-sft120"))
+
     def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):
         from pathlib import Path
         with self.assertRaises(EngineConfigurationError):
