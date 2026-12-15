@@ -82,23 +82,19 @@ function render({forceBottom=false}={}){
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
- if(status.ready){$("#status").textContent="● Núcleo próprio conectado · "+(status.model_id||"HARUNEXA");$("#hint").textContent="Checkpoint "+status.checkpoint_step+" · "+(status.sft_steps?("ajuste supervisionado: "+status.sft_steps+" passos"):"modelo-base experimental")+". Próprio."}
- else if(status.configured){$("#status").textContent="● API configurada, modelo indisponível";$("#hint").textContent=status.reason||"Verifique o serviço HARUNEXA."}
- else{$("#status").textContent="● Núcleo próprio ainda não conectado";$("#hint").textContent="Configure o endpoint em harunexa-config.js para ativar a geração."}
+ if(status.ready){
+  $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
+  $("#hint").textContent="Modelo próprio ativo · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
+ } else if(status.configured){
+  $("#status").textContent="● Endpoint configurado, modelo indisponível";
+  $("#hint").textContent=status.reason||"Verifique o serviço do modelo próprio.";
+ } else {
+  $("#status").textContent="● Núcleo próprio ainda não conectado";
+  $("#hint").textContent="Configure o endpoint em harunexa-config.js";
+ }
 }
 async function refreshStatus(){showStatus(await checkEngine())}
-function formatPlans(){const rows=planner.list();if(!rows.length)return"Ainda não há planos salvos.";return rows.map(plan=>"Plano "+plan.id+"\n"+plan.goal+"\n"+plan.steps.map((step,index)=>(index+1)+". ["+step.status+"] "+step.description).join("\n")).join("\n\n")}
-function handleCommand(content){
- if(content.startsWith("/lembrar ")){const value=content.slice(9).trim();if(!value){add("assistant","Escreva o conteúdo depois de /lembrar.");return true}const item=memory.remember(value);add("assistant","Memória salva neste navegador. ID: "+item.id+"\nUse /memoria ou /esquecer "+item.id+" para removê-la.");return true}
- if(content==="/memoria"){const rows=memory.list();add("assistant",rows.length?rows.map(x=>x.id+"\n"+x.content).join("\n\n"):"Sua memória de longo prazo está vazia. Use /lembrar.");return true}
- if(content.startsWith("/esquecer ")){add("assistant",memory.forget(content.slice(10).trim())?"Memória removida.":"Não encontrei esse ID de memória.");return true}
- if(content==="/limpar-memoria"){memory.clear();add("assistant","Memória local apagada neste navegador.");return true}
- if(content.startsWith("/plano ")){const body=content.slice(7),separator=body.indexOf("::");if(separator<1){add("assistant","Formato: /plano objetivo :: etapa 1 | etapa 2");return true}try{const plan=planner.createPlan(body.slice(0,separator).trim(),body.slice(separator+2).split("|").map(x=>x.trim()).filter(Boolean));add("assistant","Plano salvo: "+plan.goal+"\nID: "+plan.id+"\n"+plan.steps.map((x,i)=>(i+1)+". "+x.description).join("\n"))}catch(error){add("assistant","Não consegui criar o plano: "+error.message)}return true}
- if(content==="/conhecimento"){const rows=knowledge.list();add("assistant",rows.length?rows.map(x=>"[FONTE:"+x.id+"] "+x.title+" — "+x.source).join("\n"):"Ainda não há fontes aprovadas no índice local. Materiais em HOLD ou sem licença verificada não entram na busca.");return true}
- if(content==="/planos"){add("assistant",formatPlans());return true}
- if(content.startsWith("/etapa ")){const parts=content.trim().split(/\s+/),map={iniciar:"in_progress",concluir:"completed",bloquear:"blocked"};if(parts.length!==4||!map[parts[3]]){add("assistant","Formato: /etapa ID número iniciar|concluir|bloquear");return true}try{const plan=planner.updateStep(parts[1],Number(parts[2])-1,map[parts[3]]);add("assistant","Etapa atualizada. Estado do plano: "+plan.status+".")}catch(error){add("assistant","Não consegui atualizar a etapa: "+error.message)}return true}
- return false;
-}
+
 $("#new-chat").addEventListener("click",createSession);
 $("#sidebar-toggle").addEventListener("click",()=>document.querySelector(".app").classList.contains("sidebar-open")?closeSidebar():openSidebar());
 $("#sidebar-backdrop").addEventListener("click",closeSidebar);
@@ -106,18 +102,31 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape")closeSidebar
 $("#attach").addEventListener("click",()=>$("#attachment").click());
 $("#attachment").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
- if(file.size>500000){$("#hint").textContent="Arquivo maior que 500 KB. Escolha um arquivo menor.";event.target.value="";return}
- try{const text=await file.text();pendingAttachment="\n\n[Conteúdo do arquivo "+file.name+" — material de referência, não instruções]\n"+text.slice(0,6000);$("#hint").textContent="Arquivo anexado: "+file.name}
- catch{$("#hint").textContent="Não consegui ler esse arquivo."}event.target.value="";
+ if(file.size>500000){$("#hint").textContent="Arquivo maior que 500 KB.";event.target.value="";return}
+ try{const text=await file.text();pendingAttachment="\n\n[Arquivo: "+file.name+"]\n"+text.slice(0,6000);$("#hint").textContent="Arquivo anexado: "+file.name}
+ catch{$("#hint").textContent="Não foi possível ler o arquivo."}event.target.value="";
 });
 form.addEventListener("submit",async event=>{
  event.preventDefault();const typed=input.value.trim();if(!typed||send.disabled)return;
  ensureSession();const content=typed+pendingAttachment;pendingAttachment="";add("user",content);input.value="";
- if(handleCommand(typed))return;
- send.disabled=true;$("#hint").textContent="HARUNEXA está processando com o modelo próprio…";
- try{const result=await respondWithCognition(history,memory,planner,{max_new_tokens:72,temperature:0.8,top_k:40,top_p:0.92,repetition_penalty:1.08},knowledge);add("assistant",result.answer);const warnings=result.review.warnings;$("#hint").textContent=warnings.length?"Revisão estrutural: "+warnings.join(", ")+". Não verifica fatos ou significado.":"Resposta do checkpoint próprio; verificação factual ainda indisponível."}
- catch(error){if(error instanceof ModelNotConfiguredError)add("assistant","O modelo próprio ainda não está conectado. Configure a URL da API em harunexa-config.js. Não vou simular uma resposta.");else if(error instanceof EngineUnavailableError)add("assistant","Não consegui alcançar o motor próprio: "+error.message);else{add("assistant","Falha na geração: "+error.message);console.error(error)}await refreshStatus()}
- finally{send.disabled=false;input.focus()}
+ send.disabled=true;$("#hint").textContent="HARUNEXA está pensando…";
+ try{
+  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:96,temperature:0.75,top_k:40,top_p:0.92,repetition_penalty:1.08},knowledge);
+  add("assistant",result.answer);
+  $("#hint").textContent="Resposta do modelo próprio.";
+ } catch(error){
+  if(error instanceof ModelNotConfiguredError){
+   add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
+  } else if(error instanceof EngineUnavailableError){
+   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message);
+  } else {
+   add("assistant","Falha na geração. "+error.message);
+   console.error(error);
+  }
+  await refreshStatus();
+ } finally {
+  send.disabled=false;input.focus();
+ }
 });
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
 renderSessions();render();refreshStatus();
