@@ -15,20 +15,21 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [x] Primeiro pipeline de validação, deduplicação e separação de corpus JSONL.
 - [ ] Auditoria de fontes, licenças, consentimento e privacidade de um corpus real.
 - [x] Tokenizer BPE versionado e baseline causal treinável.
-- [x] Primeiro smoke training concluído do zero com corpus sintético original interno (100 passos; 152.256 parâmetros; checkpoint e avaliação de teste publicados como artefato).
+- [x] Smoke training RoPE/RMSNorm concluído do zero com corpus sintético interno, manifesto e hashes (120 passos; 2 camadas; largura 64; checkpoint e teste reservado publicados como artefato).
 - [ ] Avaliação linguística pt-BR, factualidade, instruções e robustez.
 - [ ] Memória RAG local com proveniência e referências.
 - [ ] Visão local e transcrição local de áudio.
 - [ ] Integração multimodal com o modelo central.
 
-**Estado preciso:** existe um checkpoint experimental treinado do zero exclusivamente com um pequeno corpus sintético original interno (GitHub Actions run 49309925811). Ele valida o pipeline de treinamento, mas não é um modelo conversacional pronto, não foi treinado com os 585 PDFs da Biblioteca Comum nem com o DOU/Corpus Carolina, e ainda não está conectado à interface. Nenhum documento externo foi aprovado para treinamento.
+**Estado preciso (15/12/2026):** o checkpoint sintético atual foi treinado do zero exclusivamente com 15 documentos internos de treino, 5 de validação e 3 de teste no workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682). O teste reservado mediu 2.050 alvos, 5,486 bits por byte e perplexidade por token 44,66. A avaliação de diálogo em 12 tarefas gerou texto ilegível; portanto, o checkpoint comprova o pipeline, não qualidade conversacional. O teste HTTP do serviço próprio em [49458525711](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458525711) confirmou carregamento real e duas chamadas encadeadas. Ele não está conectado ao site público: apiBaseUrl permanece vazio. Nenhum documento externo foi aprovado para treinamento.
 
-## Primeiro treinamento experimental — 14/12/2026
+## Primeiro treinamento experimental — 14/12/2026 (histórico)
 
-O workflow [HARUNEXA synthetic smoke training](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49309925811) concluiu com sucesso. Foi criado do zero um modelo causal experimental com 152.256 parâmetros, 2 camadas, largura 64 e tokenizer UTF-8 em 100 passos CPU. O corpus sintético original interno continha 15 documentos de treino, 5 de validação e 3 de teste, separados por documento. A perda de validação caiu de 4,8502 no passo 20 para 3,2608 no passo 100. No teste reservado, 2.050 alvos tiveram entropia cruzada média de 3,2809 bytes e perplexidade de 26,60 bytes.
+O workflow [HARUNEXA synthetic smoke training](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49309925811) concluiu com sucesso, com 100 passos e 152.256 parâmetros. Esse primeiro teste foi um smoke inicial e permanece preservado como histórico; não representa o checkpoint sintético mais recente.
 
-O artefato `harunexa-synthetic-smoke-training` contém checkpoint, métricas, benchmark e manifesto de proveniência. Este resultado comprova que o ciclo técnico de treinamento e avaliação funciona; não mede capacidade conversacional, factualidade ou qualidade geral. O corpus sintético não substitui o corpus real aprovado. O estado de aprovação de documentos externos continua em zero, e nenhum dos 585 arquivos BC-TEXTO, dos registros DOU ou das três edições BBM foi usado nesse treino.
+## Treinamento sintético mais recente — 15/12/2026
 
+O workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682) treinou do zero a arquitetura RoPE + RMSNorm + SwiGLU + KV-cache por 120 passos em CPU, com 2 camadas, largura 64 e tokenizer UTF-8 em bytes (vocabulário 257). O corpus original interno foi dividido por documento em 15 registros de treino, 5 de validação e 3 de teste. No conjunto de teste reservado, 2.050 alvos tiveram entropia cruzada média por token de 3,7990, perplexidade por token de 44,6576 e 5,486 bits por byte. A avaliação de diálogo de 12 tarefas continua ilegível; pontuações humanas permanecem nulas. O checkpoint tem SHA-256 `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`. Isso valida a execução do treinamento, não capacidade linguística útil, factualidade ou raciocínio.
 ## Arquitetura planejada
 1. **HARUNEXA GPT:** modelo causal de linguagem próprio.
 2. **Dados:** JSONL com texto, fonte, licença declarada, idioma e divisão.
