@@ -65,3 +65,17 @@ Também foi corrigido o truncamento do contexto: o algoritmo agora preserva o r�
 
 **Conclusão da reexecução:** o problema de formato do prompt foi corrigido e treino/benchmark agora usam a mesma representação. A causa principal continua sendo falta de capacidade aprendida nos pesos e insuficiência extrema do conjunto de SFT. A queda pequena de loss não converteu a geração em português legível. Não publicar nem implantar este checkpoint SFT.
 
+
+
+## Reexecução corrigida — todos os turnos do lote V2 (15/12/2026, 21:42 UTC)
+
+- Workflow: [HARUNEXA private pt-BR SFT experiment — all assistant turns](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49654297505), executado no commit `44bc9eb86f7cc6635dd4096a134cfc1593fd3b5e`.
+- Testes: `test_all_assistant_responses_in_33_dialogues_are_used_losslessly` e `test_all_99_assistant_responses_are_fully_covered_without_loss` passaram; a CI geral e a verificação de PR também passaram.
+- Pré-voo: 33 conversas, divisão por grupo de 27 treino / 6 validação; **99 respostas** verificadas (81 treino / 18 validação); 254 janelas de treino e 59 de validação; 1.610 tokens-alvo de resposta na validação; `answer_truncations=[]`; reconstrução exata de todos os tokens e zero perda.
+- Base: checkpoint sintético imutável, SHA-256 `ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0`, etapa 120, contexto 64, tokenizer UTF-8 em bytes.
+- SFT: 100 passos, CPU, batch 2, learning rate 1e-5, seed 42. A perda de validação de resposta foi 3,891003 no passo 10 e 3,845971 no passo 100, calculada em 1.610 tokens-alvo.
+- Checkpoint SFT efêmero: SHA-256 `7ccf5e8564aa0e32192284e79204a7653c2d842229f157249c10122ae8e14e7b`. O arquivo de pesos não foi retido nem publicado; o checkpoint-base original permaneceu intacto.
+- Avaliação pareada: mesmo benchmark reservado de 30 tarefas, SHA-256 `96ddfcf741354f47634cd9bbee8a9ffb01c189d23607a081e4ada980f3b16273`, mesmo template de chat e mesmo limite de geração. Foram geradas 30 respostas para a base e 30 para o SFT. Na inspeção dos textos, as saídas continuaram como sequências pseudoportuguesas ilegíveis, sem resposta compreensível às tarefas. Não foi atribuída nota humana independente; o relatório mantém `human_scores=NOT_REVIEWED`.
+- Artefato de métricas e avaliações, sem pesos: `harunexa-private-sft-all-turns-metrics-only`, ID `16933716746`.
+
+**Decisão:** o defeito de omissão de turnos foi corrigido e o pipeline SFT completo foi executado sem perda de respostas. Porém, o SFT não transformou o checkpoint sintético de 120 passos em um modelo conversacional. O candidato continua **não aprovado** e não deve ser conectado ao site. A próxima prioridade é o pré-treinamento real com o lote Gutenberg aprovado, mantendo as duas obras inteiras reservadas e o teste final intocado; depois será necessário repetir a avaliação pt-BR e somente então considerar novo SFT.
