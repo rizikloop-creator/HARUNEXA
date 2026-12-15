@@ -52,6 +52,35 @@ class CausalModelTests(unittest.TestCase):
             second, _, _ = model(changed)
         self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-5))
 
+    def test_cached_forward_matches_full_forward_for_single_and_chunked_decode(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(123)
+        config = ModelConfig(block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        tokens = torch.randint(0, config.vocab_size, (2, 11))
+
+        with torch.no_grad():
+            full_logits, _, _ = model(tokens)
+
+            # Single-token decoding must reproduce every position from full attention.
+            cache = None
+            single_step_logits = []
+            for position in range(tokens.shape[1]):
+                step_logits, _, cache = model(tokens[:, position:position + 1], kv_caches=cache)
+                single_step_logits.append(step_logits)
+            cached_single = torch.cat(single_step_logits, dim=1)
+
+            # Multi-token chunks exercise the offset causal mask for Q > 1.
+            prefix, _, cache = model(tokens[:, :4])
+            middle, _, cache = model(tokens[:, 4:8], kv_caches=cache)
+            suffix, _, cache = model(tokens[:, 8:], kv_caches=cache)
+            cached_chunked = torch.cat([prefix, middle, suffix], dim=1)
+
+        self.assertTrue(torch.allclose(full_logits, cached_single, atol=1e-5, rtol=1e-5))
+        self.assertTrue(torch.allclose(full_logits, cached_chunked, atol=1e-5, rtol=1e-5))
+
     def test_generate_returns_tokens_and_restores_training_mode(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
