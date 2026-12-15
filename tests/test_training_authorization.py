@@ -20,7 +20,7 @@ def write_split(root, filename, row):
 
 def synthetic_row(split, document_id):
     return {
-        "text": "Texto sintético original para testar o bloqueio e a autorização de treinamento.",
+        "text": f"Texto sintético original do documento {document_id} para testar o bloqueio e a autorização de treinamento.",
         "split": split,
         "document_id": document_id,
         "source": f"harunexa-original-synthetic:{document_id}",
@@ -29,18 +29,18 @@ def synthetic_row(split, document_id):
     }
 
 
-def approved_record():
+def approved_record(filename="obra-001.pdf"):
     return {
-        "filename": "obra-001.pdf",
+        "filename": filename,
         "work_title": "Obra pública",
         "author": "Autor identificado",
         "translator": "",
         "publication_year": "1900",
-        "source_url": "https://arquivo.gov.br/obra-001.pdf",
+        "source_url": f"https://arquivo.gov.br/{filename}",
         "work_rights_status": "verified_public_domain",
         "translation_rights_status": "not_applicable",
         "license": "Public-Domain",
-        "license_evidence_url": "https://arquivo.gov.br/direitos-obra-001",
+        "license_evidence_url": f"https://arquivo.gov.br/direitos-{filename}",
         "training_permission": "yes",
         "commercial_use_permission": "yes",
         "checkpoint_distribution_permission": "yes",
@@ -105,7 +105,8 @@ class TrainingAuthorizationTests(unittest.TestCase):
             validate_training_authorization(self.manifest, self.train, self.valid)
 
     def test_document_level_approved_external_corpus_is_accepted(self):
-        approval = approved_record()
+        approval = approved_record("obra-001.pdf")
+        approval_valid = approved_record("obra-002.pdf")
         train_row = {
             "text": "Texto externo aprovado para o conjunto de treino.",
             "source": approval["source_url"],
@@ -115,15 +116,26 @@ class TrainingAuthorizationTests(unittest.TestCase):
             "language": "pt-BR",
             "split": "train",
         }
-        valid_row = dict(train_row, text="Texto externo aprovado para validação.", split="validation")
+        valid_row = {
+            "text": "Texto distinto da segunda obra aprovada para validação.",
+            "source": approval_valid["source_url"],
+            "license": approval_valid["license"],
+            "license_evidence_url": approval_valid["license_evidence_url"],
+            "document_id": approval_valid["filename"],
+            "language": "pt-BR",
+            "split": "validation",
+        }
         files = {
             "train.jsonl": write_split(self.root, "train.jsonl", train_row),
             "validation.jsonl": write_split(self.root, "validation.jsonl", valid_row),
         }
         self.write_manifest({
             "rights_decision": "APPROVED_BY_DOCUMENT_REVIEW",
-            "approved_files": [approval["filename"]],
-            "rights_review": {approval["filename"]: approval},
+            "approved_files": [approval["filename"], approval_valid["filename"]],
+            "rights_review": {
+                approval["filename"]: approval,
+                approval_valid["filename"]: approval_valid,
+            },
             "files": files,
         })
 
@@ -133,16 +145,18 @@ class TrainingAuthorizationTests(unittest.TestCase):
     def test_external_record_without_individual_approval_is_rejected(self):
         approval = approved_record()
         row = {
-            "text": "Texto de fonte externa sem registro individual de aprovação.",
+            "text": "Texto de fonte externa sem registro individual de aprovação, parte um.",
             "source": approval["source_url"],
             "license": approval["license"],
             "license_evidence_url": approval["license_evidence_url"],
-            "document_id": "outro-arquivo.pdf",
+            "document_id": "outro-arquivo-treino.pdf",
             "split": "train",
         }
+        valid_row = dict(row, text="Texto separado de fonte externa sem aprovação, parte dois.",
+                         document_id="outro-arquivo-validacao.pdf", split="validation")
         files = {
             "train.jsonl": write_split(self.root, "train.jsonl", row),
-            "validation.jsonl": write_split(self.root, "validation.jsonl", dict(row, split="validation")),
+            "validation.jsonl": write_split(self.root, "validation.jsonl", valid_row),
         }
         self.write_manifest({
             "rights_decision": "APPROVED_BY_DOCUMENT_REVIEW",
