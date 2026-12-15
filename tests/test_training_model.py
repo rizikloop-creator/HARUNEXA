@@ -115,6 +115,7 @@ class CausalModelTests(unittest.TestCase):
 
     def test_one_step_training_checkpoint_and_benchmark_cli(self):
         import contextlib
+        import hashlib
         import io
         import json
         import sys
@@ -134,9 +135,38 @@ class CausalModelTests(unittest.TestCase):
                 "A HARUNEXA aprende padrões de linguagem em português. "
                 "Este exemplo é fictício e serve apenas para verificar o ciclo técnico. "
             ) * 4
-            row = json.dumps({"text": sample_text}, ensure_ascii=False) + "\n"
-            train_path.write_text(row, encoding="utf-8")
-            valid_path.write_text(row, encoding="utf-8")
+            rows = {
+                "train.jsonl": [{
+                    "text": sample_text, "split": "train", "document_id": "fixture-train",
+                    "source": "harunexa-original-synthetic:fixture-train",
+                    "source_class": "internal_synthetic",
+                    "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used.",
+                }],
+                "validation.jsonl": [{
+                    "text": sample_text + " Validação independente do fluxo de teste.",
+                    "split": "validation", "document_id": "fixture-validation",
+                    "source": "harunexa-original-synthetic:fixture-validation",
+                    "source_class": "internal_synthetic",
+                    "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used.",
+                }],
+            }
+            files = {}
+            for filename, records in rows.items():
+                payload = "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in records)
+                (root / filename).write_text(payload, encoding="utf-8")
+                files[filename] = {
+                    "documents": len(records),
+                    "bytes": len(payload.encode("utf-8")),
+                    "sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+                }
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({
+                "corpus_type": "internal_synthetic_smoke",
+                "third_party_sources": [],
+                "not_a_legal_approval": True,
+                "external_rights_registry": "not_applicable_to_this_original_internal_smoke_corpus; no external works included",
+                "files": files,
+            }, ensure_ascii=False), encoding="utf-8")
             checkpoint_path = root / "tiny-checkpoint.pt"
             metrics_path = checkpoint_path.with_suffix(".metrics.jsonl")
             report_path = root / "benchmark.json"
@@ -148,6 +178,7 @@ class CausalModelTests(unittest.TestCase):
                     "train.py",
                     "--train", str(train_path),
                     "--valid", str(valid_path),
+                    "--manifest", str(manifest_path),
                     "--output", str(checkpoint_path),
                     "--steps", "1",
                     "--batch-size", "2",
