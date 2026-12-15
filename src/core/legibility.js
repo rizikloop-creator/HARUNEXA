@@ -1,7 +1,4 @@
-/** Deterministic readability gate for the experimental byte checkpoint. Not a factuality check.
- *  TEMPORARY BYPASS (2026-12-15): always returns false so the experimental tiny model’s raw output is shown.
- *  Remove this early return once the checkpoint produces coherent text.
- */
+/** Deterministic readability gate for the experimental byte checkpoint. Not a factuality check. */
 const VOWELS = "aeiouyáàâãäåéèêëíìîïóòôõöúùûüýÿæœø";
 
 function isVowel(ch) {
@@ -9,9 +6,6 @@ function isVowel(ch) {
 }
 
 export function isIllegible(text) {
-  // Temporary bypass for experimental checkpoint — show raw output
-  return false;
-
   const raw = String(text ?? "").replace(/\r\n/g, "\n").trim();
   if (!raw) return true;
   let letters = 0;
