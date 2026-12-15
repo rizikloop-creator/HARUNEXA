@@ -41,7 +41,6 @@ jobs:
           cache-dependency-path: |
             requirements-training.txt
             requirements-training-fast.txt
-            requirements-pdf-audit.txt
 
       - name: Install CPU PyTorch and repository dependencies
         run: |
@@ -49,7 +48,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -r requirements-training.txt
           python -m pip install -r requirements-training-fast.txt
-          python -m pip install -r requirements-pdf-audit.txt
+          python -m pip install pypdf
 
       - name: Run full project regression suite before any training
         run: |
