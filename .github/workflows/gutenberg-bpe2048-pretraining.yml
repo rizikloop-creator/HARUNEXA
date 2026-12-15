@@ -5,6 +5,18 @@ on:
     branches:
       - train/gutenberg-bpe2048-authorized-2026-12-15
     paths:
+      - "data/rights_registry.tsv"
+      - "data/raw/gutenberg_approved/manifest-2026-12-15.json"
+      - "scripts/prepare_approved_gutenberg.py"
+      - "scripts/prepare_approved_gutenberg_batch.py"
+      - "scripts/validate_rights_registry.py"
+      - "training/authorization.py"
+      - "training/train.py"
+      - "training/evaluate_lm.py"
+      - "tests/test_prepare_approved_gutenberg.py"
+      - "tests/test_gutenberg_rights_registry.py"
+      - "tests/test_evaluate_lm.py"
+      - ".github/workflows/gutenberg-bpe2048-pretraining.yml"
   pull_request:
     branches:
       - main
@@ -21,7 +33,6 @@ on:
       - "tests/test_gutenberg_rights_registry.py"
       - "tests/test_evaluate_lm.py"
       - ".github/workflows/gutenberg-bpe2048-pretraining.yml"
-
 permissions:
   contents: read
 
