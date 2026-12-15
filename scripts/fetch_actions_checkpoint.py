@@ -1,46 +1,70 @@
 #!/usr/bin/env python3
-"""Fetch the pinned experimental HARUNEXA checkpoint from a public GitHub Release."""
+"""Fetch and verify the pinned experimental HARUNEXA checkpoint."""
 from __future__ import annotations
 import argparse
 import hashlib
+import io
 import json
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 DEFAULT_URL = "https://github.com/rizikloop-creator/HARUNEXA/releases/download/harunexa-synthetic-smoke/harunexa-synthetic-smoke.pt"
+CHECKPOINT_MEMBER = "outputs/harunexa-synthetic-smoke.pt"
 MAX_CHECKPOINT_BYTES = 10 * 1024 * 1024
 
 
-class CheckpointFetchError(RuntimeError):
-    pass
+class ArtifactFetchError(RuntimeError):
+    """Raised when an artifact is missing, invalid, or fails integrity checks."""
+
+
+CheckpointFetchError = ArtifactFetchError
+
+
+def extract_checkpoint(archive_bytes: bytes, expected_sha256: str) -> bytes:
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+            members = [n for n in archive.namelist() if n == CHECKPOINT_MEMBER]
+            if len(members) != 1:
+                raise ArtifactFetchError("Artifact must contain exactly one expected checkpoint member.")
+            info = archive.getinfo(CHECKPOINT_MEMBER)
+            if info.file_size > MAX_CHECKPOINT_BYTES:
+                raise ArtifactFetchError("Checkpoint exceeds the allowed size.")
+            checkpoint = archive.read(CHECKPOINT_MEMBER)
+    except zipfile.BadZipFile as exc:
+        raise ArtifactFetchError("Downloaded artifact is not a valid ZIP archive.") from exc
+    if len(expected_sha256) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected_sha256):
+        raise ArtifactFetchError("Expected SHA-256 must contain exactly 64 hexadecimal characters.")
+    actual = hashlib.sha256(checkpoint).hexdigest()
+    if actual.lower() != expected_sha256.lower():
+        raise ArtifactFetchError(f"SHA-256 mismatch: expected {expected_sha256}, received {actual}.")
+    return checkpoint
 
 
 def fetch_checkpoint(url: str, expected_sha256: str, output: Path) -> dict:
     if not url.startswith("https://github.com/rizikloop-creator/HARUNEXA/releases/download/"):
         raise ValueError("checkpoint URL must be an HTTPS asset from the HARUNEXA GitHub Releases")
-    if len(expected_sha256) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected_sha256):
-        raise ValueError("expected SHA-256 must contain exactly 64 hexadecimal characters")
     request = urllib.request.Request(url, headers={"User-Agent": "HARUNEXA-experimental-deployer"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             if response.status != 200:
-                raise CheckpointFetchError(f"Release download returned HTTP {response.status}.")
-            checkpoint = response.read(MAX_CHECKPOINT_BYTES + 1)
+                raise ArtifactFetchError(f"Release download returned HTTP {response.status}.")
+            payload = response.read(MAX_CHECKPOINT_BYTES + 1)
     except urllib.error.HTTPError as exc:
-        raise CheckpointFetchError(f"GitHub Release download failed with HTTP {exc.code}.") from exc
+        raise ArtifactFetchError(f"GitHub Release download failed with HTTP {exc.code}.") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise CheckpointFetchError(f"Could not reach GitHub Releases: {exc}") from exc
-    if len(checkpoint) > MAX_CHECKPOINT_BYTES or len(checkpoint) < 1024:
-        raise CheckpointFetchError("Checkpoint size is outside the allowed 1 KB–10 MB range.")
-    actual = hashlib.sha256(checkpoint).hexdigest()
+        raise ArtifactFetchError(f"Could not reach GitHub Releases: {exc}") from exc
+    if len(payload) > MAX_CHECKPOINT_BYTES or len(payload) < 1024:
+        raise ArtifactFetchError("Checkpoint size is outside the allowed 1 KB–10 MB range.")
+    actual = hashlib.sha256(payload).hexdigest()
     if actual.lower() != expected_sha256.lower():
-        raise CheckpointFetchError(f"Checkpoint SHA-256 mismatch: expected {expected_sha256}, received {actual}.")
+        raise ArtifactFetchError(f"SHA-256 mismatch: expected {expected_sha256}, received {actual}.")
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
-    temporary.write_bytes(checkpoint)
+    temporary.write_bytes(payload)
     temporary.replace(output)
-    return {"checkpoint_path": str(output), "checkpoint_bytes": len(checkpoint),
+    return {"checkpoint_path": str(output), "checkpoint_bytes": len(payload),
             "checkpoint_sha256": actual, "source": "github_release"}
 
 
@@ -52,7 +76,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         result = fetch_checkpoint(args.url, args.sha256, args.output)
-    except (CheckpointFetchError, OSError, ValueError) as exc:
+    except (ArtifactFetchError, OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
