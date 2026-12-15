@@ -5,6 +5,7 @@ import { MemoryStore } from "../src/core/memory.js";
 import { KnowledgeStore } from "../src/core/knowledge.js";
 import { TaskPlanner } from "../src/core/planner.js";
 import { respondWithCognition } from "../src/core/orchestrator.js";
+import { checkEngine } from "../src/core/engine.js";
 
 function makeStorage() {
   const values = new Map();
@@ -74,6 +75,7 @@ test("multi-turn cognition sends explicit memory, active plan and approved knowl
       { role: "assistant", content: "A arquitetura registrada usa um Transformer próprio." },
       { role: "user", content: "Como o KV-cache se encaixa no Transformer próprio?" },
     ];
+    await checkEngine();
     const result = await respondWithCognition(
       history, reopenedMemory, planner,
       { maxHistoryChars: 5000, maxHistoryMessages: 10, max_new_tokens: 16 },
