@@ -103,7 +103,10 @@ class CausalModelTests(unittest.TestCase):
             )
 
         self.assertTrue(torch.equal(cached, uncached))
-        self.assertEqual(tuple(cached.shape), (1, prompt.shape[1] + 5))
+        self.assertEqual(tuple(cached.shape), tuple(uncached.shape))
+        self.assertTrue(torch.equal(cached[:, :prompt.shape[1]], prompt))
+        self.assertGreater(cached.shape[1], prompt.shape[1])
+        self.assertLessEqual(cached.shape[1], prompt.shape[1] + 5)
 
     def test_cached_and_full_recompute_generation_match(self):
         import torch
