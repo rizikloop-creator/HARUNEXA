@@ -122,3 +122,21 @@ O SFT privado anterior usou apenas 9 conversas de treino e 2 de validação, e o
 - [Código de importação do corpus](../training/import_machado_corpus.py)
 - [Arquitetura do modelo](../training/model.py)
 - [Benchmark de bits por byte](../training/benchmark.py)
+
+
+## 10. Correção do bloqueio no caminho de treinamento
+
+A inspeção do fluxo executável encontrou uma brecha adicional à auditoria de dados: `training.import_machado_corpus` registrava `PENDING_INDEPENDENT_HUMAN_REVIEW`, mas ainda escrevia arquivos JSONL de treino/validação/teste. Os workflows Machado BPE-1024 e BPE-2048 chamavam `training.train` em seguida, sem exigir nem conferir uma autorização por documento. O estado pendente estava visível no manifesto, mas não era uma condição impeditiva para o treinador.
+
+A correção proposta nesta branch:
+
+- torna `--manifest` obrigatório no treinador;
+- verifica os hashes, tamanhos e contagens dos arquivos exatos utilizados;
+- aceita corpus externo somente com manifesto de importação e fichas documentais aprovadas, conferindo cada `document_id`, origem, licença e evidência;
+- mantém como única exceção técnica o corpus sintético original interno, explicitamente marcado e sem fontes de terceiros;
+- desativa os dois workflows de treino Machado enquanto a revisão individual de direitos estiver pendente;
+- preserva o smoke test sintético como teste de funcionamento do pipeline, sem tratá-lo como corpus de capacidade geral.
+
+Os checks anteriores do commit auditado passaram, mas eles não testavam essa barreira ponta a ponta. A nova suíte de autorização adicionada nesta branch cobre manifesto pendente, documento externo sem aprovação, aprovação individual correspondente e adulteração de arquivo após a geração do manifesto. A liberação efetiva depende da execução bem-sucedida dos checks desta branch e da integração revisada; o PR permanece em rascunho e não foi mesclado automaticamente.
+
+**Estado do corpus real:** continua bloqueado até que existam registros humanos completos e evidências válidas para os documentos exatos. Nenhum novo treinamento com o corpus Machado foi executado nesta correção.
