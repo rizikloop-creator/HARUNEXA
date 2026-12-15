@@ -199,6 +199,14 @@ class HarunexaEngine:
         self.model_architecture = model_architecture
         self.tokenizer_type = tokenizer_type
         self.quality_status = quality_status
+        self.tokenizer_sha256 = hashlib.sha256(
+            json.dumps(
+                tokenizer.to_dict() if tokenizer is not None else {"type": "utf8-byte", "version": 1},
+                sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        self.checkpoint_file = ""
+        self.data_authorization_type = "unknown"
         self._lock = threading.RLock()
 
     def health(self) -> dict[str, Any]:
@@ -210,7 +218,11 @@ class HarunexaEngine:
             "sft_steps": self.sft_steps,
             "model_architecture": self.model_architecture,
             "checkpoint_sha256": self.checkpoint_sha256,
+            "checkpoint_step": self.checkpoint_step,
             "tokenizer_type": self.tokenizer_type,
+            "tokenizer_sha256": self.tokenizer_sha256,
+            "checkpoint_file": self.checkpoint_file,
+            "data_authorization_type": self.data_authorization_type,
             "vocab_size": self.config.vocab_size,
             "context_tokens": self.config.block_size,
             "device": str(self.device),
@@ -226,7 +238,10 @@ class HarunexaEngine:
 
     def decode(self, token_ids: list[int]) -> str:
         if self.tokenizer is not None:
-            return self.tokenizer.decode(token_ids)
+            try:
+                return self.tokenizer.decode(token_ids)
+            except UnicodeDecodeError as exc:
+                raise GeneratedTextDecodeError(exc) from exc
         raw = bytearray()
         for token in token_ids:
             if token == 0:
@@ -324,7 +339,7 @@ def load_engine(
     model_id = f"harunexa-gpt-vocab{config.vocab_size}-ctx{config.block_size}-step{step}"
     if sft_steps:
         model_id += f"-sft{sft_steps}"
-    return HarunexaEngine(
+    engine = HarunexaEngine(
         model,
         tokenizer,
         config,
@@ -337,6 +352,12 @@ def load_engine(
         tokenizer_type=tokenizer_meta.get("type", "utf8-byte"),
         quality_status=quality_status,
     )
+    engine.checkpoint_file = checkpoint_path.name
+    engine.data_authorization_type = (
+        authorization.get("authorization_type", "unknown")
+        if isinstance(authorization, dict) else "unknown"
+    )
+    return engine
 
 
 def make_handler(
