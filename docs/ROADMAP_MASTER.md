@@ -111,3 +111,8 @@ O relatório `training/MULTITURN_EVAL_FINDINGS_2026-12-15.md` avaliou seis taref
 - **Serviço:** o motor próprio passou no teste de fumaça pós-merge e o site está publicado. `apiBaseUrl` continua vazio porque Pages não hospeda PyTorch e não existe endpoint HTTPS privado/autenticado; não conectar um endpoint de teste ou expor um servidor aberto.
 
 **Próxima condição para treinamento de produção:** revisão humana do primeiro lote externo, allowlist exportada pelo validador, importação imutável e split por obra; depois, pretraining/SFT com benchmark reservado e avaliação linguística humana.
+
+
+## Primeiro lote jurídico candidato — 15/12/2026
+
+Foram selecionados três atos oficiais para revisão por documento: Constituição compilada, Lei 12.527/2011 e Lei 13.709/2018. A base autoral é o art. 8º, IV, da Lei 9.610/1998, que exclui atos oficiais da proteção autoral. O uso inicial recomendado é RAG jurídico com citações, preservando versão e data; os textos não formam um corpus geral de português. **Continuam em HOLD até a captura do texto canônico, conferência de versão/PII e revisão humana individual.** Nenhuma allowlist foi exportada para esses itens. Documento de triagem: docs/FIRST_LEGAL_CORPUS_CANDIDATES_2026-12-15.md.
