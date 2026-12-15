@@ -105,6 +105,7 @@ class ModelServiceTests(unittest.TestCase):
         engine = HarunexaEngine(
             model, ByteTokenizerStub(), ModelConfig(vocab_size=257, block_size=64, n_layer=1, n_head=1, n_embd=8),
             checkpoint_sha256="a" * 64, checkpoint_step=3, model_id="unit-test", device=torch.device("cpu"),
+            quality_status="conversation_validated",
         )
         result = engine.generate([{"role": "user", "content": "Responda"}], {"max_new_tokens": 3})
         self.assertEqual(result["response"], "OK")
