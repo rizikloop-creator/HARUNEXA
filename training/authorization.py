@@ -104,7 +104,7 @@ def _valid_rights_record(record: object) -> bool:
 
 
 def validate_training_authorization(
-    manifest_path: Path, train_path: Path, valid_path: Path
+    manifest_path: Path, train_path: Path, valid_path: Path, test_path: Path | None = None
 ) -> dict:
     """Verify file hashes and require either internal synthetic data or per-file rights approval."""
     manifest_path = manifest_path.resolve()
@@ -121,11 +121,15 @@ def validate_training_authorization(
 
     train_rows = _read_split(train_path, "train", root, files)
     valid_rows = _read_split(valid_path, "validation", root, files)
+    test_rows = _read_split(test_path, "test", root, files) if test_path is not None else []
 
     if manifest.get("corpus_type") == "internal_synthetic_smoke":
         if manifest.get("third_party_sources") != [] or manifest.get("not_a_legal_approval") is not True:
             raise PermissionError("synthetic smoke manifest is missing its explicit internal-only declarations")
-        for split_name, rows in (("train", train_rows), ("validation", valid_rows)):
+        split_rows = [("train", train_rows), ("validation", valid_rows)]
+        if test_path is not None:
+            split_rows.append(("test", test_rows))
+        for split_name, rows in split_rows:
             for index, row in enumerate(rows, start=1):
                 if row.get("source_class") != "internal_synthetic":
                     raise PermissionError(f"{split_name} record {index} is not marked as internally authored")
@@ -138,6 +142,7 @@ def validate_training_authorization(
             "manifest_sha256": _sha256(manifest_path),
             "train_documents": len(train_rows),
             "validation_documents": len(valid_rows),
+            "test_documents": len(test_rows) if test_path is not None else None,
         }
 
     if manifest.get("rights_decision") != "APPROVED_BY_DOCUMENT_REVIEW":
@@ -149,7 +154,10 @@ def validate_training_authorization(
     if not isinstance(reviews, dict) or not reviews or not isinstance(approved_files, list):
         raise PermissionError("manifest lacks the document-level rights review and approved file list")
 
-    for split_name, rows in (("train", train_rows), ("validation", valid_rows)):
+    split_rows = [("train", train_rows), ("validation", valid_rows)]
+    if test_path is not None:
+        split_rows.append(("test", test_rows))
+    for split_name, rows in split_rows:
         for index, row in enumerate(rows, start=1):
             document_id = row.get("document_id")
             record = reviews.get(document_id) if isinstance(document_id, str) else None
@@ -169,4 +177,5 @@ def validate_training_authorization(
         "manifest_sha256": _sha256(manifest_path),
         "train_documents": len(train_rows),
         "validation_documents": len(valid_rows),
+        "test_documents": len(test_rows) if test_path is not None else None,
     }
