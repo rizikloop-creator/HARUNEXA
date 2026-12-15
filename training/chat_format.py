@@ -52,7 +52,7 @@ def encode_bounded_prompt(
     if len(token_ids) <= max_tokens:
         return token_ids
 
-    marker = "\\n[contexto anterior omitido]\\n"
+    marker = "\n[contexto anterior omitido]\n"
     marker_ids = encode(marker)
     remaining = max_tokens - len(marker_ids)
     if remaining < 2:
