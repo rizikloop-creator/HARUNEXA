@@ -59,7 +59,7 @@ class CausalModelTests(unittest.TestCase):
         config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
         model = HarunexaGPT(config)
         prompt = torch.tensor([[ord("A") + 1]], dtype=torch.long)
-        generated = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=8)
+        generated = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=8, top_p=0.9, repetition_penalty=1.1)
         self.assertEqual(generated.shape[0], 1)
         self.assertGreaterEqual(generated.shape[1], 1)
         self.assertLessEqual(generated.shape[1], 4)
@@ -212,3 +212,4 @@ class CausalModelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
