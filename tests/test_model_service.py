@@ -55,11 +55,15 @@ class ModelServiceTests(unittest.TestCase):
 
     def test_validates_generation_bounds(self):
         self.assertEqual(
-            validate_generation_options({"max_new_tokens": 10, "temperature": 0.7, "top_k": 20}),
-            {"max_new_tokens": 10, "temperature": 0.7, "top_k": 20},
+            validate_generation_options({"max_new_tokens": 10, "temperature": 0.7, "top_k": 20, "top_p": 0.9, "repetition_penalty": 1.1}),
+            {"max_new_tokens": 10, "temperature": 0.7, "top_k": 20, "top_p": 0.9, "repetition_penalty": 1.1},
         )
         with self.assertRaises(InvalidRequestError):
             validate_generation_options({"max_new_tokens": 999})
+        with self.assertRaises(InvalidRequestError):
+            validate_generation_options({"top_p": 1.1})
+        with self.assertRaises(InvalidRequestError):
+            validate_generation_options({"repetition_penalty": 0.9})
 
     def test_prompt_format_preserves_latest_user_message(self):
         prompt = format_prompt([{"role": "user", "content": "Explique a memória"}])
@@ -78,6 +82,8 @@ class ModelServiceTests(unittest.TestCase):
         self.assertEqual(result["model_id"], "unit-test")
         self.assertEqual(result["checkpoint_step"], 3)
         self.assertEqual(model.received["max_new_tokens"], 3)
+        self.assertEqual(model.received["top_p"], 0.95)
+        self.assertEqual(model.received["repetition_penalty"], 1.08)
         self.assertFalse(model.training)
 
     def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):
