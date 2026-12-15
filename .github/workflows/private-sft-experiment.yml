@@ -1,4 +1,4 @@
-name: HARUNEXA private SFT experiment
+name: HARUNEXA private SFT experiment (synthetic-only base)
 
 on:
   push:
