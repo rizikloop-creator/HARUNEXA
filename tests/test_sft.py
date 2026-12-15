@@ -170,6 +170,25 @@ class SFTPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(SFTDataError, "must not overwrite"):
                 run_sft(path, path, path, path, path)
 
+    def test_long_answer_is_split_into_lossless_windows(self):
+        from training.train_sft import prepare_examples
+        answer = ("HARUNEXA preserva todo o conteúdo. " * 40).strip()
+        messages = [{"role": "user", "content": "Explique como funciona."},
+                    {"role": "assistant", "content": answer}]
+        windows = prepare_examples(messages, tokenizer=None, block_size=64)
+        expected = [byte + 1 for byte in answer.encode("utf-8")]
+        covered = [token for window in windows for token in window["answer_token_ids"]]
+        self.assertGreater(len(windows), 1)
+        self.assertEqual(covered, expected)
+        self.assertTrue(all(len(window["input_ids"]) <= 64 for window in windows))
+
+    def test_single_example_wrapper_refuses_silent_truncation(self):
+        from training.train_sft import prepare_example
+        messages = [{"role": "user", "content": "Resuma."},
+                    {"role": "assistant", "content": "Resposta longa. " * 30}]
+        with self.assertRaisesRegex(ValueError, "use prepare_examples"):
+            prepare_example(messages, tokenizer=None, block_size=64)
+
 
 if __name__ == "__main__":
     unittest.main()
