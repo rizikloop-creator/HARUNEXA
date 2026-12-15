@@ -10,6 +10,9 @@ on:
       - "scripts/validate_legacy_artifacts.py"
       - "scripts/validate_smoke_architecture.py"
       - "training/evaluate_conversations.py"
+      - "training/generation_suite.py"
+      - "training/compare_generations.py"
+      - "tests/test_compare_generations.py"
       - "data/evaluation/conversations_ptbr_v1.jsonl"
       - ".github/workflows/legacy-checkpoint-validation.yml"
       - "requirements-training.txt"
@@ -68,6 +71,26 @@ jobs:
           python scripts/validate_smoke_architecture.py \
             --checkpoint artifacts/current-smoke/outputs/harunexa-synthetic-smoke.pt \
             --output outputs/current-architecture-smoke-validation.json
+      - name: Generate BPE-1024/15k on the shared fixed Portuguese prompts
+        run: |
+          python -m training.generation_suite \
+            --checkpoint artifacts/bpe1024/outputs/harunexa-machado-duration-15k.pt \
+            --output outputs/generation-bpe1024-15k.json \
+            --device cpu --seed 42 --max-new-tokens 350 \
+            --temperature 0.8 --top-k 50
+      - name: Generate BPE-2048/15k on the same prompts and seeds
+        run: |
+          python -m training.generation_suite \
+            --checkpoint artifacts/bpe2048/outputs/harunexa-machado-bpe2048-context220-15k.pt \
+            --output outputs/generation-bpe2048-15k.json \
+            --device cpu --seed 42 --max-new-tokens 300 \
+            --temperature 0.8 --top-k 50
+      - name: Compare paired generations without automatic model selection
+        run: |
+          python -m training.compare_generations \
+            --bpe1024 outputs/generation-bpe1024-15k.json \
+            --bpe2048 outputs/generation-bpe2048-15k.json \
+            --output outputs/generation-paired-comparison.json
       - name: Evaluate multi-turn conversations on BPE-1024/15k
         run: |
           python -m training.evaluate_conversations \
@@ -99,5 +122,8 @@ jobs:
             outputs/conversations-bpe1024-15k.json
             outputs/conversations-bpe2048-15k.json
             outputs/conversations-current-120-step-smoke.json
+            outputs/generation-bpe1024-15k.json
+            outputs/generation-bpe2048-15k.json
+            outputs/generation-paired-comparison.json
           if-no-files-found: error
           retention-days: 90
