@@ -66,6 +66,34 @@ function saveHistory(){
  const first=item.messages.find(x=>x.role==="user");if(first&&item.title==="Nova conversa")item.title=titleFrom(first.content);
  persist();renderSessions();
 }
+
+function renderMemories(){
+ const list=$("#memory-list"), count=$("#memory-count");
+ if(!list)return;
+ const items=memory.list().slice().reverse();
+ if(count)count.textContent=String(items.length);
+ list.replaceChildren();
+ if(!items.length){
+  const empty=document.createElement("p");empty.textContent="Nenhuma memória salva.";list.append(empty);return;
+ }
+ for(const item of items){
+  const row=document.createElement("div");row.className="memory-item";
+  const body=document.createElement("div");body.className="memory-item-content";
+  body.textContent=item.content;
+  const date=document.createElement("small");date.textContent=new Date(item.createdAt).toLocaleString("pt-BR");
+  body.append(date);
+  const remove=document.createElement("button");remove.type="button";remove.className="memory-delete";
+  remove.setAttribute("aria-label","Excluir memória");remove.textContent="×";
+  remove.addEventListener("click",()=>{memory.forget(item.id);renderMemories();});
+  row.append(body,remove);list.append(row);
+ }
+}
+function setMemoryPanel(open){
+ const panel=$("#memory-panel"),toggle=$("#memory-toggle");
+ if(!panel||!toggle)return;
+ panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));
+ if(open){renderMemories();$("#memory-input")?.focus();}
+}
 let hasRenderedMessages=false;
 function render({forceBottom=false}={}){
  const previousTop=messages.scrollTop;
@@ -95,6 +123,17 @@ function showStatus(status){
 }
 async function refreshStatus(){showStatus(await checkEngine())}
 
+$("#memory-toggle").addEventListener("click",()=>setMemoryPanel($("#memory-panel").hidden));
+$("#memory-close").addEventListener("click",()=>setMemoryPanel(false));
+$("#memory-save").addEventListener("click",()=>{
+ const value=$("#memory-input").value.trim();
+ if(!value){$("#hint").textContent="Escreva uma informação antes de salvar.";return;}
+ try{
+  memory.remember(value,{source:"user-explicit"});
+  $("#memory-input").value="";renderMemories();
+  $("#hint").textContent="Memória salva localmente.";
+ }catch(error){$("#hint").textContent="Não foi possível salvar a memória: "+error.message;}
+});
 $("#new-chat").addEventListener("click",createSession);
 $("#sidebar-toggle").addEventListener("click",()=>document.querySelector(".app").classList.contains("sidebar-open")?closeSidebar():openSidebar());
 $("#sidebar-backdrop").addEventListener("click",closeSidebar);
@@ -129,4 +168,4 @@ form.addEventListener("submit",async event=>{
  }
 });
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
-renderSessions();render();refreshStatus();
+renderSessions();renderMemories();render();refreshStatus();

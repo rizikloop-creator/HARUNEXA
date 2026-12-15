@@ -7,6 +7,8 @@ on:
       - "training/train.py"
       - "training/model.py"
       - "training/data.py"
+      - "training/evaluate_tasks.py"
+      - "data/evaluation/ptbr_smoke_v1.jsonl"
       - "training/tokenizer.py"
       - ".github/workflows/synthetic-smoke-training.yml"
   workflow_dispatch:
@@ -84,6 +86,15 @@ jobs:
             --data data/synthetic_smoke/test.jsonl \
             --output outputs/harunexa-synthetic-smoke-test.json
 
+      - name: Generate human-reviewable pt-BR dialogue evaluation
+        run: |
+          python -m training.evaluate_tasks \
+            --checkpoint outputs/harunexa-synthetic-smoke.pt \
+            --tasks data/evaluation/ptbr_smoke_v1.jsonl \
+            --output outputs/harunexa-synthetic-smoke-dialogue-review.json \
+            --device cpu --seed 42 --max-new-tokens 48 \
+            --temperature 0.2 --top-k 40
+
       - name: Write training provenance
         run: |
           python - <<'PY'
@@ -121,6 +132,7 @@ jobs:
             outputs/harunexa-synthetic-smoke.pt
             outputs/harunexa-synthetic-smoke.metrics.jsonl
             outputs/harunexa-synthetic-smoke-test.json
+            outputs/harunexa-synthetic-smoke-dialogue-review.json
             outputs/training-provenance.json
             data/synthetic_smoke/manifest.json
           if-no-files-found: error

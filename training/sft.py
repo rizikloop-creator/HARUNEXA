@@ -21,7 +21,8 @@ import torch
 import torch.nn.functional as F
 
 from training.data import EOS_ID
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
 from training.tokenizer import load_tokenizer
 
 
@@ -193,7 +194,7 @@ def evaluate(model, examples: list[dict], batch_size: int, device: torch.device)
         for start in range(0, len(examples), batch_size):
             indices = list(range(start, min(start + batch_size, len(examples))))
             inputs, labels = make_batch(examples, indices, device)
-            _, loss = model(inputs, labels)
+            _, loss, _ = forward_with_optional_cache(model, inputs, labels)
             count = int((labels != -100).sum().item())
             total_loss += float(loss.item()) * count
             total_targets += count
@@ -254,8 +255,9 @@ def run_sft(
     config.validate()
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
     tokenizer = load_tokenizer(tokenizer_meta)
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+    model, model_architecture = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     train_examples = load_approved_examples(train_path, tokenizer, config.block_size)
     valid_examples = load_approved_examples(valid_path, tokenizer, config.block_size)
     validate_split_ids(train_examples, valid_examples)
@@ -272,7 +274,7 @@ def run_sft(
         indices = random.choices(range(len(train_examples)), k=batch_size)
         inputs, labels = make_batch(train_examples, indices, device)
         optimizer.zero_grad(set_to_none=True)
-        _, loss = model(inputs, labels)
+        _, loss, _ = forward_with_optional_cache(model, inputs, labels)
         if not torch.isfinite(loss):
             raise RuntimeError(f"non-finite SFT loss at step {step}")
         loss.backward()
@@ -290,6 +292,7 @@ def run_sft(
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
                     "training_stage": "supervised-finetuning",
+                    "model_architecture": model_architecture,
                     "sft_base_checkpoint_sha256": base_sha,
                     "sft_steps": step,
                     "sft_best_validation_loss": best_valid,
@@ -315,6 +318,7 @@ def run_sft(
         "sft_steps": steps,
         "model_config": config.to_dict(),
         "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
+        "model_architecture": model_architecture,
         "device": str(device),
         "train_examples": len(train_examples),
         "validation_examples": len(valid_examples),

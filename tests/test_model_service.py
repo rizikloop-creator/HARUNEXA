@@ -126,6 +126,29 @@ class ModelServiceTests(unittest.TestCase):
             self.assertEqual(status["sft_steps"], 120)
             self.assertTrue(engine.model_id.endswith("-sft120"))
 
+    def test_service_loads_legacy_layernorm_checkpoint(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        from training.legacy_model import LegacyHarunexaGPT
+        from training.checkpoint_compat import LEGACY_ARCHITECTURE
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.pt"
+            config = ModelConfig(vocab_size=257, block_size=32, n_layer=1, n_head=1, n_embd=8, dropout=0.0)
+            model = LegacyHarunexaGPT(config)
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": config.to_dict(),
+                "tokenizer": {"type": "utf8-byte"},
+                "step": 15000,
+            }, path)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            engine = load_engine(path, device_name="cpu", expected_sha256=digest)
+            self.assertEqual(engine.health()["model_architecture"], LEGACY_ARCHITECTURE)
+            self.assertEqual(engine.health()["checkpoint_step"], 15000)
+
     def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):
         from pathlib import Path
         with self.assertRaises(EngineConfigurationError):

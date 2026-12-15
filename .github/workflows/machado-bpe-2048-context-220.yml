@@ -123,7 +123,7 @@ jobs:
               "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest()
             }
           }
-          Path("outputs/harunexa-machado-bpe2048-context220-15k-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          Path("outputs/harunexa-machado-bpe2048-context220-15k-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
 

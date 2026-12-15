@@ -13,7 +13,8 @@ from pathlib import Path
 import torch
 
 from training.data import decode_tokens
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
 
 
@@ -83,8 +84,9 @@ def evaluate_tasks(
     if not isinstance(checkpoint, dict) or not {"model_state_dict", "model_config"}.issubset(checkpoint):
         raise ValueError("checkpoint is missing model_state_dict or model_config")
     config = ModelConfig(**checkpoint["model_config"])
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model, model_architecture = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     model.eval()
 
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
@@ -131,6 +133,7 @@ def evaluate_tasks(
         "tasks_sha256": sha256_file(tasks_path),
         "checkpoint_step": checkpoint.get("step"),
         "model_config": config.to_dict(),
+        "model_architecture": model_architecture,
         "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
         "device": str(device),
         "torch_version": torch.__version__,

@@ -96,21 +96,38 @@ class CausalSelfAttention(nn.Module):
         # Apply RoPE only on the new tokens' positions
         q, k = apply_rotary_emb(q, k, freqs_cis)
 
+        past_length = 0
         if kv_cache is not None:
             past_k, past_v = kv_cache
+            past_length = past_k.shape[2]
             k = torch.cat([past_k, k], dim=2)
             v = torch.cat([past_v, v], dim=2)
 
         new_kv = (k, v)
 
-        # Causal attention via SDPA
-        # When using cache, the sequence is longer; is_causal still works for the new part
-        attended = F.scaled_dot_product_attention(
-            q, k, v,
-            attn_mask=None,
-            dropout_p=self.dropout if self.training else 0.0,
-            is_causal=True,
-        )
+        # With no cache, SDPA's built-in causal mask is correctly aligned.
+        # With a cache, query positions start at past_length while key positions
+        # start at zero. Build the offset causal mask explicitly; is_causal=True
+        # alone is top-left aligned and can hide most of the cached prefix when
+        # the query contains only one or a few new tokens.
+        dropout_p = self.dropout if self.training else 0.0
+        if kv_cache is None:
+            attended = F.scaled_dot_product_attention(
+                q, k, v,
+                attn_mask=None,
+                dropout_p=dropout_p,
+                is_causal=True,
+            )
+        else:
+            query_positions = past_length + torch.arange(length, device=x.device)
+            key_positions = torch.arange(k.shape[2], device=x.device)
+            causal_mask = key_positions.unsqueeze(0) <= query_positions.unsqueeze(1)
+            attended = F.scaled_dot_product_attention(
+                q, k, v,
+                attn_mask=causal_mask[None, None, :, :],
+                dropout_p=dropout_p,
+                is_causal=False,
+            )
         attended = attended.transpose(1, 2).contiguous().view(batch, length, channels)
         return self.resid_dropout(self.proj(attended)), new_kv
 
@@ -229,7 +246,10 @@ class HarunexaGPT(nn.Module):
         top_k: int = 40,
         top_p: float = 0.95,
         repetition_penalty: float = 1.08,
+        use_cache: bool = True,
     ):
+        if not isinstance(use_cache, bool):
+            raise ValueError("use_cache must be a boolean")
         if temperature <= 0:
             raise ValueError("temperature must be positive")
         if top_k < 1:
@@ -244,9 +264,13 @@ class HarunexaGPT(nn.Module):
         was_training = self.training
         self.eval()
         try:
-            # First forward: full prompt, build KV cache
+            # First forward: build a cache, or keep full-recompute mode for regression comparison.
             context = tokens[:, -self.config.block_size :]
-            logits, _, kv_caches = self(context)
+            if use_cache:
+                logits, _, kv_caches = self(context)
+            else:
+                logits, _, _ = self(context)
+                kv_caches = None
 
             for _ in range(max_new_tokens):
                 next_logits = logits[:, -1, :].clone()
@@ -286,8 +310,18 @@ class HarunexaGPT(nn.Module):
                 if (next_token == 0).all():
                     break
 
-                # Only the new token goes through the model (KV-cache)
-                logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
+                if use_cache and tokens.shape[1] <= self.config.block_size:
+                    # Incremental decode while the complete sequence fits in the window.
+                    logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
+                else:
+                    # Sliding-window rebuild: reset RoPE positions and cache when the
+                    # visible context would exceed block_size. This also serves as
+                    # the reference path when use_cache=False.
+                    context = tokens[:, -self.config.block_size :]
+                    if use_cache:
+                        logits, _, kv_caches = self(context)
+                    else:
+                        logits, _, _ = self(context)
 
         finally:
             self.train(was_training)
