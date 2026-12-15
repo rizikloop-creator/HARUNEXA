@@ -10,6 +10,7 @@ from pathlib import Path
 
 from training.data import load_texts
 from training.tokenizer import BASE_VOCAB_SIZE, ByteBPETokenizer
+from training.authorization import validate_training_authorization
 
 
 def sha256_file(path: Path) -> str:
@@ -92,16 +93,22 @@ def compare_vocab_sizes(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", required=True, type=Path)
-    parser.add_argument("--valid", type=Path)
+    parser.add_argument("--valid", required=True, type=Path)
+    parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--test", type=Path)
     parser.add_argument("--vocab-sizes", nargs="+", type=int, default=[1024, 2048, 4096, 8192])
     parser.add_argument("--min-frequency", type=int, default=2)
     parser.add_argument("--output", type=Path, default=Path("tokenizer-comparison.json"))
     args = parser.parse_args()
 
-    paths = {"train": args.train}
-    if args.valid:
-        paths["validation"] = args.valid
+    try:
+        authorization = validate_training_authorization(
+            args.manifest, args.train, args.valid, args.test
+        )
+    except (OSError, ValueError, PermissionError) as exc:
+        parser.error(f"Tokenizer comparison blocked by authorization gate: {exc}")
+
+    paths = {"train": args.train, "validation": args.valid}
     if args.test:
         paths["test"] = args.test
     for name, path in paths.items():
@@ -129,6 +136,7 @@ def main() -> None:
         }
         for name, path in paths.items()
     }
+    report["authorization"] = authorization
     report["python_version"] = platform.python_version()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
