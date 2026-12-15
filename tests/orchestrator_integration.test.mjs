@@ -5,6 +5,7 @@ import { MemoryStore } from "../src/core/memory.js";
 import { TaskPlanner } from "../src/core/planner.js";
 import { KnowledgeStore } from "../src/core/knowledge.js";
 import { respondWithCognition } from "../src/core/orchestrator.js";
+import { checkEngine } from "../src/core/engine.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -62,6 +63,7 @@ test("multi-turn cognition forwards explicit memory, active plan and approved ev
       { role: "assistant", content: "A arquitetura usa um Transformer causal." },
       { role: "user", content: "O que a memória registra sobre o Transformer próprio e o que a nota diz sobre atenção causal?" },
     ];
+    await checkEngine();
     const result = await respondWithCognition(
       history, memory, planner,
       { max_new_tokens: 24, temperature: 0.2, top_k: 20 },
