@@ -177,3 +177,8 @@ Exemplo:
 A integração do navegador já usa o serviço nativo em `/health` e `/generate`. A implantação de demonstração está definida em [render.yaml](render.yaml), com instruções em [docs/RENDER_DEPLOY.md](docs/RENDER_DEPLOY.md). Ela busca o checkpoint smoke sintético no GitHub Actions, confere o SHA-256 e só então inicia o serviço. O endpoint configurado no site é `https://harunexa-rizik-api.onrender.com`.
 
 **Aviso de qualidade:** o checkpoint disponível foi treinado por apenas 120 passos em um corpus sintético mínimo e ainda não passou na avaliação conversacional. A interface identifica a conexão como **EXPERIMENTAL**; conectar o serviço comprova transporte e inferência, não um cérebro conversacional pronto. Não envie dados pessoais ou conversas sensíveis para a demonstração pública.
+
+
+## Expansão da biblioteca de conhecimento — 15/12/2026
+
+A prioridade permanente é ampliar a biblioteca HARUNEXA em ciência, educação, história, cultura, dados públicos e conhecimento estruturado, mantendo o cérebro causal próprio como gerador central. A pesquisa de fontes, a camada metadata-only OpenAlex, o grafo CC0 do Wikidata e as regras de aquisição estão em [KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md](docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md). O primeiro artefato OpenAlex contém metadados de descoberta somente; não autoriza o uso de artigos integrais. Toda obra/texto exige revisão de direitos por documento.
