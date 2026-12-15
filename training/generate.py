@@ -38,6 +38,9 @@ def main() -> None:
     parser.add_argument("--max-new-tokens", type=int, default=120)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--min-p", type=float, default=0.0, help="Relative probability threshold (0 disables)")
+    parser.add_argument("--repetition-penalty", type=float, default=1.08)
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducible sampling")
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
@@ -77,6 +80,9 @@ def main() -> None:
             max_new_tokens=args.max_new_tokens,
             temperature=args.temperature,
             top_k=args.top_k,
+            top_p=args.top_p,
+            min_p=args.min_p,
+            repetition_penalty=args.repetition_penalty,
         )
     print(tokenizer.decode(generated[0].tolist()) if tokenizer else decode_tokens(generated[0].tolist()))
 
