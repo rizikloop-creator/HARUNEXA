@@ -263,8 +263,18 @@ class HarunexaEngine:
             raw.append(token - 1)
         return decode_generated_utf8(bytes(raw))
 
-    def generate(self, messages: Any, options: Any = None) -> dict[str, Any]:
-        if self.quality_status != "conversation_validated":
+    def generate(
+        self,
+        messages: Any,
+        options: Any = None,
+        *,
+        allow_unvalidated_for_evaluation: bool = False,
+    ) -> dict[str, Any]:
+        """Generate once. Unvalidated checkpoints require an explicit offline-evaluation opt-in.
+
+        The HTTP handler never sets this flag; public serving remains fail-closed.
+        """
+        if self.quality_status != "conversation_validated" and not allow_unvalidated_for_evaluation:
             raise EngineConfigurationError(
                 "generation is disabled: checkpoint has not passed independent conversational validation"
             )
