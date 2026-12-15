@@ -273,3 +273,13 @@ A política oficial informa que os dados estruturados do Wikidata são CC0. Isso
 - Acesso e boas práticas: https://www.wikidata.org/wiki/Wikidata:Data_access/pt-br
 
 **Estado: candidato prioritário para grafo estruturado e RAG factual**, após definir esquema, capturar referências e criar testes de desambiguação. Não fundir conteúdo textual CC BY-SA/GFDL com dados CC0.
+
+
+### Wikidata — grafo estruturado CC0 (15/12/2026)
+
+A política oficial do Wikidata distingue dados estruturados (CC0) de texto de outros namespaces Wikimedia (CC BY-SA 4.0). O script `scripts/download_wikidata_core_graph.py` procura uma lista curta de conceitos centrais em português e baixa rótulos, descrições, aliases e afirmações estruturadas com qualificadores/referências, guardando QIDs e hashes. Termos sem correspondência exata são enviados para uma fila de revisão, em vez de escolher automaticamente um resultado parecido.
+
+- Licenciamento oficial: https://www.wikidata.org/wiki/Wikidata:Licensing
+- Métodos de acesso: https://www.wikidata.org/wiki/Wikidata:Data_access/pt-br
+
+Workflow: `.github/workflows/wikidata-catalog.yml`. O artefato é uma camada de conhecimento estruturado para descoberta e validação de relações; não substitui a revisão da fonte de cada afirmação e não autoriza texto de Wikipédia/Wikisource, PDFs, livros, RAG ou treinamento automaticamente.
