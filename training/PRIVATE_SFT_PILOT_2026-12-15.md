@@ -43,3 +43,10 @@ Não conectar esse checkpoint à interface como modelo pronto. Não reter nem pu
 3. Aumentar a escala somente depois de dados autorizados e avaliação humana adequada.
 4. Repetir a avaliação em um conjunto maior reservado e pontuá-la por revisores humanos independentes.
 5. Implantar o serviço e conectar o site somente após existir checkpoint adequado, endpoint HTTPS seguro e política de retenção/distribuição definida.
+
+## Correção da auditoria de prompt — 15/12/2026
+
+Uma revisão posterior do código identificou que a execução histórica descrita acima **não usou exatamente o mesmo formato de prompt** nos dois estágios: `training.train_sft` usava o template de chat (`Você é HARUNEXA`, rótulos de papel e prefixo aberto `HARUNEXA:`), enquanto a implementação então publicada de `training.evaluate_tasks` codificava somente o texto bruto de cada tarefa. Portanto, a afirmação anterior de que treino e benchmark usaram o mesmo formato estava incorreta. As gerações históricas permanecem evidência de baixa qualidade, mas a comparação pareada anterior não é uma avaliação metodologicamente válida do SFT. O avaliador agora usa `training.chat_format.encode_bounded_prompt`, compartilhado com SFT e inferência. É obrigatório repetir as 30 tarefas com o mesmo SHA de tarefas e registrar o novo hash do checkpoint; as notas humanas continuam obrigatórias.
+
+Também foi corrigido o truncamento do contexto: o algoritmo agora preserva o rótulo e o conteúdo mais recente do usuário antes de cortar instruções/histórico antigo. O benchmark não pode ser usado como dado de treino.
+
