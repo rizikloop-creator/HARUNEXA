@@ -229,6 +229,7 @@ def main() -> None:
                 if scores["validation"] < best_validation:
                     best_validation = scores["validation"]
                     atomic_checkpoint(args.output, {
+                        "data_authorization": authorization,
                         "model_state_dict": model.state_dict(),
                         "optimizer_state_dict": optimizer.state_dict(),
                         "model_config": config.to_dict(),
