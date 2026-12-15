@@ -11,9 +11,11 @@ services:
     autoDeployTrigger: checksPass
     envVars:
       - key: HARUNEXA_ARTIFACT_ID
-        value: "16841835755"
+        value: "16840578023"
+      - key: HARUNEXA_ARTIFACT_SHA256
+        value: "3db7b7c88da573e2eb1d179ecab1dbccd5921a4c404349cb832a3ca21a703476"
       - key: HARUNEXA_EXPECTED_SHA256
-        value: "ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0"
+        value: "762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42"
       - key: HARUNEXA_ALLOWED_ORIGINS
         value: "https://rizikloop-creator.github.io"
       - key: HARUNEXA_REQUIRE_ORIGIN
