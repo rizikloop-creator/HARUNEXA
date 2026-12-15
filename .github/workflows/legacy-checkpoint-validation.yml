@@ -54,7 +54,7 @@ jobs:
         with:
           name: harunexa-synthetic-smoke-training
           repository: ${{ github.repository }}
-          run-id: 49309925811
+          run-id: 49451942934
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/current-smoke
       - name: Verify checkpoint hashes, tokenizers, strict loading and legacy inference
