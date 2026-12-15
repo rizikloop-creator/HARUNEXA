@@ -8,6 +8,7 @@ from training.serve import (
     HarunexaEngine,
     InvalidRequestError,
     format_prompt,
+    build_prompt_tokens,
     load_engine,
     validate_generation_options,
     validate_messages,
@@ -70,6 +71,21 @@ class ModelServiceTests(unittest.TestCase):
         self.assertIn("Você é HARUNEXA", prompt)
         self.assertIn("USUÁRIO:", prompt)
         self.assertTrue(prompt.endswith("HARUNEXA:"))
+
+    def test_prompt_budget_preserves_system_and_latest_user_turn(self):
+        encode = lambda value: [byte + 1 for byte in value.encode("utf-8")]
+        decode = lambda values: bytes(token - 1 for token in values).decode("utf-8", errors="replace")
+        messages = [
+            {"role": "system", "content": "Regras: seja honesto. Fonte recuperada: [FONTE:abc]"},
+            {"role": "user", "content": "pergunta antiga " * 20},
+            {"role": "assistant", "content": "resposta antiga " * 20},
+            {"role": "user", "content": "Qual é a última decisão?"},
+        ]
+        prompt = build_prompt_tokens(messages, encode, 128)
+        decoded = decode(prompt)
+        self.assertLessEqual(len(prompt), 128)
+        self.assertIn("INSTRUÇÕES:", decoded)
+        self.assertIn("Qual é a última decisão?", decoded)
 
     def test_engine_calls_model_and_returns_only_generated_tokens(self):
         model = FakeModel()
