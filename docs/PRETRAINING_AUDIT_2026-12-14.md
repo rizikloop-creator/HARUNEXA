@@ -140,3 +140,8 @@ A correção proposta nesta branch:
 Os checks anteriores do commit auditado passaram, mas eles não testavam essa barreira ponta a ponta. A nova suíte de autorização adicionada nesta branch cobre manifesto pendente, documento externo sem aprovação, aprovação individual correspondente e adulteração de arquivo após a geração do manifesto. A liberação efetiva depende da execução bem-sucedida dos checks desta branch e da integração revisada; o PR permanece em rascunho e não foi mesclado automaticamente.
 
 **Estado do corpus real:** continua bloqueado até que existam registros humanos completos e evidências válidas para os documentos exatos. Nenhum novo treinamento com o corpus Machado foi executado nesta correção.
+
+
+## 11. Implementação do gate de autorização — 15/12/2026
+
+Na branch de integração subsequente, o validador fail-closed de direitos foi incorporado ao treinador: `training.train` exige manifesto, valida SHA-256/bytes/contagem, cruza cada documento com sua ficha individual e recusa vazamento entre treino/validação/teste por ID ou texto normalizado. O importador `scripts/import_hf_books.py` agora produz manifesto compatível com esse gate, incluindo hashes dos splits, revisão documental, commit imutável da fonte e avisos de privacidade. O workflow de Machado permanece desativado. Essa correção fecha a lacuna operacional identificada nesta auditoria, mas não aprova nenhum dos 64 documentos nem o corpus Machado.
