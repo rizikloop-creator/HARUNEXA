@@ -61,7 +61,7 @@ def evaluate(model, train_data, valid_data, batch_size, block_size, device, batc
             for start in starts:
                 x = data[start + offsets].unsqueeze(0).to(device)
                 y = data[start + offsets + 1].unsqueeze(0).to(device)
-                _, loss = model(x, y)
+                _, loss, _ = model(x, y)
                 losses.append(float(loss.item()))
             scores[name] = sum(losses) / len(losses)
     finally:
@@ -195,7 +195,7 @@ def main() -> None:
             for parameter_group in optimizer.param_groups:
                 parameter_group["lr"] = current_lr
             x, y = sample_batch(train_tokens, args.batch_size, args.block_size, device)
-            _, loss = model(x, y)
+            _, loss, _ = model(x, y)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
