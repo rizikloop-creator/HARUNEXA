@@ -29,6 +29,20 @@ jobs:
       - run: python -m compileall -q scripts training tests
       - run: python scripts/validate_legal_device_registry.py
       - run: python -m unittest discover -s tests -v
+      - name: Pre-audit original pt-BR instruction candidates (never auto-approve)
+        run: |
+          python scripts/audit_ptbr_instruction_candidates.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl \
+            --output reports/ptbr-instruction-candidates-preaudit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("reports/ptbr-instruction-candidates-preaudit.json").read_text(encoding="utf-8"))
+          assert report["records"] == 33, report
+          assert report["rights_approved"] == 0, report
+          assert report["training_authorized"] == 0, report
+          assert report["status"] == "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING", report
+          PY
       - name: Build BC-TEXTO per-file review queue
         run: |
           python scripts/build_bc_texto_review_queue.py \
