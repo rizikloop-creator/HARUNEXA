@@ -21,10 +21,9 @@ import torch
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
+from training.chat_format import MAX_MESSAGES, format_prompt
 
-EXPECTED_BPE2048_SHA256 = "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
 MAX_REQUEST_BYTES = 128 * 1024
-MAX_MESSAGES = 24
 MAX_MESSAGE_CHARS = 12_000
 MAX_NEW_TOKENS = 128
 
@@ -116,50 +115,11 @@ def _fit_token_ids(token_ids: list[int], limit: int, preserve_edges: bool = Fals
 def build_prompt_tokens(
     messages: list[dict[str, str]], encode, max_tokens: int
 ) -> list[int]:
-    """Fit a prompt while preserving system guidance and the latest user turn."""
+    """Use the exact shared training/SFT chat template, then trim to model context."""
     if max_tokens < 16:
         raise ValueError("context window must contain at least 16 tokens")
-    system = next((row["content"] for row in messages if row["role"] == "system"), "")
-    user_rows = [row for row in messages if row["role"] == "user"]
-    if not user_rows:
-        raise InvalidRequestError("at least one user message is required")
-    latest_user = user_rows[-1]["content"]
-    prefix = encode("INSTRUÇÕES:\n")
-    suffix = encode("\n\nHARUNEXA:")
-    budget = max_tokens - len(prefix) - len(suffix)
-    if budget < 8:
-        raise ValueError("context window is too small for prompt markers")
-    system_budget = max(4, budget // 4)
-    user_budget = max(4, budget // 2)
-    history_budget = max(0, budget - system_budget - user_budget)
-    system_ids = _fit_token_ids(encode(system), system_budget, preserve_edges=True)
-    user_ids = _fit_token_ids(encode("USUÁRIO:\n" + latest_user), user_budget)
-    history_ids: list[int] = []
-    if history_budget:
-        previous = [row for row in messages if row["role"] in {"user", "assistant"}]
-        previous = previous[:-1]
-        history_text = "\n".join(
-            ("USUÁRIO:" if row["role"] == "user" else "HARUNEXA:") + "\n" + row["content"]
-            for row in previous[-4:]
-        )
-        if history_text:
-            history_ids = _fit_token_ids(encode(history_text), history_budget)
-    result = prefix + system_ids + history_ids + user_ids + suffix
-    return result[-max_tokens:]
-
-
-def format_prompt(messages: list[dict[str, str]]) -> str:
-    """Format chat turns for the base next-token model; this is not SFT."""
-    sections = [
-        "Você é HARUNEXA, um modelo de linguagem experimental próprio. "
-        "Responda em português brasileiro quando adequado. Seja útil e honesto; "
-        "não invente fatos e admita quando não souber."
-    ]
-    role_names = {"system": "INSTRUÇÕES", "user": "USUÁRIO", "assistant": "HARUNEXA"}
-    for item in messages[-MAX_MESSAGES:]:
-        sections.append(f'{role_names[item["role"]]}:\n{item["content"]}')
-    sections.append("HARUNEXA:")
-    return "\n\n".join(sections)
+    serialized = format_prompt(messages)
+    return _fit_token_ids(encode(serialized), max_tokens, preserve_edges=True)
 
 
 class HarunexaEngine:

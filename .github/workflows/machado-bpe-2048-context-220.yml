@@ -1,144 +1,20 @@
-name: HARUNEXA Machado BPE-2048 context-220 experiment
+name: HARUNEXA Machado BPE-2048 context-220 experiment — BLOCKED
 
 on:
-  push:
-    paths:
-      - "training/import_machado_corpus.py"
-      - ".github/workflows/machado-bpe-2048-context-220.yml"
-      - "training/train.py"
-      - "training/model.py"
-      - "training/data.py"
-      - "training/tokenizer.py"
-      - "training/fast_tokenizer.py"
-      - "training/generate.py"
-      - "training/generation_suite.py"
-      - "training/benchmark.py"
-      - "requirements-training.txt"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Deliberately disabled: the Machado source corpus is still pending independent
+# document-level rights review. Do not restore training until the authorization
+# gate accepts a reviewed manifest for every source document.
 jobs:
-  audit-and-train:
-    # Safety gate: keep real-corpus training disabled until independent rights review is documented.
-    if: vars.MACHADO_RIGHTS_APPROVED == 'true'
+  blocked-pending-rights-review:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
-      - name: Install CPU PyTorch
+      - name: Training is not authorized
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
-          python -m pip install -r requirements-training-fast.txt
-
-      - name: Download, verify and prepare Machado corpus
-        run: |
-          python -m training.import_machado_corpus --output data/machado_assis_candidate --report outputs/machado-corpus-audit.json
-
-      - name: Train HARUNEXA BPE-2048 context-220 from scratch
-        run: |
-          python -m training.train \
-            --train data/machado_assis_candidate/train.jsonl \
-            --valid data/machado_assis_candidate/validation.jsonl \
-            --output outputs/harunexa-machado-bpe2048-context220-15k.pt \
-            --steps 15000 \
-            --batch-size 8 \
-            --block-size 220 \
-            --layers 4 \
-            --heads 4 \
-            --width 128 \
-            --dropout 0.1 \
-            --learning-rate 0.0003 \
-            --warmup-steps 200 \
-            --min-learning-rate 0.00003 \
-            --eval-interval 500 \
-            --eval-batches 24 \
-            --seed 42 \
-            --device cpu \
-            --tokenizer fast-bpe \
-            --tokenizer-vocab-size 2048 \
-            --tokenizer-min-frequency 2
-
-      - name: Evaluate on the identical held-out works
-        run: |
-          python -m training.benchmark \
-            --checkpoint outputs/harunexa-machado-bpe2048-context220-15k.pt \
-            --data data/machado_assis_candidate/test.jsonl \
-            --output outputs/harunexa-machado-bpe2048-context220-15k-test.json
-
-      - name: Generate comparable Portuguese continuations
-        run: |
-          python -m training.generation_suite \
-            --checkpoint outputs/harunexa-machado-bpe2048-context220-15k.pt \
-            --output outputs/harunexa-machado-bpe2048-context220-15k-generation.json \
-            --prompt-data data/machado_assis_candidate/test.jsonl \
-            --prompt-count 3 \
-            --prompt-prefix-chars 240 \
-            --seed 42 \
-            --max-new-tokens 300 \
-            --temperature 0.8 \
-            --top-k 50
-
-      - name: Record training provenance
-        run: |
-          python - <<'PY'
-          import hashlib, json, platform, sys, torch
-          from pathlib import Path
-          audit = json.loads(Path("outputs/machado-corpus-audit.json").read_text(encoding="utf-8"))
-          checkpoint = Path("outputs/harunexa-machado-bpe2048-context220-15k.pt")
-          payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-          report = {
-            "model": "HARUNEXA experimental decoder-only causal Transformer",
-            "initialization": "from_scratch",
-            "training_data": "Machado de Assis literary corpus; actual source texts, not synthetic smoke data",
-            "rights_status": "experimental pilot; publisher-declared CC0-1.0 and public-domain source claims; independent legal review pending; not commercial-use clearance",
-            "steps": payload["step"],
-            "experiment": "15k steps, BPE vocabulary 2048, context 220; same source corpus, work-level splits, architecture, batch size, optimizer and seed as 15k BPE-1024 context-256 experiment",
-            "comparison_reference": {
-              "checkpoint_sha256": "a7633f4e78db071cf0531d785339ddab3cd7005f2b3f6ad3b4ae7c3dfcd9d356",
-              "steps": 15000,
-              "vocab_size": 1024,
-              "block_size": 256
-            },
-            "generation_comparability": "300 new tokens chosen as an approximate byte-budget match to 350 tokens at BPE-1024 using tokenizer diagnostic bytes-per-token; actual decoded byte counts are reported per sample",
-            "model_config": payload["model_config"],
-            "best_validation_loss": payload["best_validation_loss"],
-            "tokenizers_version": __import__("tokenizers").__version__,
-            "device": "cpu",
-            "python": sys.version,
-            "platform": platform.platform(),
-            "corpus_audit": audit,
-            "checkpoint": {
-              "path": str(checkpoint),
-              "bytes": checkpoint.stat().st_size,
-              "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest()
-            }
-          }
-          Path("outputs/harunexa-machado-bpe2048-context220-15k-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print(json.dumps(report, ensure_ascii=False, indent=2))
-          PY
-
-      - name: Upload BPE-2048 experiment and audit reports
-        uses: actions/upload-artifact@v7
-        with:
-          name: harunexa-machado-bpe2048-context220-15k
-          path: |
-            outputs/harunexa-machado-bpe2048-context220-15k.pt
-            outputs/harunexa-machado-bpe2048-context220-15k.metrics.jsonl
-            outputs/harunexa-machado-bpe2048-context220-15k-test.json
-            outputs/harunexa-machado-bpe2048-context220-15k-generation.json
-            outputs/harunexa-machado-bpe2048-context220-15k.tokenizer.json
-            outputs/harunexa-machado-bpe2048-context220-15k-provenance.json
-            outputs/machado-corpus-audit.json
-            data/machado_assis_candidate/manifest.json
-          if-no-files-found: error
-          retention-days: 30
+          echo "BLOCKED: Machado corpus rights remain pending independent human review."
+          echo "No corpus download, preprocessing, or training is permitted."

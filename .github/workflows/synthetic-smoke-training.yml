@@ -44,6 +44,7 @@ jobs:
           from pathlib import Path
           root = Path("data/synthetic_smoke")
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["corpus_type"] == "internal_synthetic_smoke"
           assert manifest["third_party_sources"] == []
           assert manifest["not_a_legal_approval"] is True
           assert manifest["not_a_general_capability_corpus"] is True
@@ -53,6 +54,7 @@ jobs:
               assert rows, f"{split} is empty"
               ids[split] = {r["document_id"] for r in rows}
               assert all(r["split"] == split for r in rows)
+              assert all(r["source_class"] == "internal_synthetic" for r in rows)
           assert not (ids["train"] & ids["validation"])
           assert not (ids["train"] & ids["test"])
           assert not (ids["validation"] & ids["test"])
@@ -64,6 +66,8 @@ jobs:
           python -m training.train \
             --train data/synthetic_smoke/train.jsonl \
             --valid data/synthetic_smoke/validation.jsonl \
+            --manifest data/synthetic_smoke/manifest.json \
+            --test data/synthetic_smoke/test.jsonl \
             --output outputs/harunexa-synthetic-smoke.pt \
             --steps 120 \
             --batch-size 4 \
