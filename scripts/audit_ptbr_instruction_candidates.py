@@ -1,7 +1,7 @@
-"""Pre-audit original pt-BR instruction candidates without granting training permission.
+"""Audit original pt-BR instruction candidates and their recorded authorization scope.
 
-Checks structure, provenance fields, duplicates, basic text hygiene and URL format.
-It does NOT replace human review, source verification, legal review or user approval.
+Checks structure, authorization boundaries, duplicates, basic text hygiene and URLs.
+It does NOT replace human quality review, source verification or legal review.
 """
 from __future__ import annotations
 
@@ -48,11 +48,23 @@ def validate_record(row: object, line: int) -> list[str]:
 
     if row.get("language") != "pt-BR":
         errors.append(f"line {line}: language must be pt-BR")
-    if row.get("license") != "PENDING_REVIEW" or row.get("rights_status") != "pending":
-        errors.append(f"line {line}: candidate must remain rights-pending")
-    for field in ("training_permission", "review_status"):
-        if row.get(field) != "pending":
-            errors.append(f"line {line}: {field} must remain pending")
+    private_authorized = (
+        row.get("license") == "INTERNAL-PRIVATE-TRAINING"
+        and row.get("rights_status") == "user_authorized_synthetic"
+        and row.get("rights_evidence_url") == "user-authorization:chat-2026-12-15"
+        and row.get("training_permission") == "yes"
+        and row.get("commercial_use_permission") == "no"
+        and row.get("checkpoint_distribution_permission") == "no"
+    )
+    pending_unapproved = (
+        row.get("license") == "PENDING_REVIEW"
+        and row.get("rights_status") == "pending"
+        and row.get("training_permission") == "pending"
+    )
+    if not (private_authorized or pending_unapproved):
+        errors.append(f"line {line}: rights fields do not match a supported pending or private-only authorization state")
+    if row.get("review_status") != "pending":
+        errors.append(f"line {line}: quality review must remain pending until human sign-off")
     if row.get("commercial_use_permission") != "no":
         errors.append(f"line {line}: commercial use must remain blocked")
     if row.get("checkpoint_distribution_permission") != "no":
@@ -61,7 +73,7 @@ def validate_record(row: object, line: int) -> list[str]:
         errors.append(f"line {line}: reviewer/reviewed_at cannot be fabricated")
     if row.get("authoring_status") != "assistant_authored_candidate_not_training_data":
         errors.append(f"line {line}: authoring_status must identify this as a candidate")
-    if row.get("ai_quality_precheck") != "pass_structure_and_basic_content_review_human_review_required":
+    if row.get("ai_quality_precheck") != "assisted_pre_review_complete_human_signoff_pending":
         errors.append(f"line {line}: unexpected quality-precheck status")
 
     messages = row.get("messages")
@@ -131,15 +143,28 @@ def audit(path: Path) -> dict:
         "unique_groups": len(groups),
         "categories": dict(sorted(categories.items())),
         "records_with_evidence_urls": sum(bool(row.get("evidence_urls")) for row in records),
-        "rights_approved": sum(row.get("review_status") == "approved" for row in records),
-        "training_authorized": sum(row.get("training_permission") == "yes" for row in records),
-        "status": "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING" if not errors else "FAILED",
+        "private_use_authorized": sum(
+            row.get("rights_status") == "user_authorized_synthetic"
+            and row.get("license") == "INTERNAL-PRIVATE-TRAINING"
+            and row.get("training_permission") == "yes"
+            and row.get("commercial_use_permission") == "no"
+            and row.get("checkpoint_distribution_permission") == "no"
+            for row in records
+        ),
+        "human_quality_review_approved": sum(row.get("review_status") == "approved" for row in records),
+        "training_ready": sum(row.get("training_permission") == "yes" and row.get("review_status") == "approved" for row in records),
+        "status": (
+            "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING"
+            if not errors and all(row.get("rights_status") == "user_authorized_synthetic" for row in records)
+            else ("STRUCTURAL_PREAUDIT_PASSED_USER_AUTHORIZATION_PENDING" if not errors else "FAILED")
+        ),
         "errors": errors,
         "limitations": [
             "This script checks structure and simple patterns only.",
             "It does not verify factual correctness, naturalness, safety or copyright status.",
-            "It does not grant training, commercial-use or checkpoint-distribution permission.",
-            "All candidates remain blocked until line-by-line human review and explicit user authorization.",
+            "Recorded private-only user authorization is distinct from quality approval.",
+            "No candidate is training-ready until line-by-line human quality review is approved.",
+            "Commercial use and checkpoint distribution must remain disabled for this batch.",
         ],
     }
 
