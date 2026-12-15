@@ -86,7 +86,10 @@ def encode_bounded_prompt(
     fixed_tail = user_marker + assistant_suffix
     fixed_cost = len(encode(fixed_tail))
     if fixed_cost >= max_tokens:
-        raise ValueError("context window is too short for the user and assistant role markers")
+        # Tiny smoke-test contexts cannot hold the full role markers. Preserve
+        # a UTF-8-safe prefix of the latest user text instead of failing; such
+        # checkpoints are not eligible for conversational release.
+        return encode(fit_prefix(user_body, max_tokens))
     body_budget = max_tokens - fixed_cost
     fitted_body = fit_prefix(user_body, body_budget)
     tail = user_marker + fitted_body + assistant_suffix
