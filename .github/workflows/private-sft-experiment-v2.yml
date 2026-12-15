@@ -1,0 +1,153 @@
+name: HARUNEXA private pt-BR SFT experiment and paired evaluation
+
+on:
+  workflow_run:
+    workflows: ["HARUNEXA private pt-BR SFT preflight (no training)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  private-sft-and-evaluation:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact validated revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+
+      - name: Download only the successful preflight artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-ptbr-private-sft-preflight
+          repository: rizikloop-creator/HARUNEXA
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: preflight
+
+      - name: Retrieve immutable synthetic smoke base checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-synthetic-smoke-training
+          repository: rizikloop-creator/HARUNEXA
+          run-id: 49472220779
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+
+      - name: Verify exact base checkpoint and complete answer coverage
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          report = json.loads(Path("preflight/preflight-report.json").read_text(encoding="utf-8"))
+          assert report["status"] == "PREFLIGHT_PASSED_NO_TRAINING_PERFORMED"
+          assert report["dataset_records"] == 33
+          assert report["train_conversations"] == 27 and report["validation_conversations"] == 6
+          assert report["answer_truncations"] == []
+          assert len(report["answer_coverage"]) == 33
+          assert all(x["lossless"] and x["answer_tokens"] == x["covered_answer_tokens"] for x in report["answer_coverage"])
+          candidates = list(Path("base-artifact").rglob("*.pt"))
+          assert len(candidates) == 1, candidates
+          checkpoint = candidates[0]
+          digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+          assert digest == report["base_checkpoint_sha256"], (digest, report["base_checkpoint_sha256"])
+          print(json.dumps({"base_sha256": digest, "train_windows": report["train_windows"],
+                            "validation_windows": report["validation_windows"], "answers_lossless": 33}, indent=2))
+          Path("base-checkpoint-path.txt").write_text(str(checkpoint), encoding="utf-8")
+          PY
+
+      - name: Run experimental private SFT on the 27/6 group-isolated split
+        run: |
+          BASE="$(cat base-checkpoint-path.txt)"
+          python -m training.train_sft \
+            --checkpoint "$BASE" \
+            --train preflight/ptbr_train.jsonl \
+            --valid preflight/ptbr_valid.jsonl \
+            --output /tmp/harunexa-private-sft.pt \
+            --steps 100 --batch-size 2 --learning-rate 0.00001 \
+            --eval-interval 10 --seed 42 --device cpu
+
+      - name: Paired evaluation on the same untouched 30-task benchmark
+        run: |
+          BASE="$(cat base-checkpoint-path.txt)"
+          python -m training.evaluate_tasks --checkpoint "$BASE" \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/base-eval.json \
+            --device cpu --max-new-tokens 96 --temperature 0.2 --top-k 40 --seed 42
+          python -m training.evaluate_tasks --checkpoint /tmp/harunexa-private-sft.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/sft-eval.json \
+            --device cpu --max-new-tokens 96 --temperature 0.2 --top-k 40 --seed 42
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          base = json.loads(Path("/tmp/base-eval.json").read_text(encoding="utf-8"))
+          tuned = json.loads(Path("/tmp/sft-eval.json").read_text(encoding="utf-8"))
+          assert base["tasks_sha256"] == tuned["tasks_sha256"]
+          assert base["task_count"] == tuned["task_count"] == 30
+          assert [x["id"] for x in base["results"]] == [x["id"] for x in tuned["results"]]
+          paired = {
+            "benchmark": base["benchmark"], "task_count": 30,
+            "tasks_sha256": base["tasks_sha256"],
+            "base_checkpoint_sha256": base["checkpoint_sha256"],
+            "sft_checkpoint_sha256": tuned["checkpoint_sha256"],
+            "base_model_config": base["model_config"],
+            "evaluation_policy": "Paired generations only. No automatic semantic score. Human review is required; lower loss alone never approves a model.",
+            "results": [
+              {"id": b["id"], "category": b["category"], "difficulty": b.get("difficulty"),
+               "prompt": b["prompt"], "reference_answer": b.get("reference_answer"),
+               "review_criteria": b["review_criteria"], "base_response": b["response"],
+               "sft_response": t["response"], "base_manual_score": None,
+               "sft_manual_score": None, "review_notes": None}
+              for b, t in zip(base["results"], tuned["results"])
+            ]
+          }
+          Path("paired-evaluation.json").write_text(json.dumps(paired, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Retain metrics and paired outputs only; never retain model weights
+        if: always()
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          checkpoint = Path("/tmp/harunexa-private-sft.pt")
+          metrics = Path("/tmp/harunexa-private-sft.metrics.jsonl")
+          report = {
+            "experiment": "private internal synthetic pt-BR SFT",
+            "weights_exported": False, "weights_retained": False,
+            "checkpoint_created_ephemerally": checkpoint.is_file(),
+            "ephemeral_checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest() if checkpoint.is_file() else None,
+            "metrics": metrics.read_text(encoding="utf-8").splitlines() if metrics.exists() else [],
+            "paired_evaluation": json.loads(Path("paired-evaluation.json").read_text(encoding="utf-8")) if Path("paired-evaluation.json").exists() else None,
+            "limitations": ["33 synthetic dialogues only: 27 train and 6 validation", "120-step smoke checkpoint is not a capable conversational base", "experimental result only; human scoring required", "private internal use only; no commercial use or checkpoint distribution"]
+          }
+          Path("private-sft-experiment-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps({k: report[k] for k in ("experiment", "weights_exported", "weights_retained", "checkpoint_created_ephemerally", "ephemeral_checkpoint_sha256", "limitations")}, indent=2))
+          PY
+
+      - name: Upload metrics-only experiment report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-private-sft-experiment-report
+          path: |
+            private-sft-experiment-report.json
+            paired-evaluation.json
+          if-no-files-found: warn
+          retention-days: 7
