@@ -5,6 +5,9 @@ import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
 import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
+import { isIllegible } from "./core/legibility.js";
+
+const ILLEGIBLE_NOTICE = "Saída barrada: o checkpoint experimental devolveu texto ilegível. Havia caracteres inválidos demais ou quase nenhuma palavra, então isso não entra como resposta. O modelo próprio continua conectado, mas ainda não foi validado para conversar.";
 
 const $ = selector => document.querySelector(selector);
 const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
@@ -100,9 +103,17 @@ function render({forceBottom=false}={}){
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
  for(const item of history){
-  const article=document.createElement("article");article.className="message "+item.role;
+  const junk=item.role==="assistant"&&isIllegible(item.content);
+  const article=document.createElement("article");article.className="message "+item.role+(junk?" illegible":"");
   const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
-  const body=document.createElement("div");body.textContent=item.content;article.append(role,body);messages.append(article);
+  const body=document.createElement("div");body.textContent=junk?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
+  if(junk){
+   const details=document.createElement("details");
+   const summary=document.createElement("summary");summary.textContent="Ver a saída bruta";
+   const pre=document.createElement("pre");pre.textContent=item.content;
+   details.append(summary,pre);article.append(details);
+  }
+  messages.append(article);
  }
  if(forceBottom||!hasRenderedMessages||wasNearBottom)messages.scrollTop=messages.scrollHeight;
  else messages.scrollTop=previousTop;
@@ -161,7 +172,7 @@ form.addEventListener("submit",async event=>{
  try{
   const result=await respondWithCognition(history,memory,planner,{max_new_tokens:96,temperature:0.75,top_k:40,top_p:0.92,repetition_penalty:1.08},knowledge);
   add("assistant",result.answer);
-  $("#hint").textContent="Resposta do modelo próprio.";
+  $("#hint").textContent=isIllegible(result.answer)?"Saída ilegível barrada. O modelo próprio respondeu, mas o texto não serve.":"Resposta do modelo próprio.";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
