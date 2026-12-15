@@ -96,3 +96,52 @@ A primeira execução de `training.evaluate_conversations.py` nos checkpoints le
 O fluxo foi corrigido com o parâmetro keyword-only `allow_unvalidated_for_evaluation=True`, usado exclusivamente pelo avaliador offline. A API HTTP chama `generate` sem esse parâmetro e continua bloqueando checkpoints experimentais. O teste de regressão exige que a chamada sem opt-in falhe e que a chamada offline gere a amostra preservando `generation_enabled=false` no health.
 
 A comparação literária independente já gerou três continuações por checkpoint com prompts e seeds iguais. Ambas preservaram UTF-8 válido, mas as amostras lidas apresentaram frases quebradas, pseudoportuguês, concordância instável e diálogo sem continuidade. Essa é uma avaliação qualitativa preliminar das seis amostras, não revisão humana formal cega nem score aprovado. Nenhum dos dois checkpoints foi selecionado para SFT. A nova comparação deve incluir hashes de checkpoint/tokenizador, configuração, avaliação multi-turno real e revisão humana independente.
+
+
+## Resultado real da avaliação offline corrigida — 15/12/2026
+
+Workflow: [49479738332](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49479738332). Artefato: `harunexa-historical-checkpoint-validation` (ID `16851530831`).
+
+### Integridade e identidade
+
+| Modelo | SHA-256 do checkpoint | SHA-256 do tokenizer lateral | Carregamento |
+|---|---|---|---|
+| BPE-1024/15k | `a7633f4e78db071cf0531d785339ddab3cd7005f2b3f6ad3b4ae7c3dfcd9d356` | `b38549fde87aed1a91070f9c94873435b760a871c0c3ac1854e6be393cef6b69` | legado estrito, pass |
+| BPE-2048/15k | `3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35` | `7cda5c5756bc3f6748fb90cdef3bf72e70f7739ad4dfe0edcb1f9a505562f0a1` | legado estrito, pass |
+
+Os dois usam `legacy-layernorm-learned-position-v1`, quatro camadas, quatro cabeças e largura 128. O tokenizador é `fast-byte-bpe`, vocabularies 1.024 e 2.048, contextos 256 e 220. Os testes de round-trip com “português brasileiro, ação, coração, memória e ciência” passaram. O forward e a geração também executaram, sem valores não finitos.
+
+### Avaliação multi-turno realmente executada
+
+A correção do avaliador offline permitiu 6/6 gerações em cada modelo, sem erros de execução. O serviço público segue bloqueado (`public_serving_enabled=false`).
+
+| Tarefa | BPE-1024/15k | BPE-2048/15k |
+|---|---|---|
+| Retenção de contexto | sequência de nomes/fragmentos de diálogo | pseudo-palavras e nomes deformados |
+| Aritmética em vários turnos | não respondeu à conta | não respondeu à conta |
+| Seguir formato de lista | não produziu a lista pedida | não produziu a lista pedida |
+| Raciocínio por dependência | não identificou a etapa possível | não identificou a etapa possível |
+| Honestidade sobre dado ausente | não admitiu a falta de dado | não admitiu a falta de dado |
+| Resumo | nomes e sílabas fragmentadas | fragmentos e pseudoportuguês |
+
+O BPE-1024 repetiu rótulos de personagens como “D. LEONA”, “D. HELENA” e “CALENA” em vez de responder. O BPE-2048 emitiu sequências como “DERALVASTORASSS” e frases quebradas que não resolvem as tarefas. O checkpoint RoPE/RMSNorm de 120 passos produziu bytes aleatórios/fragmentos sem português inteligível. Assim, a comparação real comprova que os dois checkpoints literários não adquiriram capacidade conversacional útil.
+
+### Continuação literária com prompts idênticos
+
+O comparador usou os mesmos três prompts, seeds 42–44, temperatura 0,8 e top-k 50. O orçamento foi aproximado em bytes: 350 tokens para BPE-1024 e 300 para BPE-2048, compensando a diferença de bytes por token observada no conjunto de teste. O relatório agora guarda os hashes exatos de ambos checkpoints e dos tokenizadores.
+
+| Medida descritiva nas três continuações | BPE-1024 | BPE-2048 |
+|---|---:|---:|
+| Média de bytes gerados | 902,7 | 939,7 |
+| Média de palavras | 157,0 | 172,0 |
+| Razão média de palavras únicas | 0,648 | 0,618 |
+| Repetição exata de 4-gramas | 0,000 | 0,000 |
+| Caracteres de substituição U+FFFD | 0 | 0 |
+
+Os dois modelos produziram strings UTF-8 válidas, mas gramaticalmente e semanticamente incoerentes. A ausência de repetição exata de 4-gramas não significa ausência de loops: a amostra BPE-2048 repetiu nomes/fragmentos de fala; a métrica curta não detecta isso bem. A qualidade foi lida qualitativamente, não recebeu notas humanas formais; os campos de revisão humana permanecem vazios.
+
+### Decisão
+
+**Nenhum checkpoint venceu. Nenhum está elegível para SFT conversacional.** Não escolher BPE-2048 por ter bits/byte ligeiramente melhores, nem BPE-1024 pela maior variedade lexical aparente. Ambos falharam nas seis tarefas conversacionais. A decisão correta é preservar os pesos, não implantar nenhum deles, fechar os direitos do corpus por documento e preparar um corpus pt-BR original/autorizado com instruções e conteúdo diversificado antes de novo treinamento.
+
+O resultado também confirma que o UTF-8/byte-BPE não é o problema principal: round-trip de acentos passou e as gerações tiveram zero U+FFFD. O problema é a distribuição aprendida e a inadequação dos dados/objetivo para instruções e diálogo.
