@@ -31,6 +31,7 @@ test("engine checks the native health endpoint and sends conversation to generat
     if (String(url).endsWith("/health")) {
       return { ok: true, json: async () => ({
         ready: true, provider: "own-model", model_id: "harunexa-test", checkpoint_step: 15000,
+        quality_status: "conversation_validated", experimental: false, generation_enabled: true,
         checkpoint_sha256: "a".repeat(64), tokenizer_type: "fast-byte-bpe", context_tokens: 220, sft_steps: 120,
       }) };
     }
