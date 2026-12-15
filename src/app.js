@@ -7,7 +7,7 @@ import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
 import { isIllegible } from "./core/legibility.js";
 
-const ILLEGIBLE_NOTICE = "Saída experimental (baixa qualidade): o checkpoint ainda não forma frases coerentes. Mostrando saída bruta.";
+const ILLEGIBLE_NOTICE = "Saída experimental (baixa qualidade): o checkpoint ainda não forma frases coerentes. O modelo próprio precisa de mais treino em dados reais antes de conversar.";
 
 const $ = selector => document.querySelector(selector);
 const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
@@ -105,8 +105,7 @@ function render({forceBottom=false}={}){
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
  for(const item of history){
-  // Filtro de ilegibilidade desativado temporariamente — mostra sempre a saída bruta
-  const junk=false; // item.role==="assistant"&&isIllegible(item.content);
+  const junk=item.role==="assistant"&&isIllegible(item.content);
   const article=document.createElement("article");article.className="message "+item.role+(junk?" illegible":"");
   const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
   const body=document.createElement("div");body.textContent=junk?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
@@ -149,7 +148,7 @@ function showStatus(status){
  if(status.ready && engineCanGenerate && experimental){
   $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
   if(!sending) $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
-  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. Saída bruta do modelo próprio (ainda de baixa qualidade).";
+  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. Ainda não gera frases coerentes — precisa de mais treino.";
  } else if(status.ready && engineCanGenerate){
   $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
   if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
