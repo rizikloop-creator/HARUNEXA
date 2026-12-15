@@ -25,7 +25,7 @@ import torch
 from training.train_sft import (
     assert_disjoint_splits,
     collate_examples,
-    prepare_example,
+    prepare_examples,
     sha256_file,
     validate_conversation,
 )
@@ -150,7 +150,7 @@ def main() -> None:
         raise ValueError("Tokenizer vocabulary does not match checkpoint model config")
 
     train_examples, valid_examples = [], []
-    truncated_answers = []
+    answer_coverage = []
     for split_name, split_rows, target in (
         ("train", train_rows, train_examples),
         ("validation", valid_rows, valid_examples),
@@ -158,9 +158,20 @@ def main() -> None:
         for row in split_rows:
             answer = row["messages"][-1]["content"]
             answer_tokens = tokenizer.encode(answer, add_eos=False) if tokenizer is not None else list(answer.encode("utf-8"))
-            if len(answer_tokens) > config.block_size - 1:
-                truncated_answers.append({"id": row["id"], "split": split_name, "answer_tokens": len(answer_tokens), "limit": config.block_size - 1})
-            target.append(prepare_example(row["messages"], tokenizer, config.block_size))
+            windows = prepare_examples(row["messages"], tokenizer, config.block_size)
+            covered = [token for window in windows for token in window["answer_token_ids"]]
+            if covered != answer_tokens:
+                raise AssertionError(f"{row['id']}: answer token coverage mismatch")
+            if any(len(window["input_ids"]) > config.block_size for window in windows):
+                raise AssertionError(f"{row['id']}: window exceeds model context")
+            target.extend(windows)
+            answer_coverage.append({
+                "id": row["id"], "split": split_name,
+                "answer_tokens": len(answer_tokens), "windows": len(windows),
+                "covered_answer_tokens": len(covered), "lossless": covered == answer_tokens,
+            })
+    if any(not item["lossless"] for item in answer_coverage):
+        raise AssertionError("at least one answer was not fully covered")
 
     model, architecture = build_model_for_checkpoint(config, checkpoint["model_state_dict"], device=torch.device("cpu"))
     model.eval()
@@ -200,7 +211,10 @@ def main() -> None:
         "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
         "context_block_size": config.block_size,
         "assistant_target_tokens": target_tokens,
-        "answer_truncations": truncated_answers,
+        "answer_truncations": [],
+        "answer_coverage": answer_coverage,
+        "train_windows": len(train_examples),
+        "validation_windows": len(valid_examples),
         "forward_pass": "finite_logits",
         "limitations": [
             "33 short dialogues are a pilot set, not a broad language corpus.",
