@@ -50,3 +50,18 @@ Uma revisão posterior do código identificou que a execução histórica descri
 
 Também foi corrigido o truncamento do contexto: o algoritmo agora preserva o rótulo e o conteúdo mais recente do usuário antes de cortar instruções/histórico antigo. O benchmark não pode ser usado como dado de treino.
 
+
+## Reexecução após correção do formato de prompt — 15/12/2026
+
+- Workflow: [HARUNEXA private conversational SFT](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49473381022).
+- Checkpoint-base: SHA-256 `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`, etapa 120, RoPE/RMSNorm, byte tokenizer, vocabulário 257, contexto 64.
+- SFT: 100 passos, CPU, batch 2, learning rate 1e-5, seed 42; os mesmos 9 diálogos de treino e 2 de validação internos e privados.
+- Loss de validação de resposta: 3.863604 no passo 10 para 3.814765 no passo 100, em apenas 128 tokens-alvo de duas conversas. É uma redução pequena (aprox. 1,26%) e não prova competência conversacional.
+- Checkpoint SFT efêmero: SHA-256 `65b2f05be78ff3710194f6dc6f127c2dd4f44534aee3224b931fa8a42f06f12c`. Nenhum peso foi exportado ou retido.
+- Benchmark pareado: 30 tarefas, mesmo arquivo e SHA-256 `96ddfcf741354f47634cd9bbee8a9ffb01c189d23607a081e4ada980f3b16273`, agora enviado com o template de chat e o corte de contexto compartilhados entre SFT, inferência e avaliação.
+- Hash do modelo-base na comparação: `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`; hash SFT: `65b2f05be78ff3710194f6dc6f127c2dd4f44534aee3224b931fa8a42f06f12c`.
+- Resultado observado: 30/30 respostas do modelo-base e 30/30 respostas do SFT continuaram sendo fragmentos de letras e espaços sem conteúdo em português legível. Todas atingiram o limite de 160 tokens. Os campos de nota humana permaneceram nulos; não foi inventada uma pontuação semântica.
+- Artefato de relatório: `harunexa-private-sft-metrics-only` (métricas e respostas pareadas apenas; sem pesos).
+
+**Conclusão da reexecução:** o problema de formato do prompt foi corrigido e treino/benchmark agora usam a mesma representação. A causa principal continua sendo falta de capacidade aprendida nos pesos e insuficiência extrema do conjunto de SFT. A queda pequena de loss não converteu a geração em português legível. Não publicar nem implantar este checkpoint SFT.
+
