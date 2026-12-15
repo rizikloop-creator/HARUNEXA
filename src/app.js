@@ -7,7 +7,7 @@ import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
 import { isIllegible } from "./core/legibility.js";
 
-const ILLEGIBLE_NOTICE = "Saída barrada: o checkpoint experimental não formou uma frase. Isso não entra como resposta. O modelo próprio continua conectado; pode enviar outra mensagem.";
+const ILLEGIBLE_NOTICE = "Saída experimental (baixa qualidade): o checkpoint ainda não forma frases coerentes. Mostrando saída bruta.";
 
 const $ = selector => document.querySelector(selector);
 const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
@@ -105,7 +105,8 @@ function render({forceBottom=false}={}){
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
  for(const item of history){
-  const junk=item.role==="assistant"&&isIllegible(item.content);
+  // Filtro de ilegibilidade desativado temporariamente — mostra sempre a saída bruta
+  const junk=false; // item.role==="assistant"&&isIllegible(item.content);
   const article=document.createElement("article");article.className="message "+item.role+(junk?" illegible":"");
   const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
   const body=document.createElement("div");body.textContent=junk?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
@@ -148,7 +149,7 @@ function showStatus(status){
  if(status.ready && engineCanGenerate && experimental){
   $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
   if(!sending) $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
-  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. A mensagem vai para o modelo próprio. Texto ilegível é barrado, sem usar outra IA.";
+  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. Saída bruta do modelo próprio (ainda de baixa qualidade).";
  } else if(status.ready && engineCanGenerate){
   $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
   if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
@@ -215,7 +216,7 @@ form.addEventListener("submit",async event=>{
   const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
   const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
   add("assistant",result.answer);
-  $("#hint").textContent=isIllegible(result.answer)?"Saída ilegível barrada. Pode enviar outra mensagem.":"Resposta do modelo próprio.";
+  $("#hint").textContent="Resposta do modelo próprio (experimental).";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
