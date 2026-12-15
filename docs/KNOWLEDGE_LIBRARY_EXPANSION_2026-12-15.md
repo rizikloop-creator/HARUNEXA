@@ -97,3 +97,33 @@ Para material de RAG, manter campos adicionais: versão/data de vigência, órg�
 - Governo Digital — dados abertos: https://www.gov.br/governodigital/pt-br/dados-abertos/dados-abertos
 
 **Estado:** pesquisa de fontes e workflow de metadados adicionados. Nenhum texto integral novo foi aprovado para treino ou RAG por esta pesquisa. O índice OpenAlex é um catálogo CC0 de descoberta; os artigos continuam sujeitos às licenças dos seus próprios locais.
+
+
+## 8. Primeiros artefatos efetivamente baixados
+
+### OpenAlex — catálogo científico em português
+
+- Workflow concluído: [49478978810](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49478978810)
+- Artifact: `harunexa-openalex-pt-research-metadata` (ID `16851360068`)
+- 50 registros de artigos em idioma `pt`, com pelo menos uma afiliação brasileira; API indicou 1.613.708 correspondências para o filtro usado.
+- JSONL SHA-256: `1c924fd7699ca6e2c9c4859410f2e2382927847f0fe78889ede2136f64a89764`
+- O catálogo não contém abstracts, PDFs ou texto integral.
+
+O recorte mostrou 241 localizações/cópias (um trabalho pode ter várias): 117 sem licença identificada, 56 `other-oa`, 43 `cc-by-nc`, 21 `cc-by`, 8 `cc-by-nc-sa`, 4 `cc-by-nc-nd`, 3 `cc-by-sa` e 1 `cc-by-nd`. Nenhuma dessas localizações apareceu como CC0 ou domínio público. Por isso, nenhum texto integral foi baixado deste lote; o resultado é apenas catálogo para descoberta e triagem. O filtro `language:pt` não prova que todos os artigos sejam pt-BR.
+
+A documentação OpenAlex distingue claramente sua própria licença CC0 dos metadados e a licença da cópia do artigo: a licença é uma propriedade de cada localização e os PDFs retêm os direitos autorais originais. Referências: https://help.openalex.org/access/pricing/ ; https://help.openalex.org/data/licenses/ ; https://help.openalex.org/access/fulltext/
+
+### Wikidata — núcleo estruturado CC0 em português
+
+- Workflow concluído: [49479762930](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49479762930)
+- Artifact: `harunexa-wikidata-pt-core-knowledge` (ID `16850481733`)
+- 28 entidades com rótulos/descrições/aliases e afirmações estruturadas; 5.392 afirmações, 667 propriedades distintas.
+- 28 rótulos pt e 27 en.
+- Dois termos ficaram em revisão por falta de rótulo exato: “literatura brasileira” e “mudança climática”. Os candidatos de busca foram registrados, mas não escolhidos automaticamente.
+- JSONL: 3.222.171 bytes; SHA-256 `c0abafd27b1ac09eb4d5007cdbdf3e4a4ae50b97a0a034f183359606a07668ae`.
+
+A coleção contém conceitos básicos e áreas como matemática, física, química, biologia, astronomia, medicina, ciência da computação, geografia, história, filosofia, economia, climatologia, ecologia, estatística, álgebra, geometria, mecânica quântica, inteligência artificial, saúde pública e energia renovável, além de Brasil e língua portuguesa. Mantém QIDs, claims, qualifiers e referências.
+
+A licença CC0 aplica-se aos dados estruturados do Wikidata, não ao texto de páginas de outros namespaces Wikimedia. Toda afirmação ainda precisa ser avaliada quanto a confiabilidade, atualidade e fonte antes de responder ao usuário. Referências oficiais: https://www.wikidata.org/wiki/Wikidata:Licensing ; https://www.wikidata.org/wiki/Wikidata:Data_access/pt-br
+
+**Estado dos dois artefatos:** baixados e verificados; são camadas de descoberta/grafo, não um corpus de artigos ou livros liberado para treinamento.
