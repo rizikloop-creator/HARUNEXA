@@ -82,7 +82,7 @@ function render({forceBottom=false}={}){
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
- if(status.ready){$("#status").textContent="● Núcleo próprio conectado · "+(status.model_id||"HARUNEXA");$("#hint").textContent="Checkpoint "+status.checkpoint_step+" · modelo experimental próprio."}
+ if(status.ready){$("#status").textContent="● Núcleo próprio conectado · "+(status.model_id||"HARUNEXA");$("#hint").textContent="Checkpoint "+status.checkpoint_step+" · "+(status.sft_steps?("ajuste supervisionado: "+status.sft_steps+" passos"):"modelo-base experimental")+". Próprio."}
  else if(status.configured){$("#status").textContent="● API configurada, modelo indisponível";$("#hint").textContent=status.reason||"Verifique o serviço HARUNEXA."}
  else{$("#status").textContent="● Núcleo próprio ainda não conectado";$("#hint").textContent="Configure o endpoint em harunexa-config.js para ativar a geração."}
 }
