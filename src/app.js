@@ -18,7 +18,8 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
-let engineCanGenerate = Boolean(globalThis.HARUNEXA_CONFIG?.apiBaseUrl);
+// Never enable sending until the live /health response confirms generation is allowed.
+let engineCanGenerate = false;
 let sending = false;
 let sessions = loadSessions();
 let activeId = sessions.activeId;
@@ -154,8 +155,8 @@ function showStatus(status){
   if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
   if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
  } else if(status.ready){
-  $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
-  $("#hint").textContent="O serviço bloqueou a geração deste checkpoint. · passo "+step;
+  $("#status").textContent="● API conectada · GERAÇÃO BLOQUEADA";
+  $("#hint").textContent="Checkpoint experimental sem autorização de geração · passo "+step;
   if(welcomeNote)welcomeNote.textContent="A API está no ar, mas o serviço recusou gerar com este checkpoint.";
  } else if(status.configured){
   $("#status").textContent="● Núcleo próprio indisponível";
@@ -237,8 +238,5 @@ input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey
 input.addEventListener("focus",()=>setTimeout(pinComposer, 60));
 window.visualViewport?.addEventListener("resize", pinComposer);
 window.visualViewport?.addEventListener("scroll", pinComposer);
-if(engineCanGenerate){
-  send.disabled=false;
-  $("#hint").textContent="Toque na seta para enviar ao modelo próprio.";
-}
+// The send button remains disabled until refreshStatus confirms live generation permission.
 renderSessions();renderMemories();render();refreshStatus();
