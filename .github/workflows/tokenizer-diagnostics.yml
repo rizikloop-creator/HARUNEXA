@@ -1,54 +1,20 @@
-name: HARUNEXA tokenizer diagnostics
+name: HARUNEXA tokenizer diagnostics — BLOCKED
 
 on:
-  push:
-    paths:
-      - "training/diagnose_tokenizer.py"
-      - ".github/workflows/tokenizer-diagnostics.yml"
-      - "training/fast_tokenizer.py"
-      - "training/import_machado_corpus.py"
-      - "requirements-training-fast.txt"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Tokenizer fitting derives vocabulary merges from corpus text. The Machado
+# candidate is still pending independent human rights review, so this workflow
+# must remain disabled until a reviewed authorization manifest is available.
 jobs:
-  diagnose-tokenizers:
+  blocked-pending-rights-review:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Install tokenizer dependencies
+      - name: Tokenizer fitting is not authorized
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-training.txt
-          python -m pip install -r requirements-training-fast.txt
-      - name: Download, verify and prepare the Machado candidate corpus
-        run: |
-          python -m training.import_machado_corpus \
-            --output data/machado_assis_candidate \
-            --report outputs/machado-corpus-audit.json
-      - name: Compare BPE vocabulary sizes on fixed splits
-        run: |
-          python -m training.diagnose_tokenizer \
-            --train data/machado_assis_candidate/train.jsonl \
-            --valid data/machado_assis_candidate/validation.jsonl \
-            --test data/machado_assis_candidate/test.jsonl \
-            --output outputs/harunexa-tokenizer-diagnostics.json \
-            --vocab-sizes 512 1024 2048 \
-            --min-frequency 2 \
-            --word-sample-limit 10000
-      - name: Upload tokenizer diagnostic report
-        uses: actions/upload-artifact@v7
-        with:
-          name: harunexa-tokenizer-diagnostics
-          path: |
-            outputs/harunexa-tokenizer-diagnostics.json
-            outputs/machado-corpus-audit.json
-            data/machado_assis_candidate/manifest.json
-          if-no-files-found: error
-          retention-days: 30
+          echo "BLOCKED: Machado corpus rights remain pending independent human review."
+          echo "No corpus download, tokenizer fitting, or derived artifact is permitted."
