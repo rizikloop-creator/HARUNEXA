@@ -24,11 +24,15 @@ class ArtifactFetchError(RuntimeError):
 
 
 def _request(url: str, timeout: int = 60) -> bytes:
-    request = urllib.request.Request(url, headers={
+    headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2026-03-10",
         "User-Agent": "HARUNEXA-experimental-deployer",
-    })
+    }
+    token = os.environ.get("HARUNEXA_GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read(MAX_ARCHIVE_BYTES + 1)
