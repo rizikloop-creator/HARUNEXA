@@ -13,7 +13,7 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [x] Adaptador que informa explicitamente quando o modelo ainda não está conectado.
 - [x] Testes iniciais do núcleo e pipeline de CI.
 - [x] Primeiro pipeline de validação, deduplicação e separação de corpus JSONL.
-- [ ] Auditoria de fontes, licenças, consentimento e privacidade de um corpus real.
+- [x] Aprovação do responsável para o lote Gutenberg de 12 obras, com 10 obras de treino e duas obras inteiras reservadas para validação/teste; a preparação final no formato de treino ainda precisa passar pelo gate.
 - [x] Tokenizer BPE versionado e baseline causal treinável.
 - [x] Smoke training RoPE/RMSNorm concluído do zero com corpus sintético interno, manifesto e hashes (120 passos; 2 camadas; largura 64; checkpoint e teste reservado publicados como artefato).
 - [ ] Avaliação linguística pt-BR, factualidade, instruções e robustez.
@@ -21,7 +21,7 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [ ] Visão local e transcrição local de áudio.
 - [ ] Integração multimodal com o modelo central.
 
-**Estado preciso (15/12/2026):** o checkpoint sintético atual foi treinado do zero exclusivamente com 15 documentos internos de treino, 5 de validação e 3 de teste no workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682). O teste reservado mediu 2.050 alvos, 5,486 bits por byte e perplexidade por token 44,66. A avaliação de diálogo em 12 tarefas gerou texto ilegível; portanto, o checkpoint comprova o pipeline, não qualidade conversacional. O teste HTTP do serviço próprio em [49458525711](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458525711) confirmou carregamento real e duas chamadas encadeadas. Ele não está conectado ao site público: apiBaseUrl permanece vazio. O primeiro texto externo aprovado é Memórias póstumas (#54829). Em 15/12/2026 o responsável também aprovou mais doze obras originais em domínio público, com duas obras inteiras fora do treino: [lote Gutenberg](docs/GUTENBERG_APPROVED_BATCH_2026-12-15.md).
+**Estado preciso (15/12/2026):** o checkpoint sintético atual foi treinado do zero exclusivamente com 15 documentos internos de treino, 5 de validação e 3 de teste no workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682). O teste reservado mediu 2.050 alvos e 5,486 bits por byte. A avaliação de diálogo permaneceu ilegível; o checkpoint comprova o pipeline, não qualidade conversacional. O deploy Render `dep-dcgr4k8u01pc73emobs0` está ativo e o site aponta para `https://harunexa-rizik-api-gmnc.onrender.com`. O endpoint confirma `ready=true`, mas `generation_enabled=false`: a conexão está disponível para diagnóstico, não para conversação. O checkpoint servido é sintético, 120 passos, contexto 64. O lote Gutenberg aprovado pelo responsável contém dez obras para treino e duas obras inteiras separadas para validação/teste: [manifesto e decisões](docs/GUTENBERG_APPROVED_BATCH_2026-12-15.md). O SFT v2/v3 tem escopo privado; nenhum peso derivado está autorizado para distribuição.
 
 ## Primeiro treinamento experimental — 14/12/2026 (histórico)
 
