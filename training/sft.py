@@ -193,7 +193,7 @@ def evaluate(model, examples: list[dict], batch_size: int, device: torch.device)
         for start in range(0, len(examples), batch_size):
             indices = list(range(start, min(start + batch_size, len(examples))))
             inputs, labels = make_batch(examples, indices, device)
-            _, loss = model(inputs, labels)
+            _, loss, _ = model(inputs, labels)
             count = int((labels != -100).sum().item())
             total_loss += float(loss.item()) * count
             total_targets += count
@@ -272,7 +272,7 @@ def run_sft(
         indices = random.choices(range(len(train_examples)), k=batch_size)
         inputs, labels = make_batch(train_examples, indices, device)
         optimizer.zero_grad(set_to_none=True)
-        _, loss = model(inputs, labels)
+        _, loss, _ = model(inputs, labels)
         if not torch.isfinite(loss):
             raise RuntimeError(f"non-finite SFT loss at step {step}")
         loss.backward()
