@@ -1,0 +1,91 @@
+name: HARUNEXA SFT on Gutenberg 54829 base
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sft-on-54829:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+      - name: Download Gutenberg 54829 base checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-gutenberg-54829-bpe
+          repository: rizikloop-creator/HARUNEXA
+          run-id: 49567734281
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+      - name: Require lossless coverage of the 33 answers
+        run: python -m unittest tests.test_window_completeness_33 -v
+      - name: Prepare 27/6 split and run experimental SFT
+        run: |
+          BASE="$(find base-artifact -name '*.pt' -type f -print -quit)"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          python scripts/preflight_ptbr_private_sft.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl \
+            --review-tsv data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv \
+            --authorization data/authorizations/ptbr_instruction_candidates_v2.authorization.json \
+            --checkpoint "$BASE" \
+            --expected-checkpoint-sha256 f933deb7d3d56cb60d23ce40cf0635ce03b82be9be401a7d56cefb9468b0c2a3 \
+            --output-dir outputs/ptbr-sft-on-54829 \
+            --seed 42
+          python -m training.train_sft \
+            --checkpoint "$BASE" \
+            --train outputs/ptbr-sft-on-54829/ptbr_train.jsonl \
+            --valid outputs/ptbr-sft-on-54829/ptbr_valid.jsonl \
+            --output /tmp/harunexa-54829-sft.pt \
+            --steps 100 --batch-size 2 --learning-rate 0.00001 \
+            --eval-interval 10 --seed 42 --device cpu
+      - name: Paired evaluation on the 30-task benchmark
+        run: |
+          BASE="${BASE}"
+          python -m training.evaluate_tasks --checkpoint "$BASE" \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/base-eval.json \
+            --device cpu --max-new-tokens 96 --temperature 0.2 --top-k 40 --seed 42
+          python -m training.evaluate_tasks --checkpoint /tmp/harunexa-54829-sft.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/sft-eval.json \
+            --device cpu --max-new-tokens 96 --temperature 0.2 --top-k 40 --seed 42
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          base = json.loads(Path("/tmp/base-eval.json").read_text(encoding="utf-8"))
+          tuned = json.loads(Path("/tmp/sft-eval.json").read_text(encoding="utf-8"))
+          paired = {
+            "benchmark": base.get("benchmark"),
+            "task_count": base.get("task_count"),
+            "evaluation_policy": "Paired generations only. Lower loss never approves a model.",
+            "results": [
+              {"id": b.get("id"), "prompt": b.get("prompt"), "base_response": b.get("response"),
+               "sft_response": t.get("response")}
+              for b, t in zip(base.get("results", []), tuned.get("results", []))
+            ],
+          }
+          Path("paired-evaluation-54829.json").write_text(
+            json.dumps(paired, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print("paired tasks", len(paired["results"]))
+          PY
+      - name: Upload metrics and paired outputs only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-54829-sft-report
+          path: |
+            paired-evaluation-54829.json
+          if-no-files-found: warn
+          retention-days: 7
