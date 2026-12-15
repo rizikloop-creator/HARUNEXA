@@ -182,3 +182,8 @@ A integração do navegador já usa o serviço nativo em `/health` e `/generate`
 ## Expansão da biblioteca de conhecimento — 15/12/2026
 
 A prioridade permanente é ampliar a biblioteca HARUNEXA em ciência, educação, história, cultura, dados públicos e conhecimento estruturado, mantendo o cérebro causal próprio como gerador central. A pesquisa de fontes, a camada metadata-only OpenAlex, o grafo CC0 do Wikidata e as regras de aquisição estão em [KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md](docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md). O primeiro artefato OpenAlex contém metadados de descoberta somente; não autoriza o uso de artigos integrais. Toda obra/texto exige revisão de direitos por documento.
+
+
+## Biblioteca avançada e rastreável
+
+A expansão contínua da biblioteca HARUNEXA é uma prioridade do plano mestre. Começamos por dois artefatos de descoberta separados: metadados científicos OpenAlex CC0 e grafo estruturado Wikidata CC0, com manifestos e hashes. Eles não autorizam baixar ou treinar sobre artigos integrais. Consulte [o plano de expansão e direitos](docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md).
