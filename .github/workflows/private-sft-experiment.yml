@@ -37,16 +37,16 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -r requirements-training.txt
 
-      - name: Retrieve immutable 15k base checkpoint
+      - name: Retrieve synthetic-only 120-step smoke checkpoint
         uses: actions/download-artifact@v4
         with:
-          name: harunexa-machado-bpe2048-context220-15k
+          name: harunexa-synthetic-smoke-training
           repository: rizikloop-creator/HARUNEXA
-          run-id: 49357861173
+          run-id: 49451942934
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: base-artifact
 
-      - name: Verify base checkpoint and approved private splits
+      - name: Verify synthetic-only base checkpoint and privately authorized splits
         run: |
           python - <<'PY'
           import hashlib, json
@@ -55,8 +55,8 @@ jobs:
           assert len(candidates) == 1, f"Expected one base checkpoint, found: {candidates}"
           p = candidates[0]
           digest = hashlib.sha256(p.read_bytes()).hexdigest()
-          expected = "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
-          assert digest == expected, f"Base checkpoint SHA mismatch: {digest}"
+          expected = "29c5807a2fab4ca8137e259480b240207bc05f4bbb85cb485ad26dfaa9faa59b"
+          assert digest == expected, f"Synthetic smoke checkpoint SHA mismatch: {digest}"
           for split, expected_count in (("ptbr_train.jsonl", 9), ("ptbr_valid.jsonl", 2)):
               path = Path("data/conversations/approved_private") / split
               rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -149,7 +149,7 @@ jobs:
             "metrics": metrics.read_text(encoding="utf-8").splitlines() if metrics.exists() else [],
             "checkpoint_created_in_ephemeral_runner": output.is_file(),
             "checkpoint_sha256_ephemeral": hashlib.sha256(output.read_bytes()).hexdigest() if output.is_file() else None,
-            "note": "Private experimental run only. No checkpoint artifact is uploaded or distributed. Two validation conversations are insufficient for a production-quality conclusion."
+            "note": "Private experimental run only. The prior Machado-derived checkpoint is not used because its corpus rights remain pending. This experiment uses the original synthetic-only smoke base. No checkpoint artifact is uploaded or distributed. Two validation conversations are insufficient for a production-quality conclusion."
           }
           Path("private-sft-experiment-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(report, ensure_ascii=False, indent=2))
