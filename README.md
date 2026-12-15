@@ -190,4 +190,4 @@ A expansão contínua da biblioteca HARUNEXA é uma prioridade do plano mestre. 
 
 ## Novos candidatos de instrução pt-BR — 15/12/2026
 
-Foram adicionados 33 diálogos originais em fila de revisão, ainda bloqueados para treino. A pré-auditoria e a autorização pendente estão em `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md`. Três livros do catálogo MEC foram triados individualmente, mas os arquivos digitais permanecem em HOLD até conferir a edição/transcrição: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.
+Foram adicionados 33 diálogos originais em pt-BR. O responsável autorizou o uso exclusivamente em treinamento interno privado; uso comercial e distribuição de pesos estão proibidos. A revisão humana final de qualidade continua pendente e o lote ainda não está pronto para SFT. Consulte `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md` e o registro `data/authorizations/ptbr_instruction_candidates_v2.authorization.json`. Três livros do catálogo MEC foram triados individualmente, mas os arquivos digitais permanecem em HOLD até conferir a edição/transcrição: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.
