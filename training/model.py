@@ -125,23 +125,51 @@ class HarunexaGPT(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, tokens: torch.Tensor, max_new_tokens: int = 100, temperature: float = 0.8, top_k: int = 40):
+    def generate(
+        self, tokens: torch.Tensor, max_new_tokens: int = 100, temperature: float = 0.8,
+        top_k: int = 40, top_p: float = 0.95, repetition_penalty: float = 1.08,
+    ):
         if temperature <= 0:
             raise ValueError("temperature must be positive")
         if top_k < 1:
             raise ValueError("top_k must be positive")
+        if not 0 < top_p <= 1:
+            raise ValueError("top_p must be in (0, 1]")
+        if repetition_penalty < 1:
+            raise ValueError("repetition_penalty must be >= 1")
+        if tokens.ndim != 2 or tokens.shape[1] < 1:
+            raise ValueError("tokens must be a non-empty [batch, sequence] tensor")
         was_training = self.training
         self.eval()
-        for _ in range(max_new_tokens):
-            context = tokens[:, -self.config.block_size:]
-            logits, _ = self(context)
-            next_logits = logits[:, -1, :] / temperature
-            k = min(top_k, next_logits.size(-1))
-            values, _ = torch.topk(next_logits, k)
-            next_logits[next_logits < values[:, [-1]]] = float("-inf")
-            next_token = torch.multinomial(torch.softmax(next_logits, dim=-1), num_samples=1)
-            tokens = torch.cat((tokens, next_token), dim=1)
-            if (next_token == 0).all():
-                break
-        self.train(was_training)
+        try:
+            for _ in range(max_new_tokens):
+                context = tokens[:, -self.config.block_size:]
+                logits, _ = self(context)
+                next_logits = logits[:, -1, :].clone()
+                if repetition_penalty > 1:
+                    for batch_index in range(tokens.shape[0]):
+                        seen = torch.unique(tokens[batch_index, -self.config.block_size:])
+                        seen = seen[(seen >= 0) & (seen < next_logits.shape[-1])]
+                        selected = next_logits[batch_index, seen]
+                        next_logits[batch_index, seen] = torch.where(
+                            selected > 0, selected / repetition_penalty, selected * repetition_penalty
+                        )
+                next_logits = next_logits / temperature
+                k = min(top_k, next_logits.size(-1))
+                values, _ = torch.topk(next_logits, k)
+                next_logits[next_logits < values[:, [-1]]] = float("-inf")
+                if top_p < 1:
+                    sorted_logits, sorted_indices = torch.sort(next_logits, descending=True, dim=-1)
+                    cumulative = torch.softmax(sorted_logits, dim=-1).cumsum(dim=-1)
+                    remove = cumulative > top_p
+                    remove[..., 1:] = remove[..., :-1].clone()
+                    remove[..., 0] = False
+                    remove_mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
+                    next_logits = next_logits.masked_fill(remove_mask, float("-inf"))
+                next_token = torch.multinomial(torch.softmax(next_logits, dim=-1), num_samples=1)
+                tokens = torch.cat((tokens, next_token), dim=1)
+                if (next_token == 0).all():
+                    break
+        finally:
+            self.train(was_training)
         return tokens
