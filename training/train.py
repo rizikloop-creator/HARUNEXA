@@ -15,6 +15,7 @@ import torch
 from training.data import EOS_ID, VOCAB_SIZE, load_texts, load_token_stream
 from training.tokenizer import ByteBPETokenizer
 from training.model import HarunexaGPT, ModelConfig
+from training.authorization import validate_training_authorization
 
 
 def choose_device(requested: str) -> torch.device:
@@ -85,6 +86,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", required=True, type=Path, help="Prepared train.jsonl")
     parser.add_argument("--valid", required=True, type=Path, help="Prepared validation.jsonl")
+    parser.add_argument("--manifest", required=True, type=Path, help="Manifest authorizing these exact train/validation files")
     parser.add_argument("--output", type=Path, default=Path("checkpoints/harunexa-baseline.pt"))
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -105,6 +107,11 @@ def main() -> None:
     parser.add_argument("--tokenizer-vocab-size", type=int, default=2048)
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     args = parser.parse_args()
+
+    try:
+        authorization = validate_training_authorization(args.manifest, args.train, args.valid)
+    except (OSError, ValueError, PermissionError) as exc:
+        parser.error(f\"Training blocked by authorization gate: {exc}\")
 
     if min(args.steps, args.batch_size, args.eval_interval, args.eval_batches) < 1:
         parser.error("steps, batch-size, eval-interval and eval-batches must be positive")
@@ -178,6 +185,7 @@ def main() -> None:
         "config": config.to_dict(),
         "tokenizer": args.tokenizer,
         "tokenizer_vocab_size": vocab_size,
+        "authorization": authorization,
         "warning": "Experimental baseline; not a production or GPT-scale model.",
     }, ensure_ascii=False), flush=True)
 
@@ -229,7 +237,7 @@ def main() -> None:
                         "seed": args.seed,
                         "tokenizer": tokenizer.to_dict() if tokenizer is not None else {"type": "utf8-byte", "vocab_size": VOCAB_SIZE, "eos_id": EOS_ID},
                         "training_args": {
-                            "train": str(args.train), "valid": str(args.valid),
+                            "train": str(args.train), "valid": str(args.valid), "manifest": str(args.manifest),
                             "output": str(args.output), "steps": args.steps,
                             "batch_size": args.batch_size, "block_size": args.block_size,
                             "layers": args.layers, "heads": args.heads, "width": args.width,
