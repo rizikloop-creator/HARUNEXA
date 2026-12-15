@@ -139,3 +139,29 @@ Foram selecionados três atos oficiais para revisão por documento: Constituiç�
 - **Ação externa pendente:** o proprietário ainda precisa criar o Blueprint no painel Render. Até o serviço existir, o site mostrará o endpoint como indisponível. Instruções: `docs/RENDER_DEPLOY.md`.
 - **Limite de qualidade:** o serviço serve somente o smoke checkpoint sintético de 120 passos (2 camadas, largura 64, contexto 64). A avaliação conversacional continua insuficiente; a interface marca o modelo como EXPERIMENTAL. Não é cérebro conversacional de produção, não autoriza novo pretraining/SFT de produção e não substitui o primeiro corpus externo autorizado.
 - **Limites de hospedagem:** o Blueprint usa o plano Free, com suspensão após 15 minutos sem tráfego e memória de 512 MB; pode haver cold start e reinícios. O endpoint da demonstração é público e não deve receber dados pessoais/sensíveis.
+
+
+## Prioridade permanente — expansão da biblioteca e do conhecimento (15/12/2026)
+
+O objetivo de longo prazo confirmado é construir uma HARUNEXA avançada, com biblioteca ampla, diversificada e rastreável, sem trocar o cérebro causal próprio por um modelo externo. A expansão deve cobrir português brasileiro, ciência, matemática, tecnologia, história, cultura, educação, dados públicos e conhecimento estruturado, além de módulos separados de áudio/visão.
+
+A expansão seguirá camadas:
+1. **Metadados CC0 para descoberta:** OpenAlex, com hashes e URLs de origem; não confundir licença do registro bibliográfico com direitos do artigo.
+2. **Grafo CC0 de fatos estruturados:** Wikidata, preservando QIDs, referências, qualificadores e linguagem; revisar a confiabilidade de cada afirmação.
+3. **Texto integral por documento:** MEC/BNDigital/BC-TEXTO/Corpus Carolina/SciELO/arXiv e outras fontes somente após revisão da obra, edição, tradução, licença, privacidade e permissões específicas.
+4. **Conhecimento jurídico e governamental:** coleções apartadas, com versões, datas de vigência e citação de fonte primária.
+5. **Instruções e percepção:** dados originais/revisados pt-BR, ASR/Common Voice em pipeline separado e datasets de visão sob licenças próprias.
+
+A regra de direitos permanece fail-closed. Nenhum índice, grafo, arquivo obtido de URL pública ou resultado de busca entra automaticamente em RAG, embeddings, tokenizer fitting, pretraining ou SFT. Os artefatos de descoberta não são substitutos de um corpus de treinamento aprovado.
+
+Documentos operacionais:
+- `docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md`
+- `data/SOURCES.md`
+- `scripts/download_openalex_metadata.py`
+- `scripts/download_wikidata_core_graph.py`
+
+### Validação de checkpoints históricos antes de qualquer SFT
+
+Os checkpoints BPE-1024/15k e BPE-2048/15k foram baixados e seus hashes conferidos. Ambos carregam estritamente na arquitetura legada LayerNorm + posição aprendida, e ambos têm tokenizer fast-byte-bpe pareado. O byte/token round-trip para caracteres acentuados passou. Isso não valida a qualidade de linguagem nem os direitos do corpus.
+
+O benchmark multi-turno anterior tinha um defeito: chamava o endpoint interno de geração através do gate público, que bloqueava todos os checkpoints ainda não aprovados. Portanto, `successful_generations=0` e `generation_errors=6` nesses relatórios não são resultados linguísticos e não podem ser citados como pontuação de qualidade. O avaliador offline foi separado: pode gerar amostras não aprovadas com opt-in explícito, enquanto a API HTTP e o site seguem bloqueados. Repetir o benchmark e revisar as amostras reais antes de escolher um modelo.
