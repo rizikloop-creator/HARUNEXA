@@ -371,7 +371,11 @@ def make_handler(
             if "*" not in allowed_origins and ((require_origin and not origin) or (origin and origin not in allowed_origins)):
                 self._send(403, {"error": "origin_not_allowed"})
                 return
-            client_ip = self.client_address[0] if self.client_address else "unknown"
+            forwarded_for = self.headers.get("X-Forwarded-For", "")
+            # Render's proxy appends the client address to X-Forwarded-For.
+            client_ip = forwarded_for.split(",")[-1].strip() if forwarded_for else (
+                self.client_address[0] if self.client_address else "unknown"
+            )
             if not limiter.allow(client_ip):
                 self._send(429, {"error": "rate_limited", "message": "Limite de demonstração: aguarde antes de enviar outra mensagem."}, {"Retry-After": "60"})
                 return
