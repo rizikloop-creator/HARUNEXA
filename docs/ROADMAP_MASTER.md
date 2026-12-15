@@ -228,3 +228,17 @@ Esta atualização substitui somente os estados de implantação descritos acima
 - **Decisão:** pipeline corrigido e experimento concluído, mas o candidato não passa no gate de qualidade conversacional. Não habilitar geração nem substituir o checkpoint servido por este SFT.
 
 **Próxima etapa principal:** consolidar os 10 livros Gutenberg aprovados como corpus de treino com hashes e manifesto aceito pelo gate, mantendo Memorial de Aires para validação e Relíquias de Casa Velha para teste. Executar pré-treinamento experimental em ambiente de computação adequado, comparar bits por byte e geração pt-BR e preservar todos os checkpoints anteriores. O SFT só será repetido após existir uma base linguística que gere texto legível.
+
+
+## Bloqueio operacional confirmado — corpus Gutenberg (15/12/2026)
+
+A conferência direta do branch `main` identificou uma divergência que precisa ser resolvida antes de iniciar o pré-treinamento:
+
+- Existe `data/raw/gutenberg_approved/manifest-2026-12-15.json`, com metadados e hashes declarados para 10 obras de treino, uma de validação e uma de teste.
+- O manifesto registra autorização do responsável pelo projeto, mas não contém o mapa `files`, `rights_decision=APPROVED_BY_DOCUMENT_REVIEW` nem os registros individuais `rights_review` exigidos por `training/authorization.py`.
+- `data/rights_registry.tsv` e `data/allowlist.tsv` não existem no branch principal consultado. Os JSONL preparados e seus arquivos-fonte também não foram localizados nos caminhos do manifesto.
+- Portanto, o manifesto atual **não passa no gate fail-closed**. A autorização do responsável para trabalhar no lote não substitui a revisão documental e a validação de hashes executáveis. Não afrouxar nem contornar o gate.
+
+**Ação obrigatória:** recuperar os arquivos exatos das 12 obras e os JSONL preparados; conferir os hashes declarados; completar a revisão individual de obra/edição/transcrição, origem, direitos de tradução quando aplicável, evidência e permissões; gerar allowlist e manifesto exclusivamente pelo validador oficial; executar o pré-voo com treino/validação/teste separados por obra. Só então iniciar um pré-treino experimental em novo caminho de checkpoint.
+
+**Estado:** pré-treinamento Gutenberg NÃO iniciado nesta verificação. O checkpoint sintético e os checkpoints históricos permanecem intactos. Serviço e site permanecem sem geração conversacional habilitada.
