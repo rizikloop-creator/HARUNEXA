@@ -129,10 +129,10 @@ function showStatus(status){
   const experimental=!engineCanGenerate;
   $("#status").textContent=experimental?"● Cérebro conectado · EXPERIMENTAL":"● Conectada · "+(status.model_id||"HARUNEXA");
   $("#hint").textContent=experimental
-   ?"Checkpoint carregado, mas ainda não validado para conversas. As respostas podem ser incoerentes. · passo "+status.checkpoint_step
+   ?"Checkpoint experimental bloqueado para conversas. · passo "+status.checkpoint_step
    :"Modelo próprio validado · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
   if(welcomeNote)welcomeNote.textContent=experimental
-   ?"API conectada ao modelo próprio (checkpoint "+status.checkpoint_step+"). Modelo experimental: as respostas ainda podem ser incoerentes e não foram validadas para conversas."
+   ?"API conectada, mas o checkpoint experimental está bloqueado. Nenhuma resposta será gerada até a validação independente."
    :"Modelo próprio conectado e validado para conversas.";
  } else if(status.configured){
   $("#status").textContent="● Endpoint configurado, modelo indisponível";
