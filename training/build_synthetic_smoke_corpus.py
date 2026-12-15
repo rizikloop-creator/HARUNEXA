@@ -120,6 +120,7 @@ def build(output: Path) -> dict:
         "third_party_sources": [],
         "external_rights_registry": "not_applicable_to_this_original_internal_smoke_corpus; no external works included",
         "not_a_legal_approval": True,
+        "not_a_legal_approval": True,
         "not_a_general_capability_corpus": True,
         "split_policy": "Whole documents assigned to exactly one split; no document crosses train/validation/test.",
         "files": files
