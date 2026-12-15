@@ -53,7 +53,6 @@ jobs:
             --expected-sha256 762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42 \
             --output outputs/harunexa-native-engine-smoke.json \
             --device cpu \
-            --max-new-tokens 24
 
       - name: Exercise existing pt-BR task evaluator with the actual synthetic checkpoint tokenizer
         run: |
