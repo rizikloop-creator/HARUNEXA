@@ -88,6 +88,18 @@ class ModelServiceTests(unittest.TestCase):
         self.assertIn("INSTRUÇÕES:", decoded)
         self.assertIn("Qual é a última decisão?", decoded)
 
+    def test_byte_prompt_truncation_keeps_utf8_boundaries(self):
+        encode = lambda value: [byte + 1 for byte in value.encode("utf-8")]
+        messages = [
+            {"role": "system", "content": "Você é HARUNEXA. Responda com clareza, ação e precisão."},
+            {"role": "user", "content": "Explique coração, ação, informação e emoji 🧠 sem cortar caracteres."},
+        ]
+        prompt = build_prompt_tokens(messages, encode, 64, byte_level=True)
+        decoded = bytes(token - 1 for token in prompt).decode("utf-8", errors="strict")
+        self.assertLessEqual(len(prompt), 64)
+        self.assertTrue(decoded.endswith("HARUNEXA:"))
+        self.assertNotIn("\\ufffd", decoded)
+
     def test_engine_calls_model_and_returns_only_generated_tokens(self):
         model = FakeModel()
         engine = HarunexaEngine(
