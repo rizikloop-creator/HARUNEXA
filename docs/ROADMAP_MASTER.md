@@ -100,3 +100,14 @@ O relatório `training/MULTITURN_EVAL_FINDINGS_2026-12-15.md` avaliou seis taref
 - Quando não houver evidência suficiente, a HARUNEXA deve admitir a incerteza.
 
 **Próximo passo imediato:** revisar a PR #7 e o relatório multi-turno, coordenando as PRs #2–#5; em paralelo, continuar somente a revisão documental individual do primeiro lote. Não iniciar pretraining/SFT de produção enquanto o gate correspondente estiver fechado.
+
+
+## Atualização operacional — 15/12/2026
+
+- **PR #7:** revisada, marcada pronta e integrada à `main` por squash. Os checks pós-merge de smoke training, recuperação de checkpoints, motor nativo, suíte geral e Pages passaram no commit `ceeaa6890b11ca94154b35a237efa1712e25d988`.
+- **Treinador:** a branch de integração adiciona gate fail-closed com manifesto obrigatório, hashes, revisão por documento e proteção contra vazamento de documentos/textos entre splits. O importador passa a produzir manifestos compatíveis. Aguardando CI e merge da integração.
+- **SFT privado:** executado com 11 diálogos sintéticos autorizados apenas para uso interno (9/2), base sintética de 120 passos, 100 passos de SFT. A perda de validação desceu de 3,862293 para 3,813984 em 128 alvos; comparação pareada de 30 tarefas manteve saída ilegível e notas humanas nulas. Isso valida o caminho técnico, não a qualidade do cérebro.
+- **Corpus externo:** continua sem documentos liberados. Machado/BBM/BC-TEXTO/DOU continuam fora do treino até revisão individual e permissões adequadas. O conjunto de 11 diálogos não substitui o primeiro corpus externo amplo de pré-treinamento.
+- **Serviço:** o motor próprio passou no teste de fumaça pós-merge e o site está publicado. `apiBaseUrl` continua vazio porque Pages não hospeda PyTorch e não existe endpoint HTTPS privado/autenticado; não conectar um endpoint de teste ou expor um servidor aberto.
+
+**Próxima condição para treinamento de produção:** revisão humana do primeiro lote externo, allowlist exportada pelo validador, importação imutável e split por obra; depois, pretraining/SFT com benchmark reservado e avaliação linguística humana.
