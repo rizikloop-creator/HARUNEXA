@@ -16,7 +16,14 @@
 <div class="nav active">◉ Conversa</div>
 <div class="nav">⌕ Pesquisa <small>em breve</small></div>
 <div class="nav">▧ Arquivos <small>texto</small></div>
-<div class="nav">◌ Memória <small>local</small></div>
+<button id="memory-toggle" class="nav memory-toggle" type="button" aria-expanded="false" aria-controls="memory-panel">◌ Memória <small id="memory-count">0</small></button>
+<section id="memory-panel" class="memory-panel" hidden aria-label="Memória local">
+  <div class="memory-panel-heading"><b>Memória local</b><button id="memory-close" type="button" aria-label="Fechar memória">×</button></div>
+  <p>Salve manualmente apenas informações que devem ser lembradas entre conversas. Elas ficam neste navegador e podem ser excluídas.</p>
+  <textarea id="memory-input" rows="3" maxlength="2400" placeholder="Escreva uma memória explícita..."></textarea>
+  <button id="memory-save" type="button" class="secondary">Salvar memória</button>
+  <div id="memory-list" aria-live="polite"></div>
+</section>
 <p class="side-foot">HARUNEXA · modelo próprio</p></aside>
 <section class="main"><header><button id="sidebar-toggle" class="icon-button" type="button" aria-label="Abrir conversas" aria-expanded="false">☰</button><strong class="mobile-brand">HARUNEXA <em>AI</em></strong><span id="status">● Verificando núcleo…</span></header>
 <section id="welcome" class="welcome"><div class="orb">H</div><p class="eyebrow">INTELIGÊNCIA ARTIFICIAL PRÓPRIA</p><h1>HARUNEXA</h1><p>Modelo de linguagem próprio, treinado e servido de forma independente. Sem depender de outras IAs.</p>
