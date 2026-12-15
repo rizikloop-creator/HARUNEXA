@@ -12,9 +12,9 @@ from pathlib import Path
 
 import torch
 
-from training.chat_format import format_prompt
 from training.data import decode_tokens
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
 
 
@@ -84,8 +84,9 @@ def evaluate_tasks(
     if not isinstance(checkpoint, dict) or not {"model_state_dict", "model_config"}.issubset(checkpoint):
         raise ValueError("checkpoint is missing model_state_dict or model_config")
     config = ModelConfig(**checkpoint["model_config"])
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model, model_architecture = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     model.eval()
 
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
@@ -95,13 +96,10 @@ def evaluate_tasks(
 
     results = []
     for task in tasks:
-        # Match the exact conversation prefix used by SFT training.
-        # A bare question would evaluate the SFT checkpoint out of format.
-        formatted_prompt = format_prompt([{"role": "user", "content": task["prompt"]}])
         prompt_tokens = (
-            tokenizer.encode(formatted_prompt, add_eos=False)
+            tokenizer.encode(task["prompt"], add_eos=False)
             if tokenizer is not None
-            else [byte + 1 for byte in formatted_prompt.encode("utf-8")]
+            else [byte + 1 for byte in task["prompt"].encode("utf-8")]
         )
         if not prompt_tokens:
             raise ValueError(f"task {task['id']} has an empty encoded prompt")
@@ -135,6 +133,7 @@ def evaluate_tasks(
         "tasks_sha256": sha256_file(tasks_path),
         "checkpoint_step": checkpoint.get("step"),
         "model_config": config.to_dict(),
+        "model_architecture": model_architecture,
         "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
         "device": str(device),
         "torch_version": torch.__version__,
@@ -147,7 +146,6 @@ def evaluate_tasks(
         },
         "task_count": len(results),
         "results": results,
-        "prompt_format": "training.chat_format.format_prompt; canonical system prompt plus one user message",
         "evaluation_policy": (
             "Outputs are unscored. A human reviewer must score each task against review_criteria. "
             "This smoke set is not a representative test set and must not be used as training data."
