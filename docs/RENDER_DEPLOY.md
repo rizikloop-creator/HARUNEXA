@@ -25,7 +25,7 @@ O repositório é público, então o download de artefatos públicos não exige 
 
 - O plano Free é para demonstração, não produção: serviços gratuitos entram em suspensão após 15 minutos sem tráfego e podem levar cerca de um minuto para acordar. O disco é efêmero; por isso, o checkpoint é baixado e validado novamente quando o contêiner inicia.
 - O plano Free oferece 512 MB de RAM. Se o Render encerrar o contêiner por memória, será necessário reavaliar o tamanho do serviço. Não altere para plano pago sem conferir o custo e autorizar.
-- O limite de seis requisições por IP/minuto é um freio básico em memória do processo, não autenticação forte. CORS e cabeçalho Origin não impedem chamadas feitas fora do navegador. Trate o endpoint como demonstração pública; não envie dados pessoais/sensíveis ou segredos.
+- O limite de seis requisições por IP/minuto usa o endereço encaminhado pelo proxy e é mantido em memória do processo; é um freio básico, não autenticação forte. CORS e cabeçalho Origin não impedem chamadas feitas fora do navegador. Trate o endpoint como demonstração pública; não envie dados pessoais/sensíveis ou segredos.
 - A aplicação não grava corpos das mensagens nos logs, mas o tráfego é processado pelo provedor de hospedagem.
 - O checkpoint atual usa 2 camadas, largura 64, contexto 64 e só 120 passos de treino sintético. Foi criado para validar o caminho técnico, não para responder bem. O site exibirá **EXPERIMENTAL** e pode produzir texto incoerente.
 
