@@ -24,6 +24,7 @@ test("multi-turn cognition forwards explicit memory, active plan and approved ev
     requestTimeoutMs: 5000,
   };
   globalThis.fetch = async (url, options = {}) => {
+    if (String(url).endsWith("/health")) return { ok: true, json: async () => ({ ready: true, provider: "own-model", quality_status: "conversation_validated", generation_enabled: true, experimental: false }) };
     assert.equal(String(url), "https://harunexa.test/api/generate");
     requestBody = JSON.parse(options.body);
     return {
