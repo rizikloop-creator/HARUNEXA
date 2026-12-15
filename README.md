@@ -163,3 +163,10 @@ Exemplo:
 
     pip install -r requirements-data.txt
     python scripts/audit_pdf_samples.py --pdf caminho/arquivo.pdf --sample-count 9 --output relatorios/auditoria.json
+
+
+## Conectar o cérebro experimental ao site
+
+A integração do navegador já usa o serviço nativo em `/health` e `/generate`. A implantação de demonstração está definida em [render.yaml](render.yaml), com instruções em [docs/RENDER_DEPLOY.md](docs/RENDER_DEPLOY.md). Ela busca o checkpoint smoke sintético no GitHub Actions, confere o SHA-256 e só então inicia o serviço. O endpoint configurado no site é `https://harunexa-rizik-api.onrender.com`.
+
+**Aviso de qualidade:** o checkpoint disponível foi treinado por apenas 120 passos em um corpus sintético mínimo e ainda não passou na avaliação conversacional. A interface identifica a conexão como **EXPERIMENTAL**; conectar o serviço comprova transporte e inferência, não um cérebro conversacional pronto. Não envie dados pessoais ou conversas sensíveis para a demonstração pública.
