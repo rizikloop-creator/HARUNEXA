@@ -1,64 +1,59 @@
-# Fila de revisão — 33 candidatos originais de instruções pt-BR
+# HARUNEXA — 33 candidatos originais de instruções pt-BR
 
-**Estado:** pré-auditoria estrutural; aprovação humana pendente.
+**Estado atual:** autorização de uso interno privado registrada; revisão humana final de qualidade pendente.
 
-O arquivo `data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl` contém 33 diálogos originais escritos para a HARUNEXA, cada um com três turnos de usuário e três respostas do assistente. A distribuição cobre:
+O arquivo `data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl` contém 33 diálogos originais preparados para HARUNEXA. Cada diálogo tem três turnos de usuário e três respostas do assistente. A distribuição abrange 12 categorias: língua, matemática, programação, raciocínio, incerteza, ciências, dados, segurança, instrução, diálogo, planejamento e verificação.
 
-- português, gramática, revisão e clareza;
-- matemática, porcentagem, proporção e média;
-- JavaScript, Python e HTTP;
-- raciocínio lógico, dependências e causalidade;
-- ciência básica, grandezas e condições físicas;
-- incerteza, verificação e desambiguação;
-- segurança digital, privacidade e backups;
-- interpretação de dados, viés e instruções formatadas.
+## Pré-revisão individual assistida
 
-## Verificações preparadas
+Os 33 registros foram lidos individualmente para verificar continuidade básica, clareza em português brasileiro e consistência dos exemplos. Foram corrigidos quatro vínculos de referência desalinhados:
+- `ptbr-v2-012`: documentação de JavaScript para declaração de função.
+- `ptbr-v2-023`: referência pertinente a calor e transferência térmica.
+- `ptbr-v2-024`: referência pertinente a transições de fase e ebulição.
+- `ptbr-v2-031`: tutorial oficial de SQL do PostgreSQL.
+- `ptbr-v2-032`: removida uma referência a `const` que não tinha relação com a recomendação de projeto.
 
-O script `scripts/audit_ptbr_instruction_candidates.py` verifica JSONL, campos obrigatórios, alternância dos papéis, conteúdo não vazio, IDs e grupos únicos, URLs HTTPS, caracteres de substituição e padrões simples de e-mail/CPF/telefone. A CI executa o script e exige:
+Os cálculos amostrados e os exemplos aritméticos do lote foram conferidos; isso é uma pré-revisão assistida, não certificação científica ou pedagógica. Os 33 itens ainda exigem conferência humana final de fidelidade, correção, naturalidade, segurança e qualidade.
 
-- 33 registros;
-- nenhum registro aprovado;
-- nenhuma permissão de treinamento;
-- nenhum uso comercial;
-- nenhuma permissão de distribuição de checkpoint.
+## Autorização registrada — 15/12/2026
 
-O script é uma pré-auditoria técnica. Não prova correção científica, qualidade pedagógica, segurança completa, autoria jurídica nem licença. Não aprova dados automaticamente.
+O responsável do projeto confirmou explicitamente nesta conversa que os 33 diálogos podem ser usados **somente para treinamento interno privado da HARUNEXA**.
 
-## Evidências e uso de fontes
+Registro estruturado: `data/authorizations/ptbr_instruction_candidates_v2.authorization.json`.
 
-Os registros com referências incluem URLs para documentação oficial de JavaScript, Python, HTTP, SI/NIST, estatística e segurança. Essas referências servem para revisão factual; os textos de diálogo são novos e não foram copiados dessas páginas. Cada resposta deve ser conferida por um revisor antes de ser aprovada.
+A autorização foi gravada nos 33 registros com:
+- `license=INTERNAL-PRIVATE-TRAINING`;
+- `rights_status=user_authorized_synthetic`;
+- `training_permission=yes`;
+- `commercial_use_permission=no`;
+- `checkpoint_distribution_permission=no`;
+- evidência `user-authorization:chat-2026-12-15`.
 
-## Portões ainda pendentes
+Ela não permite uso comercial, publicação do conjunto, distribuição dos pesos derivados, sublicenciamento ou transferência. Também não cobre os 18 diálogos da fila anterior, Common Voice ou qualquer obra/corpus de terceiros.
 
-1. Revisar uma a uma as 33 conversas: correção, clareza, naturalidade pt-BR, coerência multi-turno e segurança.
-2. Corrigir ou rejeitar exemplos com conteúdo incompleto, formulação ambígua, cálculo incorreto ou excesso de generalização.
-3. O usuário confirmar que deseja licenciar o lote somente para uso privado interno da HARUNEXA.
-4. Só depois registrar autorizações compatíveis com `INTERNAL-PRIVATE-TRAINING`, sem uso comercial e sem distribuição de pesos.
-5. Manter o benchmark separado; não transferir perguntas de `data/evaluation/ptbr_capabilities_v2.jsonl` para a fila de treino.
+## Portão de qualidade ainda ativo
 
-**Resultado atual:** 33 candidatos preparados; 0 aprovados; 0 autorizados para treinamento. Os 11 diálogos anteriores permanecem a única coleção privada aprovada (9 treino/2 validação). A pré-auditoria não altera o estado dos dados.
+**Autorização de uso não é aprovação da qualidade.** Todos os 33 registros mantêm:
+- `review_status=pending`;
+- `reviewer=` vazio;
+- `reviewed_at=` vazio;
+- `ai_quality_precheck=assisted_pre_review_complete_human_signoff_pending`.
 
-## Pré-auditoria V2 concluída — 15/12/2026
+Portanto, **33 têm autorização limitada de uso; 0 estão aprovados na revisão final de qualidade; 0 estão prontos para treinamento agora**. O carregador SFT exige `review_status=approved`, identificação do revisor e data válida, além da autorização. A fila só poderá ser promovida depois da revisão humana por conversa e da atualização auditável desses campos. Não preencher revisor ou aprovação fictícios.
 
-CI: [49522111703 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111703). Suite: 256 testes aprovados. O preaudit encontrou 33 registros, 33 IDs/grupos únicos, 12 categorias, 16 conversas com URLs de referência, zero erros estruturais, zero aprovações de direitos e zero autorizações de treinamento.
+## Benchmark e separação
 
-Status exato: `STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING`. Isso não é revisão factual humana nem autorização jurídica. Cada diálogo ainda precisa de conferência humana de gramática, cálculo, segurança, naturalidade, fidelidade ao pedido e proveniência antes de mudar de status. Nenhuma conversa foi promovida para `approved`.
+O benchmark fixo em `data/evaluation/ptbr_capabilities_v2.jsonl` permanece reservado e separado. Não copiar perguntas ou respostas do benchmark para SFT. A divisão futura de treino e validação deve ser feita por `group_id`, sem vazamento de turnos entre partições.
 
-Deploy do Pages para o commit do lote: [49522111685 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111685).
+## CI e critérios automáticos
 
+O script `scripts/audit_ptbr_instruction_candidates.py` agora diferencia autorização de uso privado e aprovação de qualidade. A CI exige:
+- 33 registros e IDs/grupos únicos;
+- 33 permissões internas privadas registradas;
+- 0 aprovações humanas de qualidade enquanto não houver revisão;
+- 0 registros prontos para treino;
+- nenhum uso comercial ou distribuição de checkpoint.
 
-## Pré-revisão individual assistida — 15/12/2026
+Essa pré-auditoria técnica verifica estrutura, duplicação e padrões simples de PII. Ela não prova ausência completa de dados pessoais, correção factual, qualidade, segurança ou titularidade de direitos.
 
-Foi feita uma leitura individual dos 33 diálogos, cobrindo continuidade entre turnos, clareza em pt-BR e consistência básica dos exemplos de matemática, programação, lógica, ciência e segurança. Esta etapa é uma **pré-revisão assistida por IA**, não substitui a conferência humana exigida pelo projeto nem a verificação independente de todas as fontes.
-
-Foram corrigidos quatro vínculos de referência que não correspondiam ao assunto tratado:
-- `ptbr-v2-012`: referência de JavaScript `const` substituída pela documentação de declaração de função.
-- `ptbr-v2-023`: referência genérica de unidades substituída por material de calor/transferência térmica.
-- `ptbr-v2-024`: referência de ebulição e dependência da pressão substituída por material de transições de fase.
-- `ptbr-v2-031`: tutorial de estruturas de dados Python substituído pelo tutorial oficial de SQL do PostgreSQL.
-- `ptbr-v2-032`: removida referência irrelevante à declaração `const`, pois a recomendação de projeto não dependia dela.
-
-Os exemplos aritméticos revisados (descontos sucessivos, proporção, percentuais, média e consumo) estão consistentes nos cálculos apresentados. Isso não equivale a teste executável ou certificação pedagógica.
-
-**O estado de todos os 33 registros permanece inalterado:** `PENDING_REVIEW`, sem permissão de treinamento. Nenhuma linha foi promovida, e nenhum novo treinamento foi autorizado ou iniciado por esta pré-revisão.
+**Próxima ação:** revisão humana final, item a item, mantendo o escopo privado e os bloqueios de comercialização/distribuição. Só depois dividir conversas, congelar hashes e executar SFT experimental.
