@@ -38,3 +38,28 @@ A recuperação técnica **não aprova o corpus**. Os manifestos ainda descrevem
 3. Confirmar `step`, `model_config`, tipo e vocabulário do tokenizer.
 4. Usar o runner/serviço com o checkpoint e o tokenizer do mesmo artefato.
 5. Fazer avaliação de geração separada; carregamento correto não prova qualidade conversacional.
+
+
+## Auditoria do serviço Render em execução — 15/12/2026
+
+Consulta aos logs do serviço `harunexa-rizik-api-gmnc` confirmou que o processo ativo carregou:
+
+| Campo | Valor observado |
+|---|---|
+| Arquivo carregado | `/tmp/harunexa-model/harunexa.pt` |
+| Origem | GitHub Release `harunexa-synthetic-smoke` |
+| SHA-256 | `ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0` |
+| ID do modelo | `harunexa-gpt-vocab257-ctx64-step120` |
+| Passos | 120 |
+| Arquitetura | `rope-rmsnorm-v2` |
+| Tokenizador | `utf8-byte` |
+| Vocabulário | 257 |
+| Contexto | 64 tokens |
+| Dispositivo | CPU |
+| Estado de qualidade | `not_conversation_validated` |
+
+**Conclusão:** o serviço ativo não está usando nenhum dos dois checkpoints históricos BPE de 15.000 passos listados acima. Está usando o checkpoint sintético de 120 passos, com tokenizador byte UTF-8 e arquitetura RoPE/RMSNorm. Isso explica por que a tela não demonstra a qualidade dos checkpoints históricos e por que não se deve atribuir o texto embaralhado a uma falha comprovada do decodificador.
+
+O decodificador do serviço usa UTF-8 estrito: sequências inválidas são rejeitadas e registradas com posição, motivo e bytes em hexadecimal; não são substituídas silenciosamente por U+FFFD. Isso detecta bytes inválidos, mas não transforma bytes válidos em palavras. Texto sem sentido produzido por um modelo ainda é problema de geração/treinamento, não de decodificação.
+
+**Ação segura:** manter o checkpoint sintético bloqueado. Fazer avaliação offline dos checkpoints históricos com seus tokenizadores BPE correspondentes e a arquitetura legada LayerNorm/embeddings posicionais. Não apontar o serviço público para esses artefatos enquanto a revisão de direitos do corpus e a avaliação de qualidade não forem aprovadas.
