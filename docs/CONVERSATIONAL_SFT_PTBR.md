@@ -80,3 +80,8 @@ O treino usa o tamanho de contexto, vocabulário e tokenizer do checkpoint de or
 Foi executado um piloto com 11 diálogos sintéticos originais autorizados pelo usuário exclusivamente para treinamento privado interno (9 treino / 2 validação por grupo), usando o checkpoint smoke RoPE/RMSNorm de 120 passos, não o checkpoint Machado. O SFT executou 100 passos em CPU e manteve a base intacta. A perda de validação caiu de 3,862293 para 3,813984, medida sobre apenas 128 tokens-alvo. A comparação pareada em 30 tarefas não mostrou português legível nem respostas úteis; as notas humanas permanecem nulas. O checkpoint ajustado foi efêmero e não foi retido/distribuído. Ver `training/PRIVATE_SFT_PILOT_2026-12-15.md`.
 
 **Decisão:** o SFT validou a compatibilidade técnica, mas não constitui um modelo melhor comprovado. Nenhum checkpoint desse piloto deve ser conectado à interface ou distribuído. Ampliar dados e qualidade linguística antes de um novo treinamento.
+
+
+## Reexecutar o piloto privado
+
+Após integrar este fluxo, abra GitHub Actions → **HARUNEXA private conversational SFT (manual, metrics only)** → **Run workflow**. Informe o ID de uma execução bem-sucedida de `synthetic-smoke-training` e o SHA-256 exato do checkpoint sintético obtido no artefato. A execução valida a autorização de uso interno dos 11 diálogos, roda SFT e comparação pareada. O workflow publica somente métricas/saídas de avaliação; não publica nem retém pesos. Não usar checkpoint Machado ou outro checkpoint com direitos pendentes.
