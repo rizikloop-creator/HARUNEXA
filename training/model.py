@@ -96,21 +96,38 @@ class CausalSelfAttention(nn.Module):
         # Apply RoPE only on the new tokens' positions
         q, k = apply_rotary_emb(q, k, freqs_cis)
 
+        past_length = 0
         if kv_cache is not None:
             past_k, past_v = kv_cache
+            past_length = past_k.shape[2]
             k = torch.cat([past_k, k], dim=2)
             v = torch.cat([past_v, v], dim=2)
 
         new_kv = (k, v)
 
-        # Causal attention via SDPA
-        # When using cache, the sequence is longer; is_causal still works for the new part
-        attended = F.scaled_dot_product_attention(
-            q, k, v,
-            attn_mask=None,
-            dropout_p=self.dropout if self.training else 0.0,
-            is_causal=True,
-        )
+        # With no cache, SDPA's built-in causal mask is correctly aligned.
+        # With a cache, query positions start at past_length while key positions
+        # start at zero. Build the offset causal mask explicitly; is_causal=True
+        # alone is top-left aligned and can hide most of the cached prefix when
+        # the query contains only one or a few new tokens.
+        dropout_p = self.dropout if self.training else 0.0
+        if kv_cache is None:
+            attended = F.scaled_dot_product_attention(
+                q, k, v,
+                attn_mask=None,
+                dropout_p=dropout_p,
+                is_causal=True,
+            )
+        else:
+            query_positions = past_length + torch.arange(length, device=x.device)
+            key_positions = torch.arange(k.shape[2], device=x.device)
+            causal_mask = key_positions.unsqueeze(0) <= query_positions.unsqueeze(1)
+            attended = F.scaled_dot_product_attention(
+                q, k, v,
+                attn_mask=causal_mask[None, None, :, :],
+                dropout_p=dropout_p,
+                is_causal=False,
+            )
         attended = attended.transpose(1, 2).contiguous().view(batch, length, channels)
         return self.resid_dropout(self.proj(attended)), new_kv
 
