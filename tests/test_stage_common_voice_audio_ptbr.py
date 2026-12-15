@@ -25,9 +25,9 @@ def add_file(archive, name, data):
 
 def make_audio_archive(path: Path):
     rows = {
-        "train": [("tr-1", "clips/tr-1.mp3", "Uma frase válida para o treino de áudio.")],
-        "dev": [("dv-1", "clips/dv-1.mp3", "Uma frase válida para a validação do áudio.")],
-        "test": [("te-1", "clips/te-1.mp3", "Uma frase válida para o teste reservado de áudio.")],
+        "train": [("tr-1", "tr-1.mp3", "Uma frase válida para o treino de áudio.")],
+        "dev": [("dv-1", "dv-1.mp3", "Uma frase válida para a validação do áudio.")],
+        "test": [("te-1", "te-1.mp3", "Uma frase válida para o teste reservado de áudio.")],
     }
     with tarfile.open(path, "w:gz") as archive:
         for split, records in rows.items():
