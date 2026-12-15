@@ -246,7 +246,10 @@ class HarunexaGPT(nn.Module):
         top_k: int = 40,
         top_p: float = 0.95,
         repetition_penalty: float = 1.08,
+        use_cache: bool = True,
     ):
+        if not isinstance(use_cache, bool):
+            raise ValueError("use_cache must be a boolean")
         if temperature <= 0:
             raise ValueError("temperature must be positive")
         if top_k < 1:
@@ -261,9 +264,13 @@ class HarunexaGPT(nn.Module):
         was_training = self.training
         self.eval()
         try:
-            # First forward: full prompt, build KV cache
+            # First forward: build a cache, or keep full-recompute mode for regression comparison.
             context = tokens[:, -self.config.block_size :]
-            logits, _, kv_caches = self(context)
+            if use_cache:
+                logits, _, kv_caches = self(context)
+            else:
+                logits, _, _ = self(context)
+                kv_caches = None
 
             for _ in range(max_new_tokens):
                 next_logits = logits[:, -1, :].clone()
@@ -303,8 +310,13 @@ class HarunexaGPT(nn.Module):
                 if (next_token == 0).all():
                     break
 
-                # Only the new token goes through the model (KV-cache)
-                logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
+                if use_cache:
+                    # Only the new token goes through the model (KV-cache).
+                    logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
+                else:
+                    # Reference path: recompute the whole visible context every step.
+                    context = tokens[:, -self.config.block_size :]
+                    logits, _, _ = self(context)
 
         finally:
             self.train(was_training)
