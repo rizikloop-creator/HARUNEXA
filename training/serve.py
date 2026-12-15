@@ -23,7 +23,6 @@ from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
 from training.chat_format import MAX_MESSAGES, format_prompt
 
-EXPECTED_BPE2048_SHA256 = "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
 MAX_REQUEST_BYTES = 128 * 1024
 MAX_MESSAGE_CHARS = 12_000
 MAX_NEW_TOKENS = 128
