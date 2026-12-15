@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -34,12 +35,33 @@ class FastBPETrainingIntegrationTests(unittest.TestCase):
                 "A personagem abriu a janela e observou o movimento da praça. "
                 "Depois escreveu uma carta para a família.",
             ] * 6
-            rows = "".join(
-                json.dumps({"text": value}, ensure_ascii=False) + "\n"
-                for value in texts
-            )
-            train_path.write_text(rows, encoding="utf-8")
-            valid_path.write_text(rows, encoding="utf-8")
+            files = {}
+            for split, destination in (("train", train_path), ("validation", valid_path)):
+                records = [{
+                    "text": value,
+                    "split": split,
+                    "document_id": f"{split}-{index}",
+                    "source": f"harunexa-original-synthetic:{split}-{index}",
+                    "source_class": "internal_synthetic",
+                    "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used.",
+                } for index, value in enumerate(texts)]
+                payload = "".join(
+                    json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n"
+                    for record in records
+                )
+                destination.write_text(payload, encoding="utf-8")
+                files[destination.name] = {
+                    "documents": len(records),
+                    "bytes": len(payload.encode("utf-8")),
+                    "sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+                }
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({
+                "corpus_type": "internal_synthetic_smoke",
+                "third_party_sources": [],
+                "not_a_legal_approval": True,
+                "files": files,
+            }, ensure_ascii=False), encoding="utf-8")
 
             checkpoint_path = root / "fast-bpe.pt"
             report_path = root / "fast-bpe-benchmark.json"
@@ -50,6 +72,7 @@ class FastBPETrainingIntegrationTests(unittest.TestCase):
                     "train.py",
                     "--train", str(train_path),
                     "--valid", str(valid_path),
+                    "--manifest", str(manifest_path),
                     "--output", str(checkpoint_path),
                     "--steps", "2",
                     "--batch-size", "2",
