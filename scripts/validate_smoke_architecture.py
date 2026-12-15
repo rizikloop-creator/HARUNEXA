@@ -4,9 +4,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import torch
+
+# Running a script by path sets sys.path[0] to scripts/, not the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from training.checkpoint_compat import CURRENT_ARCHITECTURE, build_model_for_checkpoint
 from training.model import ModelConfig
