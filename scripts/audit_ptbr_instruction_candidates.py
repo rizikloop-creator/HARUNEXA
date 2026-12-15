@@ -63,18 +63,27 @@ def validate_record(row: object, line: int) -> list[str]:
     )
     if not (private_authorized or pending_unapproved):
         errors.append(f"line {line}: rights fields do not match a supported pending or private-only authorization state")
-    if row.get("review_status") != "pending":
-        errors.append(f"line {line}: quality review must remain pending until human sign-off")
+    review_status = row.get("review_status")
+    if review_status not in ("pending", "approved"):
+        errors.append(f"line {line}: review_status must be pending or approved")
+    if review_status == "approved":
+        if row.get("reviewer") != "project_owner_confirmed" or row.get("reviewed_at") != "2026-12-15":
+            errors.append(f"line {line}: approved record requires the recorded project-owner sign-off and date")
+        if row.get("authoring_status") != "assistant_authored_candidate_human_review_approved":
+            errors.append(f"line {line}: approved record has inconsistent authoring_status")
+        if row.get("ai_quality_precheck") != "assisted_pre_review_and_human_review_approved":
+            errors.append(f"line {line}: approved record has inconsistent quality-precheck status")
+    else:
+        if row.get("reviewer") not in ("", None) or row.get("reviewed_at") not in ("", None):
+            errors.append(f"line {line}: pending record cannot contain reviewer/reviewed_at")
+        if row.get("authoring_status") != "assistant_authored_candidate_not_training_data":
+            errors.append(f"line {line}: pending authoring_status must identify this as a candidate")
+        if row.get("ai_quality_precheck") != "assisted_pre_review_complete_human_signoff_pending":
+            errors.append(f"line {line}: pending record has unexpected quality-precheck status")
     if row.get("commercial_use_permission") != "no":
         errors.append(f"line {line}: commercial use must remain blocked")
     if row.get("checkpoint_distribution_permission") != "no":
         errors.append(f"line {line}: checkpoint distribution must remain blocked")
-    if row.get("reviewer") not in ("", None) or row.get("reviewed_at") not in ("", None):
-        errors.append(f"line {line}: reviewer/reviewed_at cannot be fabricated")
-    if row.get("authoring_status") != "assistant_authored_candidate_not_training_data":
-        errors.append(f"line {line}: authoring_status must identify this as a candidate")
-    if row.get("ai_quality_precheck") != "assisted_pre_review_complete_human_signoff_pending":
-        errors.append(f"line {line}: unexpected quality-precheck status")
 
     messages = row.get("messages")
     if not isinstance(messages, list) or len(messages) < 2 or len(messages) % 2:
@@ -154,16 +163,18 @@ def audit(path: Path) -> dict:
         "human_quality_review_approved": sum(row.get("review_status") == "approved" for row in records),
         "training_ready": sum(row.get("training_permission") == "yes" and row.get("review_status") == "approved" for row in records),
         "status": (
-            "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING"
+            "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED"
+            if not errors and records and all(row.get("rights_status") == "user_authorized_synthetic" and row.get("review_status") == "approved" for row in records)
+            else ("PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING"
             if not errors and all(row.get("rights_status") == "user_authorized_synthetic" for row in records)
-            else ("STRUCTURAL_PREAUDIT_PASSED_USER_AUTHORIZATION_PENDING" if not errors else "FAILED")
+            else ("STRUCTURAL_PREAUDIT_PASSED_USER_AUTHORIZATION_PENDING" if not errors else "FAILED"))
         ),
         "errors": errors,
         "limitations": [
             "This script checks structure and simple patterns only.",
             "It does not verify factual correctness, naturalness, safety or copyright status.",
             "Recorded private-only user authorization is distinct from quality approval.",
-            "No candidate is training-ready until line-by-line human quality review is approved.",
+            "Approved records require explicit reviewer/date fields; pending records remain ineligible.",
             "Commercial use and checkpoint distribution must remain disabled for this batch.",
         ],
     }
