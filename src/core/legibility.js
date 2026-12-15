@@ -5,6 +5,14 @@ function isVowel(ch) {
   return VOWELS.includes(ch.toLocaleLowerCase("pt-BR"));
 }
 
+export const ILLEGIBLE_NOTICE = "Resposta ocultada: o checkpoint gerou texto ilegível ou corrompido. O conteúdo bruto foi guardado apenas no diagnóstico.";
+
+export function createAssistantHistoryEntry(text, at = new Date().toISOString()) {
+  const rawOutput = String(text ?? "");
+  if (isIllegible(rawOutput)) return { role: "assistant", content: ILLEGIBLE_NOTICE, diagnostic: true, rawOutput, at };
+  return { role: "assistant", content: rawOutput.trim(), at };
+}
+
 export function isIllegible(text) {
   const raw = String(text ?? "").replace(/\r\n/g, "\n").trim();
   if (!raw) return true;
