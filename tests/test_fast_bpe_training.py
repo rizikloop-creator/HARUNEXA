@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -34,12 +35,39 @@ class FastBPETrainingIntegrationTests(unittest.TestCase):
                 "A personagem abriu a janela e observou o movimento da praça. "
                 "Depois escreveu uma carta para a família.",
             ] * 6
-            rows = "".join(
-                json.dumps({"text": value}, ensure_ascii=False) + "\n"
-                for value in texts
-            )
-            train_path.write_text(rows, encoding="utf-8")
-            valid_path.write_text(rows, encoding="utf-8")
+            def make_rows(values, split):
+                rows = []
+                for index, value in enumerate(values):
+                    text_value = value if split == "train" else value + " Este trecho pertence somente à validação reservada."
+                    document_id = f"fast-bpe-{split}-{index}"
+                    rows.append({
+                        "text": text_value,
+                        "source": f"harunexa-original-synthetic:{document_id}",
+                        "source_class": "internal_synthetic",
+                        "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used.",
+                        "document_id": document_id,
+                        "split": split,
+                    })
+                return rows
+            train_rows = make_rows(texts, "train")
+            valid_rows = make_rows(texts, "validation")
+            train_payload = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows)
+            valid_payload = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in valid_rows)
+            train_path.write_text(train_payload, encoding="utf-8")
+            valid_path.write_text(valid_payload, encoding="utf-8")
+            manifest_path = root / "manifest.json"
+            manifest = {
+                "corpus_type": "internal_synthetic_smoke",
+                "third_party_sources": [],
+                "not_a_legal_approval": True,
+                "files": {
+                    "train.jsonl": {"documents": len(train_rows), "bytes": len(train_payload.encode("utf-8")),
+                                    "sha256": hashlib.sha256(train_payload.encode("utf-8")).hexdigest()},
+                    "validation.jsonl": {"documents": len(valid_rows), "bytes": len(valid_payload.encode("utf-8")),
+                                         "sha256": hashlib.sha256(valid_payload.encode("utf-8")).hexdigest()},
+                },
+            }
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
             checkpoint_path = root / "fast-bpe.pt"
             report_path = root / "fast-bpe-benchmark.json"
@@ -50,6 +78,7 @@ class FastBPETrainingIntegrationTests(unittest.TestCase):
                     "train.py",
                     "--train", str(train_path),
                     "--valid", str(valid_path),
+                    "--manifest", str(manifest_path),
                     "--output", str(checkpoint_path),
                     "--steps", "2",
                     "--batch-size", "2",
