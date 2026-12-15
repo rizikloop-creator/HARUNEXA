@@ -176,3 +176,12 @@ O benchmark multi-turno anterior tinha um defeito: chamava o endpoint interno de
 - **CI e Pages:** CI passou no run 49479762927; workflow de metadados Wikidata passou em 49479762930; Pages publicado no run 49479762851. Os documentos finais de aquisição e avaliação estão em docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md e docs/GENERATION_GARBLED_OUTPUT_AUDIT_2026-12-15.md.
 
 **Decisão:** nenhum checkpoint histórico vai para o serviço público ou SFT; ambos permanecem preservados. A prioridade agora é formar texto pt-BR e instruções originais/autorizadas em escala maior e rever individualmente qualquer fonte externa antes de usar. Crescer a biblioteca continua prioridade permanente; não aumentar os passos de treino sem resolver os dados e a qualidade.
+
+## Avanço de preparação de dados pt-BR — 15/12/2026
+
+- Criado lote V2 de 33 diálogos originais em pt-BR, cobrindo 12 categorias (língua, matemática, programação, raciocínio, ciências, dados, segurança, incerteza, instruções e planejamento). O conteúdo permanece pending e não foi usado no treinamento.
+- Pré-auditoria estrutural executada na CI: 33 registros, 33 IDs/grupos únicos, 17 com URLs de referência, zero erros de estrutura, zero direitos aprovados e zero registros autorizados. Estado `STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING`.
+- CI final: [49522111703](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111703), 256 testes aprovados; deploy Pages [49522111685](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111685) aprovado.
+- Três fichas do MEC Livros foram triadas individualmente (Machado de Assis e Artur Azevedo); o prazo patrimonial das obras originais parece expirado, mas os arquivos digitais/transcrições e elementos editoriais continuam em HOLD. Nenhum PDF foi baixado; nenhuma allowlist foi gerada.
+
+**Bloqueio de treinamento permanece:** os 11 diálogos previamente autorizados para uso privado interno já foram usados num piloto SFT que falhou na avaliação de 30 tarefas. Os 33 novos diálogos ainda não foram aprovados individualmente e não ampliam o corpus autorizado. Não foi treinado novo candidato nem houve integração ao serviço. Não usar os checkpoints históricos sem corrigir os direitos do corpus Machado e a qualidade das respostas.
