@@ -25,7 +25,7 @@
   <div id="memory-list" aria-live="polite"></div>
 </section>
 <p class="side-foot">HARUNEXA · modelo próprio</p></aside>
-<section class="main"><header><button id="sidebar-toggle" class="icon-button" type="button" aria-label="Abrir conversas" aria-expanded="false">☰</button><strong class="mobile-brand">HARUNEXA <em>AI</em></strong><span id="status">● Verificando núcleo…</span></header>
+<section class="main"><header><button id="sidebar-toggle" class="icon-button" type="button" aria-label="Abrir conversas" aria-expanded="false">☰</button><strong class="mobile-brand">HARUNEXA <em>AI</em></strong><span id="status" role="status" aria-live="polite">● Verificando núcleo…</span></header>
 <section id="welcome" class="welcome"><div class="orb">H</div><p class="eyebrow">INTELIGÊNCIA ARTIFICIAL PRÓPRIA</p><h1>HARUNEXA</h1><p>Modelo de linguagem próprio, treinado e servido de forma independente. Sem depender de outras IAs.</p>
 <div class="features"><article>🧠<b>Cérebro próprio</b><small>Transformer nativo</small></article><article>📚<b>Memória</b><small>Contexto local</small></article><article>⚡<b>Inferência</b><small>Serviço próprio</small></article></div>
 <p class="status-note" id="welcome-note">O modelo ainda não está conectado. Configure o endpoint em <code>harunexa-config.js</code> para começar a conversar.</p>
@@ -34,10 +34,10 @@
 <form id="chat">
 <textarea id="prompt" rows="2" maxlength="12000" placeholder="Mensagem para a HARUNEXA..."></textarea>
 <div class="composer-foot">
-<div class="composer-actions"><button type="button" id="attach" class="secondary">＋ Arquivo</button><input id="attachment" type="file" accept=".txt,.md,.csv,.json" hidden><span id="hint">Aguardando conexão com o modelo próprio…</span></div>
+<div class="composer-actions"><button type="button" id="attach" class="secondary">＋ Arquivo</button><input id="attachment" type="file" accept=".txt,.md,.csv,.json" hidden><span id="hint" aria-live="polite">Aguardando conexão com o modelo próprio…</span></div>
 <button id="send" type="submit" aria-label="Enviar" disabled>↑</button>
 </div>
 </form>
 <footer>HARUNEXA — inteligência artificial própria. Sem fallback para modelos externos.</footer></section></main>
 <script src="./harunexa-config.js"></script>
-<script type="module" src="./src/app.js?v=20261215-cachefix1"></script></body></html>
+<script type="module" src="./src/app.js?v=20261215-statusfix2"></script></body></html>
