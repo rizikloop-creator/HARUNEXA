@@ -40,7 +40,7 @@ O artefato `harunexa-synthetic-smoke-training` contém checkpoint, métricas, be
 
 ## Autorização obrigatória para treinamento
 
-Todo pré-treinamento deve ser iniciado com `--manifest`. O gate confere hashes, proveniência e aprovação documental individual; nenhum arquivo pendente ou licença detectada automaticamente é liberado. Consulte [o procedimento de autorização](docs/TRAINING_AUTHORIZATION_GATE.md) e [a auditoria do checkpoint de 15 mil passos](docs/PRETRAINING_AUDIT_2026-12-14.md). O piloto SFT privado está documentado em [PRIVATE_SFT_PILOT_2026-12-15.md](training/PRIVATE_SFT_PILOT_2026-12-15.md) e não produziu um modelo conversacional pronto.
+Todo pré-treinamento deve ser iniciado com `--manifest`. O gate confere hashes, proveniência e aprovação documental individual; nenhum arquivo pendente ou licença detectada automaticamente é liberado. Consulte [o procedimento de autorização](docs/TRAINING_AUTHORIZATION_GATE.md), [a auditoria do checkpoint de 15 mil passos](docs/PRETRAINING_AUDIT_2026-12-14.md) e [a seleção de fontes candidatas para o primeiro corpus externo](docs/FIRST_EXTERNAL_CORPUS_SELECTION_2026-12-15.md). O piloto SFT privado está documentado em [PRIVATE_SFT_PILOT_2026-12-15.md](training/PRIVATE_SFT_PILOT_2026-12-15.md) e não produziu um modelo conversacional pronto.
 
 ## Preparação do corpus
 
