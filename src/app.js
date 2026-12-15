@@ -110,18 +110,24 @@ function render({forceBottom=false}={}){
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
+ const welcomeNote=$("#welcome-note");
  if(status.ready){
   const experimental=status.experimental===true||status.quality_status!=="conversation_validated";
   $("#status").textContent=experimental?"● Cérebro conectado · EXPERIMENTAL":"● Conectada · "+(status.model_id||"HARUNEXA");
   $("#hint").textContent=experimental
    ?"Checkpoint carregado, mas ainda não validado para conversas. As respostas podem ser incoerentes. · passo "+status.checkpoint_step
    :"Modelo próprio validado · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
+  if(welcomeNote)welcomeNote.textContent=experimental
+   ?"API conectada ao modelo próprio (checkpoint "+status.checkpoint_step+"). Modelo experimental: as respostas ainda podem ser incoerentes e não foram validadas para conversas."
+   :"Modelo próprio conectado e validado para conversas.";
  } else if(status.configured){
   $("#status").textContent="● Endpoint configurado, modelo indisponível";
   $("#hint").textContent=status.reason||"Verifique o serviço do modelo próprio.";
+  if(welcomeNote)welcomeNote.textContent="O endereço da API está configurado, mas o modelo não respondeu ao teste de saúde.";
  } else {
   $("#status").textContent="● Núcleo próprio ainda não conectado";
   $("#hint").textContent="Configure o endpoint em harunexa-config.js";
+  if(welcomeNote)welcomeNote.textContent="O endpoint do modelo próprio ainda não está configurado.";
  }
 }
 async function refreshStatus(){showStatus(await checkEngine())}
