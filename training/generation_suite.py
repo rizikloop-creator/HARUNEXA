@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -58,6 +59,14 @@ def load_heldout_prompts(path: Path, count: int = 3, prefix_chars: int = 240) ->
             "document_id": row["document_id"],
         })
     return chosen
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def text_statistics(value: str) -> dict:
@@ -139,9 +148,24 @@ def main() -> None:
             "statistics": text_statistics(result),
         })
 
+    tokenizer_payload = tokenizer.to_dict() if tokenizer is not None else {"type": "utf8-byte", "version": 1}
+    tokenizer_serialized = json.dumps(
+        tokenizer_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    model_config = model.config.to_dict() if hasattr(model, "config") else None
+    model_architecture = (
+        "legacy-layernorm-learned-position-v1"
+        if type(model).__name__ == "LegacyHarunexaGPT"
+        else "rope-rmsnorm-v2"
+    )
     report = {
         "model": "HARUNEXA experimental causal language model",
         "checkpoint": str(args.checkpoint),
+        "checkpoint_sha256": sha256_file(args.checkpoint),
+        "model_architecture": model_architecture,
+        "model_config": model_config,
+        "tokenizer_type": tokenizer_payload.get("type", "utf8-byte"),
+        "tokenizer_sha256": hashlib.sha256(tokenizer_serialized).hexdigest(),
         "device": str(device),
         "prompt_mode": "held-out-work-prefixes" if args.prompt_data else "fixed-literary-prompts",
         "generation_config": {
