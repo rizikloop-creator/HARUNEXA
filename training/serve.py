@@ -11,6 +11,7 @@ import json
 import os
 import threading
 import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,32 @@ from training.chat_format import MAX_MESSAGES, format_prompt
 MAX_REQUEST_BYTES = 128 * 1024
 MAX_MESSAGE_CHARS = 12_000
 MAX_NEW_TOKENS = 128
+
+
+class RequestRateLimiter:
+    """Small per-process limiter for the public experimental demo endpoint."""
+
+    def __init__(self, max_requests: int = 6, window_seconds: float = 60.0):
+        self.max_requests = max(1, int(max_requests))
+        self.window_seconds = max(1.0, float(window_seconds))
+        self._events: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, client_key: str, now: float | None = None) -> bool:
+        current = time.monotonic() if now is None else float(now)
+        cutoff = current - self.window_seconds
+        with self._lock:
+            events = self._events.setdefault(str(client_key), deque())
+            while events and events[0] <= cutoff:
+                events.popleft()
+            if len(events) >= self.max_requests:
+                return False
+            events.append(current)
+            if len(self._events) > 4096:
+                stale = [key for key, values in self._events.items() if not values or values[-1] <= cutoff]
+                for key in stale[:2048]:
+                    self._events.pop(key, None)
+            return True
 
 
 class EngineConfigurationError(RuntimeError):
@@ -136,6 +163,7 @@ class HarunexaEngine:
         sft_steps: int = 0,
         model_architecture: str = "rope-rmsnorm-v2",
         tokenizer_type: str = "utf8-byte",
+        quality_status: str = "not_conversation_validated",
     ):
         self.model = model
         self.tokenizer = tokenizer
@@ -147,6 +175,7 @@ class HarunexaEngine:
         self.sft_steps = int(sft_steps)
         self.model_architecture = model_architecture
         self.tokenizer_type = tokenizer_type
+        self.quality_status = quality_status
         self._lock = threading.RLock()
 
     def health(self) -> dict[str, Any]:
@@ -162,6 +191,8 @@ class HarunexaEngine:
             "vocab_size": self.config.vocab_size,
             "context_tokens": self.config.block_size,
             "device": str(self.device),
+            "quality_status": self.quality_status,
+            "experimental": self.quality_status != "conversation_validated",
         }
 
     def encode(self, text: str) -> list[int]:
@@ -218,6 +249,7 @@ class HarunexaEngine:
             "checkpoint_step": self.checkpoint_step,
             "generated_tokens": len(new_ids),
             "generation_seconds": round(time.perf_counter() - started, 4),
+            "quality_status": self.quality_status,
         }
 
 
@@ -254,7 +286,12 @@ def load_engine(
     if not isinstance(step, int) or step < 1:
         raise EngineConfigurationError("checkpoint does not contain a valid training step")
     sft_steps = int(checkpoint.get("sft_steps", 0))
-    model_id = f"harunexa-gpt-bpe{config.vocab_size}-ctx{config.block_size}-step{step}"
+    authorization = checkpoint.get("data_authorization", {})
+    if isinstance(authorization, dict) and authorization.get("authorization_type") == "internal_synthetic_smoke":
+        quality_status = "not_conversation_validated"
+    else:
+        quality_status = "not_independently_validated"
+    model_id = f"harunexa-gpt-vocab{config.vocab_size}-ctx{config.block_size}-step{step}"
     if sft_steps:
         model_id += f"-sft{sft_steps}"
     return HarunexaEngine(
@@ -268,10 +305,18 @@ def load_engine(
         sft_steps=sft_steps,
         model_architecture=model_architecture,
         tokenizer_type=tokenizer_meta.get("type", "utf8-byte"),
+        quality_status=quality_status,
     )
 
 
-def make_handler(engine: HarunexaEngine, allowed_origins: set[str]):
+def make_handler(
+    engine: HarunexaEngine,
+    allowed_origins: set[str],
+    *,
+    require_origin: bool = False,
+    rate_limit_per_minute: int = 6,
+):
+    limiter = RequestRateLimiter(rate_limit_per_minute, 60.0)
     class Handler(BaseHTTPRequestHandler):
         server_version = "HARUNEXA/0.1"
 
@@ -294,12 +339,14 @@ def make_handler(engine: HarunexaEngine, allowed_origins: set[str]):
                 headers["Access-Control-Allow-Headers"] = "Content-Type"
             return headers
 
-        def _send(self, status: int, payload: dict[str, Any]) -> None:
+        def _send(self, status: int, payload: dict[str, Any], extra_headers: dict[str, str] | None = None) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             for key, value in self._cors_headers().items():
+                self.send_header(key, value)
+            for key, value in (extra_headers or {}).items():
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(body)
@@ -321,8 +368,16 @@ def make_handler(engine: HarunexaEngine, allowed_origins: set[str]):
                 self._send(404, {"error": "not_found"})
                 return
             origin = self.headers.get("Origin", "")
-            if allowed_origins and "*" not in allowed_origins and origin and origin not in allowed_origins:
+            if "*" not in allowed_origins and ((require_origin and not origin) or (origin and origin not in allowed_origins)):
                 self._send(403, {"error": "origin_not_allowed"})
+                return
+            forwarded_for = self.headers.get("X-Forwarded-For", "")
+            # Render's proxy appends the client address to X-Forwarded-For.
+            client_ip = forwarded_for.split(",")[-1].strip() if forwarded_for else (
+                self.client_address[0] if self.client_address else "unknown"
+            )
+            if not limiter.allow(client_ip):
+                self._send(429, {"error": "rate_limited", "message": "Limite de demonstração: aguarde antes de enviar outra mensagem."}, {"Retry-After": "60"})
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -374,7 +429,14 @@ def main() -> None:
         env_origins = os.environ.get("HARUNEXA_ALLOWED_ORIGINS", "").strip()
         configured = [item.strip() for item in env_origins.split(",") if item.strip()] or ["*"]
     allowed_origins = set(configured)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, allowed_origins))
+    require_origin = os.environ.get("HARUNEXA_REQUIRE_ORIGIN", "false").strip().lower() in {"1", "true", "yes"}
+    try:
+        rate_limit = int(os.environ.get("HARUNEXA_RATE_LIMIT_PER_MINUTE", "6"))
+    except ValueError:
+        parser.error("HARUNEXA_RATE_LIMIT_PER_MINUTE must be an integer")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(
+        engine, allowed_origins, require_origin=require_origin, rate_limit_per_minute=rate_limit
+    ))
     print(json.dumps({"listening": f"http://{args.host}:{args.port}", **engine.health()}, ensure_ascii=False))
     try:
         server.serve_forever()

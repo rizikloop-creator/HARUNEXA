@@ -67,6 +67,8 @@ export async function checkEngine() {
       checkpoint_sha256: payload.checkpoint_sha256 || null,
       tokenizer_type: payload.tokenizer_type || null,
       context_tokens: payload.context_tokens ?? null, device: payload.device || null,
+      quality_status: payload.quality_status || "not_independently_validated",
+      experimental: payload.experimental === true,
     });
   } catch (error) { Object.assign(state, { ready: false, reason: error.message || "engine-unavailable" }); }
   return getEngineStatus();
@@ -83,6 +85,8 @@ export async function generateReply(messages, options = {}) {
   }
   Object.assign(state, { ready: true, reason: null, model_id: payload.model_id || state.model_id,
     checkpoint_step: payload.checkpoint_step ?? state.checkpoint_step,
-    sft_steps: payload.sft_steps ?? state.sft_steps ?? 0 });
+    sft_steps: payload.sft_steps ?? state.sft_steps ?? 0,
+    quality_status: payload.quality_status || state.quality_status || "not_independently_validated",
+    experimental: payload.experimental ?? state.experimental ?? true });
   return payload.response.trim();
 }
