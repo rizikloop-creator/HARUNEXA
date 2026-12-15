@@ -35,3 +35,11 @@ O benchmark fixo de 30 tarefas em `data/evaluation/ptbr_capabilities_v2.jsonl` p
 - 15 categorias temáticas.
 - 0 aprovados nesta fila.
 - 0 autorizados para treinamento.
+
+## Nova fila V2 — 15/12/2026
+
+Foi preparado um segundo conjunto com 33 diálogos originais em pt-BR: `data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl`. Cobre língua, matemática, programação, lógica, ciências, dados, segurança, incerteza, instruções e planejamento.
+
+A pré-auditoria estrutural está em `scripts/audit_ptbr_instruction_candidates.py` e tem testes próprios. Ela confere papéis, campos, IDs/grupos, URLs HTTPS e padrões simples de PII; não aprova verdade, qualidade pedagógica, direitos nem segurança completa. Todos os registros continuam `PENDING_REVIEW`, sem treinamento, uso comercial ou distribuição de pesos autorizados.
+
+Documento de revisão: `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md`. Não incorporar ao SFT até revisão linha a linha e autorização explícita do usuário para o escopo de uso.
