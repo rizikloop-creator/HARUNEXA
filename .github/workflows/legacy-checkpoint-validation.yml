@@ -87,7 +87,7 @@ jobs:
           python -m training.evaluate_conversations \
             --checkpoint artifacts/current-smoke/outputs/harunexa-synthetic-smoke.pt \
             --tasks data/evaluation/conversations_ptbr_v1.jsonl \
-            --output outputs/conversations-current-100-step-smoke.json \
+            --output outputs/conversations-current-120-step-smoke.json \
             --device cpu --seed 42 --max-new-tokens 48 --temperature 0.2 --top-k 40 --top-p 0.95
       - name: Upload validation and conversation reports
         uses: actions/upload-artifact@v7
@@ -98,6 +98,6 @@ jobs:
             outputs/current-architecture-smoke-validation.json
             outputs/conversations-bpe1024-15k.json
             outputs/conversations-bpe2048-15k.json
-            outputs/conversations-current-100-step-smoke.json
+            outputs/conversations-current-120-step-smoke.json
           if-no-files-found: error
           retention-days: 90
