@@ -23,20 +23,22 @@ O fluxo de engenharia existe, mas o caminho de produção permanece **BLOQUEADO 
 - Foram lidas individualmente as 33 conversas originais da fila V2; a pré-revisão assistida verificou continuidade básica, clareza e consistência de exemplos.
 - Foram corrigidos quatro vínculos de fontes claramente desalinhados: JavaScript functions, calor/transferência térmica, transições de fase/ebulição e SQL. Foi removida uma referência irrelevante a `const` de uma recomendação genérica de projeto.
 - Esta pré-revisão assistida não substitui revisão humana final, validação factual independente, privacidade ou decisão jurídica.
-- Os 33 itens permanecem `PENDING_REVIEW`: 0 aprovados e 0 autorizados para treino.
+- O responsável autorizou explicitamente os 33 diálogos somente para treinamento interno privado. Os 33 registros agora têm `INTERNAL-PRIVATE-TRAINING`, `user_authorized_synthetic` e `training_permission=yes`; uso comercial e distribuição de pesos permanecem `no`.
+- A revisão humana final de qualidade continua pendente nos 33: `review_status=pending`, sem revisor/data preenchidos. Portanto, 0 estão prontos para treinamento.
 - A fila anterior de 18 diálogos também permanece pendente.
 - As três obras MEC selecionadas e as obras piloto BBM continuam em HOLD até inspeção do arquivo/edição digital exata e de seus elementos editoriais.
 
-**Resultado:** revisão técnica preliminar concluída para a fila V2; nenhuma aprovação humana/jurídica por item foi registrada.
+**Resultado:** autorização privada registrada em escopo limitado; pré-revisão assistida concluída; aprovação humana final de qualidade ainda não registrada.
 
 ## 3. Instruções e dados de qualidade
 
 - Há 33 diálogos multi-turno originais em 12 categorias, com três turnos de usuário e três respostas por conversa.
-- A pré-auditoria estrutural encontrou IDs/grupos únicos, nenhum erro estrutural e 16 conversas com URLs de referência após correções.
+- A autorização explícita do responsável foi registrada em `data/authorizations/ptbr_instruction_candidates_v2.authorization.json` e vinculada aos 33 registros: interno privado `yes`; comercial `no`; distribuição de checkpoint `no`.
+- A revisão de qualidade ainda está pendente nos 33 registros: 0 aprovados e 0 prontos para SFT. O pré-audit separa `private_use_authorized`, `human_quality_review_approved` e `training_ready`.
 - O benchmark fixo de 30 tarefas continua separado do treino; não pode ser reaproveitado como SFT.
-- Os únicos dados aprovados hoje para SFT são 9 conversas de treino e 2 de validação, sintéticas e autorizadas exclusivamente para treino interno privado. Isso é uma amostra muito pequena e não autoriza uso comercial nem distribuição dos pesos.
+- O lote anterior de 11 diálogos continua com autorização interna própria (9 treino/2 validação), sem uso comercial ou distribuição dos pesos.
 
-**Resultado:** os artefatos e instruções existem, mas 33 novos diálogos ainda não podem ser promovidos ao treino.
+**Resultado:** autorização privada dos 33 registrada; SFT permanece bloqueado até a revisão humana final de qualidade.
 
 ## 4. Treinamento e avaliação do candidato
 
@@ -71,11 +73,11 @@ A execução `HARUNEXA checks` #1019 (run `49522741976`) concluiu com sucesso. A
 ## Próxima sequência necessária
 
 1. Obter Common Voice 26.0 diretamente do MDC e executar staging local com SHA-256, revisão individual de privacidade/qualidade e preservação dos splits.
-2. Concluir aprovação humana item a item dos 33 diálogos, inclusive a confirmação explícita de escopo somente interno/privado; manter comercialização e distribuição de pesos desativadas para esse conjunto.
+2. Concluir aprovação humana item a item dos 33 diálogos, registrando revisor e data; a autorização privada já está registrada, e comercialização/distribuição de pesos permanecem proibidas.
 3. Obter e revisar novos textos pt-BR em escala por documento, com evidências primárias e direitos compatíveis com o uso e a distribuição pretendidos. O Common Voice sozinho é insuficiente.
 4. Congelar manifestos e hashes aprovados; preparar splits por documento/conversa e manter o benchmark intocado.
 5. Treinar um novo candidato em ambiente com compute adequado; comparar bits por byte, contexto em bytes, perda de resposta e geração humana.
 6. Aprovar somente após pontuação humana independente em instruções, factualidade, clareza, segurança e seguimento multi-turno.
 7. Somente então publicar o checkpoint aprovado, reforçar a autenticação do serviço e liberar conversas reais no site.
 
-**Não foram alterados direitos, estados de aprovação, pesos, checkpoints ou controles de segurança nesta auditoria.**
+**Atualização de consentimento:** depois desta auditoria, o responsável autorizou o uso interno privado dos 33 diálogos. A autorização foi registrada sem promover `review_status`, sem mudar pesos/checkpoints e sem liberar comercialização ou distribuição. A qualidade humana continua pendente.
