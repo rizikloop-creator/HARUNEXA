@@ -216,6 +216,35 @@ def prepare_examples(messages: list[dict[str, str]], tokenizer: Any, block_size:
     return windows
 
 
+def prepare_conversation_examples(
+    messages: list[dict[str, str]], tokenizer: Any, block_size: int
+) -> list[dict[str, Any]]:
+    """Prepare every assistant turn; never silently discard earlier answers."""
+    if not messages or len(messages) % 2 != 0:
+        raise ValueError("conversation must contain complete user/assistant pairs")
+    windows: list[dict[str, Any]] = []
+    response_index = 0
+    for message_index, message in enumerate(messages):
+        if message.get("role") != "assistant":
+            continue
+        if message_index == 0 or messages[message_index - 1].get("role") != "user":
+            raise ValueError("every assistant response must follow a user message")
+        response_messages = messages[:message_index + 1]
+        response_windows = prepare_examples(response_messages, tokenizer, block_size)
+        response_text = message["content"]
+        response_sha = hashlib.sha256(response_text.encode("utf-8")).hexdigest()
+        for window in response_windows:
+            windows.append({
+                **window,
+                "response_index": response_index,
+                "response_sha256": response_sha,
+            })
+        response_index += 1
+    if response_index == 0 or not windows:
+        raise ValueError("conversation contains no assistant responses")
+    return windows
+
+
 def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
     """Compatibility wrapper for short examples; refuses silent truncation."""
     windows = prepare_examples(messages, tokenizer, block_size)
@@ -312,8 +341,10 @@ def main() -> None:
     if tokenizer_vocab != config.vocab_size:
         parser.error("checkpoint tokenizer vocabulary does not match model config")
 
-    train_examples = [window for row in train_rows for window in prepare_examples(row["messages"], tokenizer, config.block_size)]
-    valid_examples = [window for row in valid_rows for window in prepare_examples(row["messages"], tokenizer, config.block_size)]
+    train_examples = [window for row in train_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
+    valid_examples = [window for row in valid_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
+    train_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in train_rows)
+    valid_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in valid_rows)
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
     )
@@ -350,6 +381,10 @@ def main() -> None:
                     "train_batch_response_loss": float(loss.item()),
                     "validation_response_loss": validation_loss,
                     "validation_response_tokens": sum(sum(t != IGNORE_INDEX for t in row["target_ids"]) for row in valid_examples),
+                    "train_responses": train_responses,
+                    "validation_responses": valid_responses,
+                    "train_windows": len(train_examples),
+                    "validation_windows": len(valid_examples),
                     "elapsed_seconds": round(time.time() - started, 2),
                 }
                 metrics_file.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -370,6 +405,7 @@ def main() -> None:
                         "sft_data": {
                             "train_sha256": train_sha, "validation_sha256": valid_sha,
                             "train_examples": len(train_rows), "validation_examples": len(valid_rows),
+                            "train_responses": train_responses, "validation_responses": valid_responses,
                             "train_windows": len(train_examples), "validation_windows": len(valid_examples),
                         },
                         "sft_args": {
@@ -385,6 +421,8 @@ def main() -> None:
         "event": "sft_finished", "output_checkpoint": str(args.output),
         "base_checkpoint_sha256": base_sha, "best_validation_response_loss": best_validation,
         "train_examples": len(train_rows), "validation_examples": len(valid_rows),
+        "train_responses": train_responses, "validation_responses": valid_responses,
+        "train_windows": len(train_examples), "validation_windows": len(valid_examples),
         "original_checkpoint_unchanged": True,
         "note": "SFT loss is only an optimization metric; human conversation evaluation remains required.",
     }, ensure_ascii=False, indent=2), flush=True)
