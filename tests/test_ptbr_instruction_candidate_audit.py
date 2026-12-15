@@ -31,7 +31,7 @@ def sample():
         "reviewer": "",
         "reviewed_at": "",
         "authoring_status": "assistant_authored_candidate_not_training_data",
-        "ai_quality_precheck": "pass_structure_and_basic_content_review_human_review_required",
+        "ai_quality_precheck": "assisted_pre_review_complete_human_signoff_pending",
     }
 
 
@@ -39,10 +39,31 @@ class InstructionCandidateAuditTests(unittest.TestCase):
     def test_valid_candidate_remains_pending(self):
         self.assertEqual(validate_record(sample(), 1), [])
 
-    def test_does_not_allow_automatic_approval(self):
+    def test_private_authorization_is_recorded_without_quality_approval(self):
+        row = sample()
+        row.update({
+            "license": "INTERNAL-PRIVATE-TRAINING",
+            "rights_status": "user_authorized_synthetic",
+            "rights_evidence_url": "user-authorization:chat-2026-12-15",
+            "training_permission": "yes",
+        })
+        self.assertEqual(validate_record(row, 1), [])
+
+    def test_does_not_allow_automatic_quality_approval(self):
         row = sample()
         row["review_status"] = "approved"
-        self.assertTrue(any("review_status must remain pending" in item for item in validate_record(row, 1)))
+        self.assertTrue(any("quality review must remain pending" in item for item in validate_record(row, 1)))
+
+    def test_rejects_private_authorization_with_distribution_permission(self):
+        row = sample()
+        row.update({
+            "license": "INTERNAL-PRIVATE-TRAINING",
+            "rights_status": "user_authorized_synthetic",
+            "rights_evidence_url": "user-authorization:chat-2026-12-15",
+            "training_permission": "yes",
+            "checkpoint_distribution_permission": "yes",
+        })
+        self.assertTrue(any("supported pending or private-only authorization state" in item for item in validate_record(row, 1)))
 
     def test_rejects_non_alternating_roles(self):
         row = sample()
@@ -61,9 +82,27 @@ class InstructionCandidateAuditTests(unittest.TestCase):
             path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
             report = audit(path)
             self.assertEqual(report["records"], 2)
-            self.assertEqual(report["rights_approved"], 0)
-            self.assertEqual(report["training_authorized"], 0)
-            self.assertEqual(report["status"], "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING", report["errors"])
+            self.assertEqual(report["private_use_authorized"], 0)
+            self.assertEqual(report["human_quality_review_approved"], 0)
+            self.assertEqual(report["training_ready"], 0)
+            self.assertEqual(report["status"], "STRUCTURAL_PREAUDIT_PASSED_USER_AUTHORIZATION_PENDING", report["errors"])
+
+    def test_dataset_audit_separates_private_authorization_from_training_readiness(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "candidates.jsonl"
+            row = sample()
+            row.update({
+                "license": "INTERNAL-PRIVATE-TRAINING",
+                "rights_status": "user_authorized_synthetic",
+                "rights_evidence_url": "user-authorization:chat-2026-12-15",
+                "training_permission": "yes",
+            })
+            path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            report = audit(path)
+            self.assertEqual(report["private_use_authorized"], 1)
+            self.assertEqual(report["human_quality_review_approved"], 0)
+            self.assertEqual(report["training_ready"], 0)
+            self.assertEqual(report["status"], "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING", report["errors"])
 
 
 if __name__ == "__main__":
