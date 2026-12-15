@@ -18,7 +18,8 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
-let engineCanGenerate = false;
+let engineCanGenerate = Boolean(globalThis.HARUNEXA_CONFIG?.apiBaseUrl);
+let sending = false;
 let sessions = loadSessions();
 let activeId = sessions.activeId;
 let history = activeSession()?.messages || [];
@@ -121,34 +122,45 @@ function render({forceBottom=false}={}){
  hasRenderedMessages=true;
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
-function showPending(){
-  const article=document.createElement("article");article.className="message assistant";article.id="pending-reply";
-  const role=document.createElement("div");role.className="role";role.textContent="HARUNEXA";
-  const body=document.createElement("div");body.textContent="Gerando com o modelo próprio…";
-  article.append(role,body);messages.append(article);messages.scrollTop=messages.scrollHeight;
+function showPending(text){
+  let article=document.getElementById("pending-reply");
+  if(!article){
+    article=document.createElement("article");article.className="message assistant";article.id="pending-reply";
+    const role=document.createElement("div");role.className="role";role.textContent="HARUNEXA";
+    const body=document.createElement("div");
+    article.append(role,body);messages.append(article);
+  }
+  article.lastElementChild.textContent=text;
+  messages.scrollTop=messages.scrollHeight;
+}
+function pinComposer(){
+  const vv=window.visualViewport; if(!vv)return;
+  const overlap=Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  document.querySelector(".main").style.paddingBottom=overlap>8?Math.round(overlap)+"px":"";
 }
 function showStatus(status){
- engineCanGenerate = status.ready === true && status.generation_enabled === true;
- send.disabled = !engineCanGenerate;
+ const serviceBlocked = status.ready === true && status.generation_enabled !== true;
+ engineCanGenerate = status.configured === true && !serviceBlocked;
+ send.disabled = sending || !engineCanGenerate;
  const experimental = status.experimental === true || (status.ready === true && status.quality_status !== "conversation_validated");
  const welcomeNote=$("#welcome-note");
  const step = status.checkpoint_step ?? "—";
  if(status.ready && engineCanGenerate && experimental){
   $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
-  $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
+  if(!sending) $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
   if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. A mensagem vai para o modelo próprio. Texto ilegível é barrado, sem usar outra IA.";
  } else if(status.ready && engineCanGenerate){
   $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
-  $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
+  if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
   if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
  } else if(status.ready){
   $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
   $("#hint").textContent="O serviço bloqueou a geração deste checkpoint. · passo "+step;
   if(welcomeNote)welcomeNote.textContent="A API está no ar, mas o serviço recusou gerar com este checkpoint.";
  } else if(status.configured){
-  $("#status").textContent="● Endpoint configurado, modelo indisponível";
-  $("#hint").textContent=status.reason||"Verifique o serviço do modelo próprio.";
-  if(welcomeNote)welcomeNote.textContent="O endereço da API está configurado, mas o modelo não respondeu ao teste de saúde.";
+  $("#status").textContent="● Núcleo próprio indisponível";
+  if(!sending) $("#hint").textContent="Não consegui o teste de saúde. Toque na seta para tentar mesmo assim.";
+  if(welcomeNote)welcomeNote.textContent="O endereço da API está configurado, mas o modelo não respondeu ao teste de saúde. O envio continua liberado para uma nova tentativa.";
  } else {
   $("#status").textContent="● Núcleo próprio ainda não conectado";
   $("#hint").textContent="Configure o endpoint em harunexa-config.js";
@@ -182,41 +194,51 @@ $("#attachment").addEventListener("change",async event=>{
 form.addEventListener("submit",async event=>{
  event.preventDefault();
  const typed=input.value.trim();
- if(!typed)return;
- if(send.disabled){$("#hint").textContent="O núcleo próprio ainda não liberou o envio.";return;}
+ if(!typed||sending)return;
+ if(!engineCanGenerate){$("#hint").textContent="O núcleo próprio ainda não liberou o envio.";return;}
+ sending=true; send.disabled=true;
  ensureSession();
  const content=typed+pendingAttachment;
  pendingAttachment="";
  add("user",content);
  input.value="";
- send.disabled=true;
- showPending();
+ showPending("Gerando com o modelo próprio…");
  $("#hint").textContent="HARUNEXA está pensando…";
+ const slow=setTimeout(()=>showPending("Acordando o núcleo próprio… a primeira vez pode levar um minuto."), 4000);
  try{
   const engineStatus=await checkEngine();
   showStatus(engineStatus);
-  send.disabled=true;
-  $("#hint").textContent="HARUNEXA está pensando…";
   if(!engineCanGenerate){
    add("assistant","O serviço bloqueou a geração deste checkpoint. A sua mensagem ficou nesta conversa, mas o núcleo não produziu uma resposta.");
    return;
   }
-  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12},knowledge);
+  const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
+  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
   add("assistant",result.answer);
   $("#hint").textContent=isIllegible(result.answer)?"Saída ilegível barrada. Pode enviar outra mensagem.":"Resposta do modelo próprio.";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
   } else if(error instanceof EngineUnavailableError){
-   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message);
+   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message+" Toque na seta para tentar de novo.");
   } else {
    add("assistant","Falha na geração. "+error.message);
    console.error(error);
   }
   await refreshStatus();
  } finally {
-  send.disabled=!engineCanGenerate;input.focus();
+  clearTimeout(slow);
+  sending=false;
+  send.disabled=!engineCanGenerate;
+  if(window.matchMedia("(pointer: fine)").matches) input.focus();
  }
 });
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
+input.addEventListener("focus",()=>setTimeout(pinComposer, 60));
+window.visualViewport?.addEventListener("resize", pinComposer);
+window.visualViewport?.addEventListener("scroll", pinComposer);
+if(engineCanGenerate){
+  send.disabled=false;
+  $("#hint").textContent="Toque na seta para enviar ao modelo próprio.";
+}
 renderSessions();renderMemories();render();refreshStatus();

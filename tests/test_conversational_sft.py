@@ -137,7 +137,8 @@ class SFTDataTests(unittest.TestCase):
         ]
         block_size = 96
         answer_ids = [byte + 1 for byte in messages[-1]["content"].encode("utf-8")]
-        prompt_budget = block_size - len(answer_ids)
+        # The final window also stores EOS, so the shared prompt budget is one token smaller.
+        prompt_budget = block_size - len(answer_ids) - 1
         expected_prompt = encode_bounded_prompt(
             messages[:-1],
             lambda value: [byte + 1 for byte in value.encode("utf-8")],

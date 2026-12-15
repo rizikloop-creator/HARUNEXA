@@ -74,3 +74,9 @@ body{min-height:100svh}
  #chat{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
  .main footer{line-height:1.35;overflow-wrap:anywhere}
 }
+
+#chat{position:sticky;bottom:0;z-index:5}
+@media(max-width:720px){
+ #chat{box-shadow:0 -10px 24px #10131c}
+ .composer-actions #hint{font-size:11px}
+}

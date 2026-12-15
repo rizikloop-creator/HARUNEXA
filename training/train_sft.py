@@ -170,9 +170,14 @@ def prepare_examples(messages: list[dict[str, str]], tokenizer: Any, block_size:
     answer_ids = encode_no_eos(messages[-1]["content"], tokenizer)
     if not answer_ids:
         raise ValueError("assistant response must encode to tokens")
-    # Reserve space for the latest user prompt; previous answer tail supplies
-    # continuation context on later windows. No target token is discarded.
-    prompt_budget = max(4, min(block_size // 3, block_size - 4))
+    # When the whole answer and the EOS token fit, use the same prompt budget
+    # inference would have left over. Longer answers keep a smaller prompt so
+    # every target token still lands in a window.
+    single_window_budget = block_size - len(answer_ids) - 1
+    if single_window_budget >= 4:
+        prompt_budget = single_window_budget
+    else:
+        prompt_budget = max(4, min(block_size // 3, block_size - 4))
     prompt_ids = encode_bounded_prompt(messages[:-1], encode, prompt_budget, byte_level=tokenizer is None)
     if not prompt_ids:
         raise ValueError("encoded prompt is empty after context truncation")
