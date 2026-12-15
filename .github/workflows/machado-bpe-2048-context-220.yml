@@ -21,6 +21,8 @@ permissions:
 
 jobs:
   audit-and-train:
+    # Safety gate: keep real-corpus training disabled until independent rights review is documented.
+    if: vars.MACHADO_RIGHTS_APPROVED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
