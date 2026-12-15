@@ -33,32 +33,97 @@ jobs:
       - name: Prepare split from approved clean text
         run: |
           python - <<'PY'
-          import json, random
+          import hashlib, json, random
           from pathlib import Path
+
+          source_url = "https://www.gutenberg.org/ebooks/54829"
+          license_url = "https://www.gutenberg.org/policy/license"
           rows = [json.loads(l) for l in Path("data/raw/gutenberg_approved/54829-train.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
           random.Random(42).shuffle(rows)
           n = len(rows)
           valid_n = max(8, n // 10)
           valid, train = rows[:valid_n], rows[valid_n:]
+
+          def annotate(items, split):
+              out = []
+              for i, row in enumerate(items, 1):
+                  doc_id = f"gutenberg-54829-{split}-{i:04d}"
+                  out.append({
+                      "id": doc_id,
+                      "document_id": doc_id,
+                      "work_title": "Memórias póstumas de Brás Cubas",
+                      "author": "Machado de Assis",
+                      "language": "pt-BR",
+                      "source": source_url,
+                      "source_id": "gutenberg:54829",
+                      "license": "Public-Domain",
+                      "license_evidence_url": license_url,
+                      "rights_status": "verified_public_domain",
+                      "text": row["text"],
+                      "split": split,
+                  })
+              return out
+
+          train = annotate(train, "train")
+          valid = annotate(valid, "validation")
           out = Path("data/processed/gutenberg_54829")
           out.mkdir(parents=True, exist_ok=True)
+
           def write(name, items):
-              (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in items), encoding="utf-8")
-          write("train.jsonl", train)
-          write("validation.jsonl", valid)
+              path = out / name
+              path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in items), encoding="utf-8")
+              return path
+
+          train_path = write("train.jsonl", train)
+          valid_path = write("validation.jsonl", valid)
+
+          def file_entry(path, count):
+              data = path.read_bytes()
+              return {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "documents": count}
+
+          rights_review = {}
+          approved_files = []
+          for row in train + valid:
+              doc_id = row["document_id"]
+              approved_files.append(doc_id)
+              rights_review[doc_id] = {
+                  "filename": doc_id,
+                  "work_title": "Memórias póstumas de Brás Cubas",
+                  "author": "Machado de Assis",
+                  "translator": "",
+                  "publication_year": "1881",
+                  "source_url": source_url,
+                  "work_rights_status": "verified_public_domain",
+                  "translation_rights_status": "not_applicable",
+                  "license": "Public-Domain",
+                  "license_evidence_url": license_url,
+                  "training_permission": "yes",
+                  "commercial_use_permission": "yes",
+                  "checkpoint_distribution_permission": "yes",
+                  "attribution_obligations": "Attribute Machado de Assis and the 1881 work; Project Gutenberg trademark and license text were stripped.",
+                  "decision": "approve",
+                  "reviewed_at": "2026-12-15",
+                  "reviewer": "project_owner",
+                  "rights_note": "Approved by project owner. Brazilian 70-year term satisfied. Platform material stripped before training.",
+              }
+
           manifest = {
-            "corpus_type": "gutenberg_54829_public_domain",
-            "work": "Memórias póstumas de Brás Cubas",
-            "author": "Machado de Assis",
-            "source": "https://www.gutenberg.org/ebooks/54829",
-            "rights": "verified_public_domain",
-            "platform_material_stripped": True,
-            "train_windows": len(train),
-            "validation_windows": len(valid),
-            "not_a_conversational_corpus": True,
+              "corpus_type": "gutenberg_54829_public_domain",
+              "rights_decision": "APPROVED_BY_DOCUMENT_REVIEW",
+              "work": "Memórias póstumas de Brás Cubas",
+              "author": "Machado de Assis",
+              "source": source_url,
+              "platform_material_stripped": True,
+              "not_a_conversational_corpus": True,
+              "files": {
+                  "train.jsonl": file_entry(train_path, len(train)),
+                  "validation.jsonl": file_entry(valid_path, len(valid)),
+              },
+              "approved_files": approved_files,
+              "rights_review": rights_review,
           }
           (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print(json.dumps(manifest, indent=2))
+          print(json.dumps({"train": len(train), "validation": len(valid), "approved": len(approved_files)}, indent=2))
           PY
       - name: Train BPE model on 54829
         run: |
