@@ -1,4 +1,4 @@
-"""HarunexaGPT — decoder-only Transformer with RoPE, RMSNorm and KV-cache.
+"""HarunexaGPT — decoder-only Transformer with RoPE, RMSNorm, SwiGLU, GQA and KV-cache.
 
 Fully native implementation. No external model APIs.
 """
@@ -18,9 +18,14 @@ class ModelConfig:
     block_size: int = 128
     n_layer: int = 4
     n_head: int = 4
+    n_kv_head: int | None = None  # Grouped-Query Attention. None or == n_head => full MHA
     n_embd: int = 128
     dropout: float = 0.1
     rope_theta: float = 10000.0
+
+    def __post_init__(self) -> None:
+        if self.n_kv_head is None:
+            self.n_kv_head = self.n_head
 
     def validate(self) -> None:
         if self.vocab_size < 257:
@@ -29,6 +34,10 @@ class ModelConfig:
             raise ValueError("block_size must be >= 8 and layer/head counts must be positive")
         if self.n_embd < 8 or self.n_embd % self.n_head:
             raise ValueError("n_embd must be >= 8 and divisible by n_head")
+        if self.n_kv_head is None or self.n_kv_head < 1:
+            raise ValueError("n_kv_head must be a positive integer")
+        if self.n_head % self.n_kv_head != 0:
+            raise ValueError("n_head must be divisible by n_kv_head (GQA requirement)")
         if not 0 <= self.dropout < 1:
             raise ValueError("dropout must be in [0, 1)")
 
@@ -43,7 +52,6 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [..., dim]
         variance = x.pow(2).mean(dim=-1, keepdim=True)
         x = x * torch.rsqrt(variance + self.eps)
         return self.weight * x
@@ -62,7 +70,6 @@ def apply_rotary_emb(xq: torch.Tensor, xk: torch.Tensor, freqs_cis: torch.Tensor
     # freqs_cis: [T, head_dim//2] complex
     xq_ = torch.view_as_complex(xq.float().reshape(*xq.shape[:-1], -1, 2))
     xk_ = torch.view_as_complex(xk.float().reshape(*xk.shape[:-1], -1, 2))
-    # freqs_cis needs shape [1, 1, T, head_dim//2]
     freqs_cis = freqs_cis.view(1, 1, freqs_cis.shape[0], freqs_cis.shape[1])
     xq_out = torch.view_as_real(xq_ * freqs_cis).flatten(3)
     xk_out = torch.view_as_real(xk_ * freqs_cis).flatten(3)
@@ -70,12 +77,20 @@ def apply_rotary_emb(xq: torch.Tensor, xk: torch.Tensor, freqs_cis: torch.Tensor
 
 
 class CausalSelfAttention(nn.Module):
+    """Multi-Head or Grouped-Query Attention with RoPE and KV-cache."""
+
     def __init__(self, config: ModelConfig):
         super().__init__()
         self.n_head = config.n_head
+        self.n_kv_head = config.n_kv_head
+        self.n_rep = self.n_head // self.n_kv_head  # how many times to repeat KV heads
         self.head_dim = config.n_embd // config.n_head
         self.dropout = config.dropout
-        self.qkv = nn.Linear(config.n_embd, 3 * config.n_embd, bias=False)
+
+        # Separate projections for Q and for KV (enables GQA cleanly)
+        self.wq = nn.Linear(config.n_embd, config.n_head * self.head_dim, bias=False)
+        self.wk = nn.Linear(config.n_embd, config.n_kv_head * self.head_dim, bias=False)
+        self.wv = nn.Linear(config.n_embd, config.n_kv_head * self.head_dim, bias=False)
         self.proj = nn.Linear(config.n_embd, config.n_embd, bias=False)
         self.resid_dropout = nn.Dropout(config.dropout)
 
@@ -85,15 +100,13 @@ class CausalSelfAttention(nn.Module):
         freqs_cis: torch.Tensor,
         kv_cache: Optional[tuple[torch.Tensor, torch.Tensor]] = None,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
-        batch, length, channels = x.shape
-        q, k, v = self.qkv(x).split(channels, dim=-1)
+        batch, length, _ = x.shape
 
-        shape = (batch, length, self.n_head, self.head_dim)
-        q = q.view(shape).transpose(1, 2)  # [B, n_head, T, head_dim]
-        k = k.view(shape).transpose(1, 2)
-        v = v.view(shape).transpose(1, 2)
+        q = self.wq(x).view(batch, length, self.n_head, self.head_dim).transpose(1, 2)
+        k = self.wk(x).view(batch, length, self.n_kv_head, self.head_dim).transpose(1, 2)
+        v = self.wv(x).view(batch, length, self.n_kv_head, self.head_dim).transpose(1, 2)
 
-        # Apply RoPE only on the new tokens' positions
+        # Apply RoPE
         q, k = apply_rotary_emb(q, k, freqs_cis)
 
         if kv_cache is not None:
@@ -103,22 +116,26 @@ class CausalSelfAttention(nn.Module):
 
         new_kv = (k, v)
 
+        # Expand KV heads for GQA if needed
+        if self.n_rep > 1:
+            k = k.repeat_interleave(self.n_rep, dim=1)
+            v = v.repeat_interleave(self.n_rep, dim=1)
+
         # Causal attention via SDPA
-        # When using cache, the sequence is longer; is_causal still works for the new part
         attended = F.scaled_dot_product_attention(
             q, k, v,
             attn_mask=None,
             dropout_p=self.dropout if self.training else 0.0,
             is_causal=True,
         )
-        attended = attended.transpose(1, 2).contiguous().view(batch, length, channels)
+        attended = attended.transpose(1, 2).contiguous().view(batch, length, -1)
         return self.resid_dropout(self.proj(attended)), new_kv
 
 
 class SwiGLU(nn.Module):
     def __init__(self, width: int, dropout: float):
         super().__init__()
-        # Standard SwiGLU: intermediate size ~ 8/3 * width, but keep previous 4x effective
+        # ~8/3 expansion is common in modern models; we keep 4x for continuity with previous experiments
         hidden = 4 * width
         self.in_proj = nn.Linear(width, 2 * hidden, bias=False)
         self.out_proj = nn.Linear(hidden, width, bias=False)
@@ -162,19 +179,19 @@ class HarunexaGPT(nn.Module):
         # Weight tying
         self.lm_head.weight = self.token_embedding.weight
 
-        # Precompute RoPE frequencies up to block_size
+        # Precompute RoPE frequencies with extra headroom
         self.register_buffer(
             "freqs_cis",
             precompute_freqs_cis(
                 config.n_embd // config.n_head,
-                config.block_size * 2,  # extra headroom
+                config.block_size * 2,
                 config.rope_theta,
             ),
             persistent=False,
         )
 
         self.apply(self._init_weights)
-        # Residual scaling
+        # Residual scaling (deeper models benefit from this)
         for block in self.blocks:
             nn.init.normal_(block.attn.proj.weight, mean=0.0, std=0.02 / (2 * config.n_layer) ** 0.5)
             nn.init.normal_(block.mlp.out_proj.weight, mean=0.0, std=0.02 / (2 * config.n_layer) ** 0.5)
@@ -198,8 +215,6 @@ class HarunexaGPT(nn.Module):
         if length > self.config.block_size:
             raise ValueError("input sequence exceeds configured block_size")
 
-        # Select the correct RoPE frequencies for this sequence length
-        # When using KV cache, caller passes only the new tokens, so we need the offset.
         start_pos = 0
         if kv_caches is not None and kv_caches[0] is not None:
             start_pos = kv_caches[0][0].shape[2]  # past length
@@ -228,14 +243,18 @@ class HarunexaGPT(nn.Module):
         temperature: float = 0.8,
         top_k: int = 40,
         top_p: float = 0.95,
+        min_p: float = 0.0,
         repetition_penalty: float = 1.08,
     ):
+        """Generate tokens with temperature, top-k, top-p, min-p and repetition penalty."""
         if temperature <= 0:
             raise ValueError("temperature must be positive")
         if top_k < 1:
             raise ValueError("top_k must be positive")
         if not 0 < top_p <= 1:
             raise ValueError("top_p must be in (0, 1]")
+        if not 0 <= min_p < 1:
+            raise ValueError("min_p must be in [0, 1)")
         if repetition_penalty < 1:
             raise ValueError("repetition_penalty must be >= 1")
         if tokens.ndim != 2 or tokens.shape[1] < 1:
@@ -244,7 +263,6 @@ class HarunexaGPT(nn.Module):
         was_training = self.training
         self.eval()
         try:
-            # First forward: full prompt, build KV cache
             context = tokens[:, -self.config.block_size :]
             logits, _, kv_caches = self(context)
 
@@ -280,13 +298,18 @@ class HarunexaGPT(nn.Module):
                     remove_mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
                     next_logits = next_logits.masked_fill(remove_mask, float("-inf"))
 
+                # Min-p (relative threshold)
+                if min_p > 0:
+                    probs = torch.softmax(next_logits, dim=-1)
+                    max_prob = probs.max(dim=-1, keepdim=True).values
+                    next_logits = next_logits.masked_fill(probs < min_p * max_prob, float("-inf"))
+
                 next_token = torch.multinomial(torch.softmax(next_logits, dim=-1), num_samples=1)
                 tokens = torch.cat((tokens, next_token), dim=1)
 
-                if (next_token == 0).all():
+                if (next_token == 0).all():  # EOS
                     break
 
-                # Only the new token goes through the model (KV-cache)
                 logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
 
         finally:
