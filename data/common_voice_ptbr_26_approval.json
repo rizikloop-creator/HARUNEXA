@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "dataset": {
+    "name": "Common Voice Scripted Speech 26.0 - Brazilian Portuguese",
+    "id": "cmruxo9ew00d3md07veethj6k",
+    "locale": "pt-BR",
+    "task": "ASR",
+    "release_date": "2026-07-21",
+    "archive_filename": "common-voice-scripted-speech-26-0-brazil-2e99282f.tar.gz",
+    "archive_size_mb": 122.18,
+    "official_source_url": "https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k",
+    "license": "CC0-1.0",
+    "license_evidence_url": "https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/",
+    "terms_url": "https://commonvoice.mozilla.org/terms/en.html",
+    "reference_counts": {
+      "train": 3762,
+      "dev": 862,
+      "test": 427,
+      "total": 5051
+    },
+    "audio_duration_approx": "5h57m"
+  },
+  "human_review": {
+    "status": "APPROVED_DATASET_LEVEL",
+    "approved_at": "2026-12-15",
+    "reviewer_role": "responsável pelo projeto; aprovação humana declarada pelo usuário nesta conversa",
+    "identity_attestation": "not_independently_verified",
+    "scope": [
+      "seleção da edição Common Voice 26.0 pt-BR identificada pelo Dataset ID acima",
+      "uso do recorte como candidato de dados para ASR/treinamento de áudio, sujeito aos termos oficiais",
+      "aprovação humana em nível de conjunto, não revisão individual de cada clipe/transcrição"
+    ],
+    "evidence": "Confirmação explícita do responsável pelo projeto: 'Ja foi aprovado'."
+  },
+  "rights_and_constraints": {
+    "license_status": "OFFICIAL_MDC_CARD_DECLARES_CC0-1.0",
+    "no_speaker_reidentification": true,
+    "no_rehosting_or_redistribution": true,
+    "third_party_access": "Mozilla Data Collective only",
+    "notes": "CC0 and intended use do not waive MDC access and stewardship terms. Do not publish, mirror, upload, or redistribute the dataset, its audio, TSVs, or staged sentence files."
+  },
+  "technical_validation": {
+    "archive_downloaded_in_this_execution": false,
+    "archive_sha256": null,
+    "archive_integrity": "NOT_CHECKED_NO_LOCAL_ARCHIVE",
+    "privacy_scan": "NOT_RUN_ON_REAL_RECORDS",
+    "anonymization_claim": "NOT_CERTIFIED; the current text staging script drops participant metadata and applies heuristic text screening only",
+    "split_integrity": "SOURCE_SPLITS_DOCUMENTED; NOT_RECHECKED_AGAINST_LOCAL_ARCHIVE",
+    "unit_tests": "NOT_RUN_IN_THIS_COMMIT",
+    "audio_pipeline": "NOT_IMPLEMENTED_BY_stage_common_voice_ptbr.py; current script stages text/transcripts only"
+  },
+  "release": {
+    "dataset_level_human_approval": "APPROVED",
+    "text_candidate_release": "BLOCKED_PENDING_LOCAL_ARCHIVE_HASH_AND_PER_RECORD_PRIVACY_QUALITY_REVIEW",
+    "audio_training_release": "BLOCKED_PENDING_LOCAL_AUDIO_PIPELINE_VALIDATION_AND_AUDIO_INTEGRITY_CHECKS",
+    "production_training_authorized": false,
+    "checkpoint_distribution_authorized": false
+  },
+  "created_by": "HARUNEXA project workflow",
+  "not_a_legal_opinion": true
+}
