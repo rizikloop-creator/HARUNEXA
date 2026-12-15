@@ -14,6 +14,7 @@ import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -35,14 +36,36 @@ def normalize(value: str) -> str:
     return "".join(ch for ch in text if not unicodedata.combining(ch)).strip()
 
 
-def request_json(params: dict, timeout: int) -> dict:
-    url = API + "?" + urlencode(params)
+def request_json(params: dict, timeout: int, max_retries: int = 6) -> dict:
+    request_params = {"maxlag": 5, "formatversion": 2, **params}
+    url = API + "?" + urlencode(request_params)
     req = Request(url, headers={
         "Accept": "application/json",
-        "User-Agent": "HARUNEXA-structured-knowledge-catalog/1.0 (CC0 metadata and claims; respectful low-rate client)",
+        "Api-User-Agent": "HARUNEXA-structured-knowledge-catalog/1.0 (https://github.com/rizikloop-creator/HARUNEXA; research catalog)",
+        "User-Agent": "HARUNEXA-structured-knowledge-catalog/1.0 (https://github.com/rizikloop-creator/HARUNEXA; research catalog)",
     })
-    with urlopen(req, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    last_error = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urlopen(req, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            last_error = exc
+            if exc.code not in {429, 500, 502, 503, 504} or attempt >= max_retries:
+                raise
+            retry_header = exc.headers.get("Retry-After", "0")
+            try:
+                retry_after = max(0.0, float(retry_header))
+            except (TypeError, ValueError):
+                retry_after = 0.0
+            backoff = min(60.0, 2.0 ** attempt)
+            time.sleep(max(retry_after, backoff))
+        except (URLError, TimeoutError) as exc:
+            last_error = exc
+            if attempt >= max_retries:
+                raise
+            time.sleep(min(60.0, 2.0 ** attempt))
+    raise RuntimeError(f"Wikidata request failed after retries: {last_error}")
 
 
 def sha256_file(path: Path) -> str:
@@ -73,6 +96,7 @@ def main() -> None:
             "uselang": "pt",
             "limit": 5,
             "format": "json",
+            "maxlag": 5,
         }, args.timeout)
         results = payload.get("search") or []
         exact = [
