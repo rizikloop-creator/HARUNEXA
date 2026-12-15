@@ -14,7 +14,8 @@ import torch.nn.functional as F
 
 from training.data import load_texts, load_token_stream
 from training.tokenizer import load_tokenizer
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
 
 
 def sha256_file(path: Path) -> str:
@@ -43,7 +44,7 @@ def benchmark(model, tokens: torch.Tensor, device: torch.device, normalization_b
                 continue
             x = chunk[:-1].unsqueeze(0).to(device)
             y = chunk[1:].unsqueeze(0).to(device)
-            logits, _ = model(x)
+            logits, _, _ = forward_with_optional_cache(model, x)
             loss_sum = F.cross_entropy(
                 logits.reshape(-1, logits.size(-1)),
                 y.reshape(-1),
@@ -90,8 +91,9 @@ def main() -> None:
         if not isinstance(checkpoint, dict) or not {"model_state_dict", "model_config"}.issubset(checkpoint):
             raise ValueError("checkpoint is missing model_state_dict or model_config")
         config = ModelConfig(**checkpoint["model_config"])
-        model = HarunexaGPT(config).to(device)
-        model.load_state_dict(checkpoint["model_state_dict"])
+        model, model_architecture = build_model_for_checkpoint(
+            config, checkpoint["model_state_dict"], device=device
+        )
         tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
         tokenizer = load_tokenizer(tokenizer_meta)
         texts = load_texts(args.data)
@@ -108,6 +110,7 @@ def main() -> None:
         "data_sha256": sha256_file(args.data),
         "checkpoint_step": checkpoint.get("step"),
         "model_config": config.to_dict(),
+        "model_architecture": model_architecture,
         "device": str(device),
         "torch_version": torch.__version__,
         "python_version": platform.python_version(),
