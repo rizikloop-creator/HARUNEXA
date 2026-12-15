@@ -1,0 +1,141 @@
+name: HARUNEXA synthetic base pretrain (internal only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Number of training steps
+        required: false
+        default: "2000"
+        type: string
+      block_size:
+        description: Context length
+        required: false
+        default: "256"
+        type: string
+      layers:
+        description: Transformer layers
+        required: false
+        default: "4"
+        type: string
+      width:
+        description: Model width (n_embd)
+        required: false
+        default: "128"
+        type: string
+      heads:
+        description: Attention heads
+        required: false
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
+
+      - name: Build original synthetic corpus
+        run: python training/build_synthetic_smoke_corpus.py --output data/synthetic_smoke
+
+      - name: Validate split isolation and corpus manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("data/synthetic_smoke")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["corpus_type"] == "internal_synthetic_smoke"
+          assert manifest["third_party_sources"] == []
+          assert manifest["not_a_legal_approval"] is True
+          print("corpus ok", manifest.get("documents", "?"))
+          PY
+
+      - name: Train larger synthetic base from scratch
+        run: |
+          STEPS="${{ inputs.steps || '2000' }}"
+          BLOCK="${{ inputs.block_size || '256' }}"
+          LAYERS="${{ inputs.layers || '4' }}"
+          WIDTH="${{ inputs.width || '128' }}"
+          HEADS="${{ inputs.heads || '4' }}"
+          python -m training.train \
+            --train data/synthetic_smoke/train.jsonl \
+            --valid data/synthetic_smoke/validation.jsonl \
+            --manifest data/synthetic_smoke/manifest.json \
+            --test data/synthetic_smoke/test.jsonl \
+            --output outputs/harunexa-synthetic-base.pt \
+            --steps "$STEPS" \
+            --batch-size 4 \
+            --block-size "$BLOCK" \
+            --layers "$LAYERS" \
+            --heads "$HEADS" \
+            --width "$WIDTH" \
+            --dropout 0.1 \
+            --learning-rate 0.0003 \
+            --eval-interval 100 \
+            --eval-batches 8 \
+            --seed 42 \
+            --device cpu \
+            --tokenizer byte
+
+      - name: Write provenance
+        run: |
+          python - <<'PY'
+          import hashlib, json, platform, sys, os
+          from pathlib import Path
+          checkpoint = Path("outputs/harunexa-synthetic-base.pt")
+          report = {
+            "model": "HARUNEXA experimental synthetic base (larger than 120-step smoke)",
+            "initialization": "from_scratch",
+            "purpose": "internal synthetic pretrain only; not production; no third-party data",
+            "steps": int(os.environ.get("STEPS", "2000")),
+            "block_size": int(os.environ.get("BLOCK", "256")),
+            "layers": int(os.environ.get("LAYERS", "4")),
+            "width": int(os.environ.get("WIDTH", "128")),
+            "heads": int(os.environ.get("HEADS", "4")),
+            "device": "cpu",
+            "python": sys.version,
+            "platform": platform.platform(),
+            "checkpoint": {
+              "path": str(checkpoint),
+              "bytes": checkpoint.stat().st_size if checkpoint.exists() else 0,
+              "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest() if checkpoint.exists() else None
+            },
+            "limitations": [
+              "still synthetic internal corpus only",
+              "byte-level tokenizer",
+              "not a conversational base until evaluated",
+              "original smoke checkpoint remains untouched"
+            ]
+          }
+          Path("outputs/synthetic-base-provenance.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload synthetic base checkpoint and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-synthetic-base-pretrain
+          path: |
+            outputs/harunexa-synthetic-base.pt
+            outputs/harunexa-synthetic-base.metrics.jsonl
+            outputs/synthetic-base-provenance.json
+          if-no-files-found: error
+          retention-days: 14
