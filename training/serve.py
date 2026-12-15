@@ -18,7 +18,8 @@ from urllib.parse import urlsplit
 
 import torch
 
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
 
 EXPECTED_BPE2048_SHA256 = "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
@@ -173,6 +174,7 @@ class HarunexaEngine:
         model_id: str,
         device: torch.device,
         sft_steps: int = 0,
+        model_architecture: str = "rope-rmsnorm-v2",
     ):
         self.model = model
         self.tokenizer = tokenizer
@@ -182,6 +184,7 @@ class HarunexaEngine:
         self.model_id = model_id
         self.device = device
         self.sft_steps = int(sft_steps)
+        self.model_architecture = model_architecture
         self._lock = threading.RLock()
 
     def health(self) -> dict[str, Any]:
@@ -191,6 +194,7 @@ class HarunexaEngine:
             "model_id": self.model_id,
             "checkpoint_step": self.checkpoint_step,
             "sft_steps": self.sft_steps,
+            "model_architecture": self.model_architecture,
             "checkpoint_sha256": self.checkpoint_sha256,
             "tokenizer_type": "utf8-byte" if self.tokenizer is None else "fast-byte-bpe",
             "vocab_size": self.config.vocab_size,
@@ -280,8 +284,9 @@ def load_engine(
         raise EngineConfigurationError(
             f"tokenizer vocabulary {tokenizer_vocab} does not match model vocabulary {config.vocab_size}"
         )
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+    model, model_architecture = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     model.eval()
     step = checkpoint.get("step")
     if not isinstance(step, int) or step < 1:
@@ -299,6 +304,7 @@ def load_engine(
         model_id=model_id,
         device=device,
         sft_steps=sft_steps,
+        model_architecture=model_architecture,
     )
 
 
