@@ -75,28 +75,48 @@ def evaluate_conversations(
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed + index)
         started = time.perf_counter()
-        generated = engine.generate(
-            task["messages"],
-            {
-                "max_new_tokens": max_new_tokens,
-                "temperature": temperature,
-                "top_k": top_k,
-                "top_p": top_p,
-                "repetition_penalty": 1.05,
-            },
-        )
-        results.append({
-            "id": task["id"],
-            "category": task["category"],
-            "messages": task["messages"],
-            "reference_answer": task.get("reference_answer"),
-            "response": generated["response"],
-            "review_criteria": task["review_criteria"],
-            "generated_tokens": generated["generated_tokens"],
-            "generation_seconds": generated["generation_seconds"],
-            "manual_score": None,
-            "review_notes": None,
-        })
+        try:
+            generated = engine.generate(
+                task["messages"],
+                {
+                    "max_new_tokens": max_new_tokens,
+                    "temperature": temperature,
+                    "top_k": top_k,
+                    "top_p": top_p,
+                    "repetition_penalty": 1.05,
+                },
+            )
+            results.append({
+                "id": task["id"],
+                "category": task["category"],
+                "messages": task["messages"],
+                "reference_answer": task.get("reference_answer"),
+                "response": generated["response"],
+                "review_criteria": task["review_criteria"],
+                "generated_tokens": generated["generated_tokens"],
+                "generation_seconds": generated["generation_seconds"],
+                "status": "generated",
+                "generation_error": None,
+                "manual_score": None,
+                "review_notes": None,
+            })
+        except Exception as exc:
+            # Preserve diagnostic evidence when a weak checkpoint emits EOS
+            # immediately or otherwise fails one case; do not discard the other cases.
+            results.append({
+                "id": task["id"],
+                "category": task["category"],
+                "messages": task["messages"],
+                "reference_answer": task.get("reference_answer"),
+                "response": "",
+                "review_criteria": task["review_criteria"],
+                "generated_tokens": 0,
+                "generation_seconds": round(time.perf_counter() - started, 4),
+                "status": "generation_error",
+                "generation_error": f"{type(exc).__name__}: {exc}",
+                "manual_score": 0,
+                "review_notes": "Generation failed; human evaluation not applicable.",
+            })
 
     report = {
         "benchmark": "harunexa-multiturn-conversations-v1",
@@ -110,6 +130,8 @@ def evaluate_conversations(
         "python_version": platform.python_version(),
         "tasks_sha256": sha256_file(tasks_path),
         "task_count": len(results),
+        "successful_generations": sum(row["status"] == "generated" for row in results),
+        "generation_errors": sum(row["status"] == "generation_error" for row in results),
         "generation": {
             "seed": seed, "max_new_tokens": max_new_tokens,
             "temperature": temperature, "top_k": top_k, "top_p": top_p,
@@ -120,7 +142,7 @@ def evaluate_conversations(
             "instruction following, language quality and multi-turn consistency."
         ),
         "limitations": [
-            "This evaluates the legacy checkpoint in its original architecture; it does not validate the current RoPE/RMSNorm model.",
+            "The same evaluator supports legacy and current RoPE/RMSNorm checkpoints; each report identifies its architecture.",
             "A short multi-turn set is a smoke evaluation, not a representative benchmark.",
             "The task set is for evaluation only and must not be merged into training data.",
             "This does not authorize distribution of checkpoints or corpus-derived outputs.",
