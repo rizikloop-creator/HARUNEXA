@@ -3,12 +3,12 @@
 ## O que esta implantação faz
 
 - Cria um serviço Docker para o cérebro nativo em PyTorch.
-- Busca o artefato público do GitHub Actions pelo ID configurado em `render.yaml`.
-- Extrai somente `outputs/harunexa-synthetic-smoke.pt` e confere o SHA-256 antes de iniciar.
+- Baixa o asset público `harunexa-synthetic-smoke.pt` da GitHub Release `harunexa-synthetic-smoke`.
+- Confere o SHA-256 fixado em `HARUNEXA_EXPECTED_SHA256` antes de iniciar; a inicialização falha se o hash não corresponder.
 - Expõe `GET /health` e `POST /generate` em HTTPS pelo Render.
 - Restringe chamadas de navegador à origem GitHub Pages e limita cada IP a seis gerações por minuto.
 
-O repositório é público, então o download de artefatos públicos não exige token do GitHub. O artefato atual expira em **14/01/2027**; depois disso, gere um novo treino smoke e atualize o ID e SHA no `render.yaml` e em `scripts/start_render.sh`.
+A Release é pública e o download do asset não depende de token. Ao publicar um checkpoint novo, atualize o asset da Release e o SHA-256 correspondente em `render.yaml` e `scripts/start_render.sh`; nunca copie o hash do ZIP de um workflow para o hash do arquivo `.pt`.
 
 ## Criar o serviço pelo celular
 
