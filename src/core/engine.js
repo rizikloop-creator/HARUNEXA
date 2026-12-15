@@ -76,6 +76,9 @@ export async function checkEngine() {
 }
 export async function generateReply(messages, options = {}) {
   if (!apiBaseUrl()) throw new ModelNotConfiguredError();
+  // Re-check the live service immediately before every generation request.
+  // Never trust stale UI/client state as authorization to generate.
+  await checkEngine();
   if (state.generation_enabled !== true || state.quality_status !== "conversation_validated") {
     throw new EngineResponseError("Este checkpoint está em modo experimental e não está liberado para conversas.");
   }
