@@ -288,7 +288,7 @@ def main() -> None:
         for step in range(1, args.steps + 1):
             model.train()
             x, y = collate_examples(random.choices(train_examples, k=args.batch_size), device)
-            logits, _ = model(x)
+            logits, _, _ = forward_with_optional_cache(model, x)
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=IGNORE_INDEX)
             if not torch.isfinite(loss):
                 raise RuntimeError("non-finite SFT loss; aborting without publishing a checkpoint")
