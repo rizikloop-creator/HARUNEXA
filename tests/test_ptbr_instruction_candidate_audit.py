@@ -63,7 +63,7 @@ class InstructionCandidateAuditTests(unittest.TestCase):
             self.assertEqual(report["records"], 2)
             self.assertEqual(report["rights_approved"], 0)
             self.assertEqual(report["training_authorized"], 0)
-            self.assertEqual(report["status"], "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING")
+            self.assertEqual(report["status"], "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING", report["errors"])
 
 
 if __name__ == "__main__":
