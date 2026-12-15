@@ -274,7 +274,7 @@ def run_sft(
         indices = random.choices(range(len(train_examples)), k=batch_size)
         inputs, labels = make_batch(train_examples, indices, device)
         optimizer.zero_grad(set_to_none=True)
-        _, loss, _ = model(inputs, labels)
+        _, loss, _ = forward_with_optional_cache(model, inputs, labels)
         if not torch.isfinite(loss):
             raise RuntimeError(f"non-finite SFT loss at step {step}")
         loss.backward()
