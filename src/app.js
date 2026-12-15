@@ -66,14 +66,19 @@ function saveHistory(){
  const first=item.messages.find(x=>x.role==="user");if(first&&item.title==="Nova conversa")item.title=titleFrom(first.content);
  persist();renderSessions();
 }
-function render(){
+let hasRenderedMessages=false;
+function render({forceBottom=false}={}){
+ const previousTop=messages.scrollTop;
+ const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
  for(const item of history){
   const article=document.createElement("article");article.className="message "+item.role;
   const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
   const body=document.createElement("div");body.textContent=item.content;article.append(role,body);messages.append(article);
  }
- messages.scrollTop=messages.scrollHeight;
+ if(forceBottom||!hasRenderedMessages||wasNearBottom)messages.scrollTop=messages.scrollHeight;
+ else messages.scrollTop=previousTop;
+ hasRenderedMessages=true;
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
@@ -89,7 +94,7 @@ function handleCommand(content){
  if(content.startsWith("/esquecer ")){add("assistant",memory.forget(content.slice(10).trim())?"Memória removida.":"Não encontrei esse ID de memória.");return true}
  if(content==="/limpar-memoria"){memory.clear();add("assistant","Memória local apagada neste navegador.");return true}
  if(content.startsWith("/plano ")){const body=content.slice(7),separator=body.indexOf("::");if(separator<1){add("assistant","Formato: /plano objetivo :: etapa 1 | etapa 2");return true}try{const plan=planner.createPlan(body.slice(0,separator).trim(),body.slice(separator+2).split("|").map(x=>x.trim()).filter(Boolean));add("assistant","Plano salvo: "+plan.goal+"\nID: "+plan.id+"\n"+plan.steps.map((x,i)=>(i+1)+". "+x.description).join("\n"))}catch(error){add("assistant","Não consegui criar o plano: "+error.message)}return true}
- if(content==="/conhecimento"){const rows=knowledge.list();add("assistant",rows.length?rows.map(x=>"[FONTE:"+x.id+"] "+x.title+" — "+x.source).join("\\n"):"Ainda não há fontes aprovadas no índice local. Materiais em HOLD ou sem licença verificada não entram na busca.");return true}
+ if(content==="/conhecimento"){const rows=knowledge.list();add("assistant",rows.length?rows.map(x=>"[FONTE:"+x.id+"] "+x.title+" — "+x.source).join("\n"):"Ainda não há fontes aprovadas no índice local. Materiais em HOLD ou sem licença verificada não entram na busca.");return true}
  if(content==="/planos"){add("assistant",formatPlans());return true}
  if(content.startsWith("/etapa ")){const parts=content.trim().split(/\s+/),map={iniciar:"in_progress",concluir:"completed",bloquear:"blocked"};if(parts.length!==4||!map[parts[3]]){add("assistant","Formato: /etapa ID número iniciar|concluir|bloquear");return true}try{const plan=planner.updateStep(parts[1],Number(parts[2])-1,map[parts[3]]);add("assistant","Etapa atualizada. Estado do plano: "+plan.status+".")}catch(error){add("assistant","Não consegui atualizar a etapa: "+error.message)}return true}
  return false;
