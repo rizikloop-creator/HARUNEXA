@@ -91,7 +91,13 @@ def validate_one(root: Path, name: str, device: torch.device) -> dict:
     token_ids = tokenizer.encode("Olá, HARUNEXA!", add_eos=False)
     tokens = torch.tensor([token_ids], dtype=torch.long, device=device)
     with torch.inference_mode():
-        logits, loss, _ = model(tokens, tokens)
+        forward_result = model(tokens, tokens)
+        if len(forward_result) == 2:
+            logits, loss = forward_result
+        elif len(forward_result) == 3:
+            logits, loss, _ = forward_result
+        else:
+            raise ValueError(f"{name}: unsupported model forward signature")
         generated = model.generate(
             tokens, max_new_tokens=4, temperature=0.8, top_k=min(32, config.vocab_size),
             top_p=0.95, repetition_penalty=1.05,
