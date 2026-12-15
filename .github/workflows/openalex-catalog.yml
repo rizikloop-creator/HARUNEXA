@@ -1,0 +1,35 @@
+name: HARUNEXA OpenAlex metadata catalog
+
+on:
+  push:
+    paths:
+      - "scripts/download_openalex_metadata.py"
+      - ".github/workflows/openalex-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Download 50 Portuguese research metadata records (CC0 metadata only)
+        run: |
+          python scripts/download_openalex_metadata.py \
+            --output-dir outputs/openalex-metadata \
+            --limit 50
+      - name: Upload catalog and manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: harunexa-openalex-pt-research-metadata
+          path: |
+            outputs/openalex-metadata/openalex_pt_brazil_research_metadata.jsonl
+            outputs/openalex-metadata/openalex_pt_brazil_research_metadata_manifest.json
+          if-no-files-found: error
+          retention-days: 90
