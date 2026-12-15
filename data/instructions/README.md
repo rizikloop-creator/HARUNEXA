@@ -32,3 +32,9 @@ Cada linha deve ser um objeto JSON com estes campos:
 ```
 
 O exemplo acima é somente um modelo e **não é dado de treinamento**. A data `PENDING` não passa pelo validador. Só preencher revisor/data e mudar os dois status para `approved` após a revisão real e documentada.
+
+## Fila inicial de revisão pt-BR
+
+`ptbr_sft_review_queue.jsonl` contém 12 rascunhos assistidos por IA, preparados apenas para orientar a revisão. Cada linha está explicitamente marcada com `authoring_status=ai_assisted_draft`, `rights_status=pending`, `review_status=pending`, `reviewer=PENDING_HUMAN_REVIEW` e `reviewed_at=PENDING`.
+
+**Não é um dataset autorizado e não pode ser usado no SFT.** Uma pessoa integrante do projeto deve reescrever ou verificar cada resposta, confirmar autoria/direitos, corrigir eventuais erros, registrar sua própria revisão e só então preencher os campos de aprovação. A fila existe para revisão, não para contornar a política de dados autorais.
