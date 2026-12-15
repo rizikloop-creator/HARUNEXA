@@ -52,7 +52,7 @@ export function getEngineStatus() {
 }
 export async function checkEngine() {
   if (!apiBaseUrl()) {
-    Object.assign(state, { ready: false, reason: "api-not-configured" });
+    Object.assign(state, { ready: false, generation_enabled: false, experimental: true, reason: "api-not-configured" });
     return getEngineStatus();
   }
   try {
