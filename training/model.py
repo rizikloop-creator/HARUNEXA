@@ -310,13 +310,18 @@ class HarunexaGPT(nn.Module):
                 if (next_token == 0).all():
                     break
 
-                if use_cache:
-                    # Only the new token goes through the model (KV-cache).
+                if use_cache and tokens.shape[1] <= self.config.block_size:
+                    # Incremental decode while the complete sequence fits in the window.
                     logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
                 else:
-                    # Reference path: recompute the whole visible context every step.
+                    # Sliding-window rebuild: reset RoPE positions and cache when the
+                    # visible context would exceed block_size. This also serves as
+                    # the reference path when use_cache=False.
                     context = tokens[:, -self.config.block_size :]
-                    logits, _, _ = self(context)
+                    if use_cache:
+                        logits, _, kv_caches = self(context)
+                    else:
+                        logits, _, _ = self(context)
 
         finally:
             self.train(was_training)
