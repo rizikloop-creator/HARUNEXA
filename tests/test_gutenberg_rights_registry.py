@@ -36,6 +36,7 @@ class GutenbergRightsRegistryTests(unittest.TestCase):
             self.assertEqual(row["reviewed_at"], "2026-12-15")
             self.assertTrue(row["license_evidence_url"].startswith("https://www.planalto.gov.br/"))
             self.assertGreaterEqual(len(row["rights_note"]), 40)
+            self.assertIn("https://www.gutenberg.org/policy/license", row["rights_note"])
 
 
 if __name__ == "__main__":
