@@ -8,6 +8,7 @@ from training.serve import (
     HarunexaEngine,
     InvalidRequestError,
     format_prompt,
+    build_prompt_tokens,
     load_engine,
     validate_generation_options,
     validate_messages,
@@ -55,17 +56,36 @@ class ModelServiceTests(unittest.TestCase):
 
     def test_validates_generation_bounds(self):
         self.assertEqual(
-            validate_generation_options({"max_new_tokens": 10, "temperature": 0.7, "top_k": 20}),
-            {"max_new_tokens": 10, "temperature": 0.7, "top_k": 20},
+            validate_generation_options({"max_new_tokens": 10, "temperature": 0.7, "top_k": 20, "top_p": 0.9, "repetition_penalty": 1.1}),
+            {"max_new_tokens": 10, "temperature": 0.7, "top_k": 20, "top_p": 0.9, "repetition_penalty": 1.1},
         )
         with self.assertRaises(InvalidRequestError):
             validate_generation_options({"max_new_tokens": 999})
+        with self.assertRaises(InvalidRequestError):
+            validate_generation_options({"top_p": 1.1})
+        with self.assertRaises(InvalidRequestError):
+            validate_generation_options({"repetition_penalty": 0.9})
 
     def test_prompt_format_preserves_latest_user_message(self):
         prompt = format_prompt([{"role": "user", "content": "Explique a memória"}])
         self.assertIn("Você é HARUNEXA", prompt)
         self.assertIn("USUÁRIO:", prompt)
         self.assertTrue(prompt.endswith("HARUNEXA:"))
+
+    def test_prompt_budget_preserves_system_and_latest_user_turn(self):
+        encode = lambda value: [byte + 1 for byte in value.encode("utf-8")]
+        decode = lambda values: bytes(token - 1 for token in values).decode("utf-8", errors="replace")
+        messages = [
+            {"role": "system", "content": "Regras: seja honesto. Fonte recuperada: [FONTE:abc]"},
+            {"role": "user", "content": "pergunta antiga " * 20},
+            {"role": "assistant", "content": "resposta antiga " * 20},
+            {"role": "user", "content": "Qual é a última decisão?"},
+        ]
+        prompt = build_prompt_tokens(messages, encode, 128)
+        decoded = decode(prompt)
+        self.assertLessEqual(len(prompt), 128)
+        self.assertIn("INSTRUÇÕES:", decoded)
+        self.assertIn("Qual é a última decisão?", decoded)
 
     def test_engine_calls_model_and_returns_only_generated_tokens(self):
         model = FakeModel()
@@ -78,6 +98,8 @@ class ModelServiceTests(unittest.TestCase):
         self.assertEqual(result["model_id"], "unit-test")
         self.assertEqual(result["checkpoint_step"], 3)
         self.assertEqual(model.received["max_new_tokens"], 3)
+        self.assertEqual(model.received["top_p"], 0.95)
+        self.assertEqual(model.received["repetition_penalty"], 1.08)
         self.assertFalse(model.training)
 
     def test_checkpoint_hash_mismatch_is_rejected_before_loading(self):

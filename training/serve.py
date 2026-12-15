@@ -83,6 +83,8 @@ def validate_generation_options(options: Any) -> dict[str, Any]:
         max_new_tokens = int(options.get("max_new_tokens", 72))
         temperature = float(options.get("temperature", 0.8))
         top_k = int(options.get("top_k", 50))
+        top_p = float(options.get("top_p", 0.95))
+        repetition_penalty = float(options.get("repetition_penalty", 1.08))
     except (TypeError, ValueError) as exc:
         raise InvalidRequestError("generation options have invalid types") from exc
     if not 1 <= max_new_tokens <= MAX_NEW_TOKENS:
@@ -91,7 +93,58 @@ def validate_generation_options(options: Any) -> dict[str, Any]:
         raise InvalidRequestError("temperature must be between 0.1 and 1.5")
     if not 1 <= top_k <= 256:
         raise InvalidRequestError("top_k must be between 1 and 256")
-    return {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_k": top_k}
+    if not 0.1 <= top_p <= 1.0:
+        raise InvalidRequestError("top_p must be between 0.1 and 1.0")
+    if not 1.0 <= repetition_penalty <= 1.5:
+        raise InvalidRequestError("repetition_penalty must be between 1.0 and 1.5")
+    return {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_k": top_k,
+            "top_p": top_p, "repetition_penalty": repetition_penalty}
+
+
+def _fit_token_ids(token_ids: list[int], limit: int, preserve_edges: bool = False) -> list[int]:
+    if limit <= 0:
+        return []
+    if len(token_ids) <= limit:
+        return token_ids
+    if not preserve_edges or limit < 4:
+        return token_ids[-limit:]
+    head = max(1, limit // 3)
+    return token_ids[:head] + token_ids[-(limit - head):]
+
+
+def build_prompt_tokens(
+    messages: list[dict[str, str]], encode, max_tokens: int
+) -> list[int]:
+    """Fit a prompt while preserving system guidance and the latest user turn."""
+    if max_tokens < 16:
+        raise ValueError("context window must contain at least 16 tokens")
+    system = next((row["content"] for row in messages if row["role"] == "system"), "")
+    user_rows = [row for row in messages if row["role"] == "user"]
+    if not user_rows:
+        raise InvalidRequestError("at least one user message is required")
+    latest_user = user_rows[-1]["content"]
+    prefix = encode("INSTRUÇÕES:\n")
+    suffix = encode("\n\nHARUNEXA:")
+    budget = max_tokens - len(prefix) - len(suffix)
+    if budget < 8:
+        raise ValueError("context window is too small for prompt markers")
+    system_budget = max(4, budget // 4)
+    user_budget = max(4, budget // 2)
+    history_budget = max(0, budget - system_budget - user_budget)
+    system_ids = _fit_token_ids(encode(system), system_budget, preserve_edges=True)
+    user_ids = _fit_token_ids(encode("USUÁRIO:\n" + latest_user), user_budget)
+    history_ids: list[int] = []
+    if history_budget:
+        previous = [row for row in messages if row["role"] in {"user", "assistant"}]
+        previous = previous[:-1]
+        history_text = "\n".join(
+            ("USUÁRIO:" if row["role"] == "user" else "HARUNEXA:") + "\n" + row["content"]
+            for row in previous[-4:]
+        )
+        if history_text:
+            history_ids = _fit_token_ids(encode(history_text), history_budget)
+    result = prefix + system_ids + history_ids + user_ids + suffix
+    return result[-max_tokens:]
 
 
 def format_prompt(messages: list[dict[str, str]]) -> str:
@@ -162,11 +215,9 @@ class HarunexaEngine:
     def generate(self, messages: Any, options: Any = None) -> dict[str, Any]:
         turns = validate_messages(messages)
         settings = validate_generation_options(options)
-        prompt_ids = self.encode(format_prompt(turns))
+        prompt_ids = build_prompt_tokens(turns, self.encode, self.config.block_size)
         if not prompt_ids:
             raise InvalidRequestError("the encoded prompt is empty")
-        # The model has a fixed context window. Retain the most recent context.
-        prompt_ids = prompt_ids[-self.config.block_size:]
         input_tokens = torch.tensor([prompt_ids], dtype=torch.long, device=self.device)
         started = time.perf_counter()
         with self._lock, torch.inference_mode():
@@ -178,6 +229,8 @@ class HarunexaEngine:
                     max_new_tokens=settings["max_new_tokens"],
                     temperature=settings["temperature"],
                     top_k=min(settings["top_k"], self.config.vocab_size),
+                    top_p=settings["top_p"],
+                    repetition_penalty=settings["repetition_penalty"],
                 )
             finally:
                 self.model.train(was_training)
