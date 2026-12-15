@@ -1,0 +1,129 @@
+name: HARUNEXA synthetic scale BPE (larger model)
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Training steps
+        required: false
+        default: "1200"
+        type: string
+      block_size:
+        description: Context length
+        required: false
+        default: "384"
+        type: string
+      layers:
+        description: Layers
+        required: false
+        default: "6"
+        type: string
+      width:
+        description: Width (n_embd)
+        required: false
+        default: "192"
+        type: string
+      heads:
+        description: Heads
+        required: false
+        default: "6"
+        type: string
+      vocab_size:
+        description: BPE vocab size
+        required: false
+        default: "2048"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  scale-bpe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+      - name: Build synthetic corpus
+        run: python training/build_synthetic_smoke_corpus.py --output data/synthetic_smoke
+      - name: Train larger BPE model
+        run: |
+          STEPS="${{ inputs.steps || '1200' }}"
+          BLOCK="${{ inputs.block_size || '384' }}"
+          LAYERS="${{ inputs.layers || '6' }}"
+          WIDTH="${{ inputs.width || '192' }}"
+          HEADS="${{ inputs.heads || '6' }}"
+          VOCAB="${{ inputs.vocab_size || '2048' }}"
+          echo "STEPS=$STEPS" >> "$GITHUB_ENV"
+          echo "BLOCK=$BLOCK" >> "$GITHUB_ENV"
+          echo "LAYERS=$LAYERS" >> "$GITHUB_ENV"
+          echo "WIDTH=$WIDTH" >> "$GITHUB_ENV"
+          echo "HEADS=$HEADS" >> "$GITHUB_ENV"
+          echo "VOCAB=$VOCAB" >> "$GITHUB_ENV"
+          python -m training.train \
+            --train data/synthetic_smoke/train.jsonl \
+            --valid data/synthetic_smoke/validation.jsonl \
+            --manifest data/synthetic_smoke/manifest.json \
+            --test data/synthetic_smoke/test.jsonl \
+            --output outputs/harunexa-synthetic-scale-bpe.pt \
+            --steps "$STEPS" \
+            --batch-size 2 \
+            --block-size "$BLOCK" \
+            --layers "$LAYERS" \
+            --heads "$HEADS" \
+            --width "$WIDTH" \
+            --dropout 0.1 \
+            --learning-rate 0.00025 \
+            --eval-interval 100 \
+            --eval-batches 6 \
+            --seed 42 \
+            --device cpu \
+            --tokenizer bpe \
+            --tokenizer-vocab-size "$VOCAB" \
+            --tokenizer-min-frequency 2
+      - name: Write scale provenance
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          ckpt = Path("outputs/harunexa-synthetic-scale-bpe.pt")
+          report = {
+            "kind": "synthetic-scale-bpe",
+            "steps": int(os.environ.get("STEPS", "1200")),
+            "block_size": int(os.environ.get("BLOCK", "384")),
+            "layers": int(os.environ.get("LAYERS", "6")),
+            "width": int(os.environ.get("WIDTH", "192")),
+            "heads": int(os.environ.get("HEADS", "6")),
+            "bpe_vocab": int(os.environ.get("VOCAB", "2048")),
+            "sha256": hashlib.sha256(ckpt.read_bytes()).hexdigest() if ckpt.exists() else None,
+            "bytes": ckpt.stat().st_size if ckpt.exists() else 0,
+            "limitations": [
+              "synthetic internal corpus only",
+              "not conversational",
+              "KV-cache provides context memory during generation",
+              "local library is a separate retrieval layer"
+            ]
+          }
+          Path("outputs/synthetic-scale-bpe-provenance.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Upload scale BPE checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-synthetic-scale-bpe
+          path: |
+            outputs/harunexa-synthetic-scale-bpe.pt
+            outputs/harunexa-synthetic-scale-bpe.tokenizer.json
+            outputs/harunexa-synthetic-scale-bpe.metrics.jsonl
+            outputs/synthetic-scale-bpe-provenance.json
+          if-no-files-found: error
+          retention-days: 14
