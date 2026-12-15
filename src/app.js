@@ -3,6 +3,7 @@ import {
 } from "./core/engine.js";
 import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
+import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
 
 const $ = selector => document.querySelector(selector);
@@ -10,6 +11,7 @@ const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
 const welcome = $("#welcome"), send = $("#send");
 const memory = new MemoryStore();
 const planner = new TaskPlanner();
+const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
