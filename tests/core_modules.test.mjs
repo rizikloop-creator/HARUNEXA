@@ -78,9 +78,10 @@ test("memory ranks relevant memories and ignores unrelated entries", () => {
 
 test("knowledge retrieval accepts only approved records with provenance", () => {
   const store = new KnowledgeStore(makeStorage());
-  assert.throws(() => store.add({ title: "Rascunho", content: "texto", source: "arquivo", status: "hold" }), /approved/);
+  assert.throws(() => store.add({ title: "Rascunho", content: "texto", source: "arquivo", status: "hold", license: "CC0", rightsReviewedAt: "2026-12-14" }), /approved/);
+  assert.throws(() => store.add({ title: "Sem revisão", content: "texto", source: "arquivo", status: "approved" }), /verified license/);
   assert.throws(() => store.add({ title: "Fonte", content: "texto", source: "site", status: "approved", url: "http://example.org" }), /HTTPS/);
-  store.add({ id: "doc-1", title: "Guia de tokenização", content: "A tokenização em bytes preserva fallback UTF-8.", source: "Manual revisado", url: "https://example.org/guia", license: "CC0", status: "approved" });
+  store.add({ id: "doc-1", title: "Guia de tokenização", content: "A tokenização em bytes preserva fallback UTF-8.", source: "Manual revisado", url: "https://example.org/guia", license: "CC0", rightsReviewedAt: "2026-12-14T12:00:00Z", status: "approved" });
   const results = store.search("tokenização bytes");
   assert.equal(results[0].id, "doc-1");
   assert.match(results[0].excerpt, /fallback UTF-8/);
@@ -90,7 +91,7 @@ test("knowledge retrieval accepts only approved records with provenance", () => 
 
 test("orchestrator includes approved source IDs and bounds conversation context", () => {
   const knowledge = new KnowledgeStore(makeStorage());
-  knowledge.add({ id: "ref-a", title: "Atenção causal", content: "A atenção causal impede olhar tokens futuros.", source: "Nota técnica revisada", status: "approved" });
+  knowledge.add({ id: "ref-a", title: "Atenção causal", content: "A atenção causal impede olhar tokens futuros.", source: "Nota técnica revisada", license: "CC-BY-4.0", rightsReviewedAt: "2026-12-14T12:00:00Z", status: "approved" });
   const history = [
     { role: "user", content: "mensagem antiga ".repeat(600) },
     { role: "assistant", content: "resposta antiga" },
