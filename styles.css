@@ -9,7 +9,7 @@ html,body{min-height:100%;overscroll-behavior-y:contain}
 body{min-height:100svh}
 .app{min-height:100svh}
 .main{height:100svh;height:100dvh;min-height:0}
-#messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 0 20px;scroll-behavior:smooth}
+#messages{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:12px 0 20px;scroll-behavior:auto}
 #chat{flex:none;margin-top:10px;margin-bottom:0}
 #prompt{min-height:54px;max-height:34svh;resize:none}
 .conversation-heading{margin:24px 7px 8px;color:#798399;font-size:10px;letter-spacing:1px}
