@@ -83,6 +83,8 @@ def validate_generation_options(options: Any) -> dict[str, Any]:
         max_new_tokens = int(options.get("max_new_tokens", 72))
         temperature = float(options.get("temperature", 0.8))
         top_k = int(options.get("top_k", 50))
+        top_p = float(options.get("top_p", 0.95))
+        repetition_penalty = float(options.get("repetition_penalty", 1.08))
     except (TypeError, ValueError) as exc:
         raise InvalidRequestError("generation options have invalid types") from exc
     if not 1 <= max_new_tokens <= MAX_NEW_TOKENS:
@@ -91,7 +93,12 @@ def validate_generation_options(options: Any) -> dict[str, Any]:
         raise InvalidRequestError("temperature must be between 0.1 and 1.5")
     if not 1 <= top_k <= 256:
         raise InvalidRequestError("top_k must be between 1 and 256")
-    return {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_k": top_k}
+    if not 0.1 <= top_p <= 1.0:
+        raise InvalidRequestError("top_p must be between 0.1 and 1.0")
+    if not 1.0 <= repetition_penalty <= 1.5:
+        raise InvalidRequestError("repetition_penalty must be between 1.0 and 1.5")
+    return {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_k": top_k,
+            "top_p": top_p, "repetition_penalty": repetition_penalty}
 
 
 def format_prompt(messages: list[dict[str, str]]) -> str:
@@ -178,6 +185,8 @@ class HarunexaEngine:
                     max_new_tokens=settings["max_new_tokens"],
                     temperature=settings["temperature"],
                     top_k=min(settings["top_k"], self.config.vocab_size),
+                    top_p=settings["top_p"],
+                    repetition_penalty=settings["repetition_penalty"],
                 )
             finally:
                 self.model.train(was_training)
