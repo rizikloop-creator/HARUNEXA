@@ -70,7 +70,7 @@ jobs:
 
       - name: Run automated lossless-window tests
         run: |
-          python -m unittest tests.test_sft -v
+          python -m unittest discover -s tests -p 'test_sft.py' -v
 
       - name: Prepare group-isolated split and run SFT preflight (no optimizer/no training)
         run: |
