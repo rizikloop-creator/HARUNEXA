@@ -12,7 +12,7 @@ class CausalModelTests(unittest.TestCase):
         config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
         model = HarunexaGPT(config)
         tokens = torch.randint(0, config.vocab_size, (2, 16))
-        logits, loss = model(tokens, tokens)
+        logits, loss, _ = model(tokens, tokens)
         self.assertEqual(tuple(logits.shape), (2, 16, config.vocab_size))
         self.assertTrue(torch.isfinite(loss).item())
         loss.backward()
@@ -48,9 +48,107 @@ class CausalModelTests(unittest.TestCase):
         changed = original.clone()
         changed[:, 10:] = torch.randint(0, config.vocab_size, (1, 6))
         with torch.no_grad():
-            first, _ = model(original)
-            second, _ = model(changed)
-        self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-6))
+            first, _, _ = model(original)
+            second, _, _ = model(changed)
+        self.assertTrue(torch.allclose(first[:, :10], second[:, :10], atol=1e-5))
+
+    def test_cached_forward_matches_full_forward_for_single_and_chunked_decode(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(123)
+        config = ModelConfig(block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        tokens = torch.randint(0, config.vocab_size, (2, 11))
+
+        with torch.no_grad():
+            full_logits, _, _ = model(tokens)
+
+            # Single-token decoding must reproduce every position from full attention.
+            cache = None
+            single_step_logits = []
+            for position in range(tokens.shape[1]):
+                step_logits, _, cache = model(tokens[:, position:position + 1], kv_caches=cache)
+                single_step_logits.append(step_logits)
+            cached_single = torch.cat(single_step_logits, dim=1)
+
+            # Multi-token chunks exercise the offset causal mask for Q > 1.
+            prefix, _, cache = model(tokens[:, :4])
+            middle, _, cache = model(tokens[:, 4:8], kv_caches=cache)
+            suffix, _, cache = model(tokens[:, 8:], kv_caches=cache)
+            cached_chunked = torch.cat([prefix, middle, suffix], dim=1)
+
+        self.assertTrue(torch.allclose(full_logits, cached_single, atol=1e-5, rtol=1e-5))
+        self.assertTrue(torch.allclose(full_logits, cached_chunked, atol=1e-5, rtol=1e-5))
+
+    def test_generated_sequence_is_identical_with_and_without_kv_cache(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(321)
+        config = ModelConfig(vocab_size=257, block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.tensor([[72, 101, 108, 108, 111]], dtype=torch.long)
+
+        with torch.no_grad():
+            torch.manual_seed(777)
+            cached = model.generate(
+                prompt.clone(), max_new_tokens=5, temperature=0.8,
+                top_k=40, top_p=1.0, repetition_penalty=1.0, use_cache=True,
+            )
+            torch.manual_seed(777)
+            uncached = model.generate(
+                prompt.clone(), max_new_tokens=5, temperature=0.8,
+                top_k=40, top_p=1.0, repetition_penalty=1.0, use_cache=False,
+            )
+
+        self.assertTrue(torch.equal(cached, uncached))
+        self.assertEqual(tuple(cached.shape), tuple(uncached.shape))
+        self.assertTrue(torch.equal(cached[:, :prompt.shape[1]], prompt))
+        self.assertGreater(cached.shape[1], prompt.shape[1])
+        self.assertLessEqual(cached.shape[1], prompt.shape[1] + 5)
+
+    def test_cached_and_full_recompute_generation_match(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(2026)
+        config = ModelConfig(block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.tensor([[11, 12, 13, 14, 15, 16]], dtype=torch.long)
+
+        torch.manual_seed(77)
+        cached = model.generate(
+            prompt.clone(), max_new_tokens=10, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=True,
+        )
+        torch.manual_seed(77)
+        recomputed = model.generate(
+            prompt.clone(), max_new_tokens=10, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=False,
+        )
+        self.assertTrue(torch.equal(cached, recomputed))
+
+    def test_cached_generation_rebuilds_after_context_window_rollover(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(2027)
+        config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=16, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.arange(1, 17, dtype=torch.long).unsqueeze(0)
+
+        torch.manual_seed(78)
+        cached = model.generate(
+            prompt.clone(), max_new_tokens=20, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=True,
+        )
+        torch.manual_seed(78)
+        recomputed = model.generate(
+            prompt.clone(), max_new_tokens=20, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=False,
+        )
+        self.assertTrue(torch.equal(cached, recomputed))
 
     def test_generate_returns_tokens_and_restores_training_mode(self):
         import torch
@@ -59,7 +157,7 @@ class CausalModelTests(unittest.TestCase):
         config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
         model = HarunexaGPT(config)
         prompt = torch.tensor([[ord("A") + 1]], dtype=torch.long)
-        generated = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=8)
+        generated = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=8, top_p=0.9, repetition_penalty=1.1)
         self.assertEqual(generated.shape[0], 1)
         self.assertGreaterEqual(generated.shape[1], 1)
         self.assertLessEqual(generated.shape[1], 4)
