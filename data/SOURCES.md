@@ -250,3 +250,26 @@ Referências consultadas:
 Referências:
 - Cartão e método de curadoria: https://huggingface.co/datasets/PleIAs/Portuguese-PD
 - Arquivos publicados: https://huggingface.co/datasets/PleIAs/Portuguese-PD/tree/main
+
+
+## Novas fontes — catálogo científico CC0 e grafo estruturado (15/12/2026)
+
+### OpenAlex — índice metadata-only de pesquisa
+
+A documentação oficial declara todos os metadados OpenAlex sob CC0 e permite reutilização comercial. O índice HARUNEXA guarda somente campos bibliográficos, autoria/afiliações públicas, tópicos, URLs e licenças por localização; não inclui abstract, PDF nem texto integral. PDFs e artigos mantêm os direitos originais, e a licença pode diferir entre cópias/localizações.
+
+- Dados e reutilização CC0: https://help.openalex.org/access/pricing/
+- Vocabulário de licenças por localização: https://help.openalex.org/data/licenses/
+- Direitos de PDFs/texto integral: https://help.openalex.org/access/fulltext/
+- API: https://help.openalex.org/api/
+
+O script `scripts/download_openalex_metadata.py` baixa um recorte limitado de até 100 trabalhos em língua portuguesa com afiliação brasileira para descoberta. O workflow `.github/workflows/openalex-catalog.yml` gera um artefato com JSONL e manifesto/hash. **Estado: metadata-only; não autorizado para RAG do texto do artigo, embeddings, tokenizer fitting, pretraining ou SFT.** A licença dos metadados não substitui a licença da obra.
+
+### Wikidata — conhecimento estruturado CC0
+
+A política oficial informa que os dados estruturados do Wikidata são CC0. Isso permite criar um grafo de entidades/relações (pessoas, lugares, datas, instituições, conceitos) preservando referências, qualificadores e IDs. A licença não se estende automaticamente ao texto dos artigos da Wikipédia/Wikisource ou a outras páginas Wikimedia.
+
+- Licenciamento: https://www.wikidata.org/wiki/Wikidata:Licensing
+- Acesso e boas práticas: https://www.wikidata.org/wiki/Wikidata:Data_access/pt-br
+
+**Estado: candidato prioritário para grafo estruturado e RAG factual**, após definir esquema, capturar referências e criar testes de desambiguação. Não fundir conteúdo textual CC BY-SA/GFDL com dados CC0.
