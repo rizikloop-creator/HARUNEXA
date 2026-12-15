@@ -172,6 +172,7 @@ class HarunexaEngine:
         checkpoint_step: int,
         model_id: str,
         device: torch.device,
+        sft_steps: int = 0,
     ):
         self.model = model
         self.tokenizer = tokenizer
@@ -180,6 +181,7 @@ class HarunexaEngine:
         self.checkpoint_step = checkpoint_step
         self.model_id = model_id
         self.device = device
+        self.sft_steps = int(sft_steps)
         self._lock = threading.RLock()
 
     def health(self) -> dict[str, Any]:
@@ -188,6 +190,7 @@ class HarunexaEngine:
             "provider": "own-model",
             "model_id": self.model_id,
             "checkpoint_step": self.checkpoint_step,
+            "sft_steps": self.sft_steps,
             "checkpoint_sha256": self.checkpoint_sha256,
             "tokenizer_type": "utf8-byte" if self.tokenizer is None else "fast-byte-bpe",
             "vocab_size": self.config.vocab_size,
@@ -283,7 +286,10 @@ def load_engine(
     step = checkpoint.get("step")
     if not isinstance(step, int) or step < 1:
         raise EngineConfigurationError("checkpoint does not contain a valid training step")
+    sft_steps = int(checkpoint.get("sft_steps", 0))
     model_id = f"harunexa-gpt-bpe{config.vocab_size}-ctx{config.block_size}-step{step}"
+    if sft_steps:
+        model_id += f"-sft{sft_steps}"
     return HarunexaEngine(
         model,
         tokenizer,
@@ -292,6 +298,7 @@ def load_engine(
         checkpoint_step=step,
         model_id=model_id,
         device=device,
+        sft_steps=sft_steps,
     )
 
 
