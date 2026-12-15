@@ -40,10 +40,11 @@ def encode_bounded_prompt(
     *,
     byte_level: bool = False,
 ) -> list[int]:
-    """Encode the canonical chat prompt and trim it consistently for training/inference.
+    """Encode the canonical chat prompt, prioritizing the latest user turn.
 
-    The truncation preserves an instruction prefix and the most recent conversation
-    tail. Byte-level prompts are clipped only on Unicode code-point boundaries.
+    When context is short, the current user message and open assistant suffix are
+    preserved first. The earlier system/history prefix is shortened before the
+    latest request. Byte-level trimming operates on Unicode characters.
     """
     if max_tokens < 1:
         raise ValueError("max_tokens must be positive")
@@ -52,43 +53,67 @@ def encode_bounded_prompt(
     if len(token_ids) <= max_tokens:
         return token_ids
 
-    marker = "\n[contexto anterior omitido]\n"
-    marker_ids = encode(marker)
-    remaining = max_tokens - len(marker_ids)
-    if remaining < 2:
-        if byte_level:
-            tail = serialized
-            while tail and len(encode(tail)) > max_tokens:
-                tail = tail[1:]
-            return encode(tail)
+    user_marker = "USUÁRIO:\\n"
+    assistant_suffix = "\\n\\nHARUNEXA:"
+    user_start = serialized.rfind(user_marker)
+    if user_start < 0:
+        # Defensive fallback for a future prompt format without a user label.
         return token_ids[-max_tokens:]
 
-    head_budget = max(1, remaining // 3)
-    tail_budget = remaining - head_budget
+    prefix = serialized[:user_start].rstrip()
+    user_body = serialized[user_start + len(user_marker):]
+    if user_body.endswith(assistant_suffix):
+        user_body = user_body[:-len(assistant_suffix)]
 
-    if byte_level:
-        head_text = serialized
-        while head_text and len(encode(head_text)) > head_budget:
-            head_text = head_text[:-1]
-        tail_text = serialized
-        while tail_text and len(encode(tail_text)) > tail_budget:
-            tail_text = tail_text[1:]
-        result = encode(head_text + marker + tail_text)
-        while len(result) > max_tokens and (head_text or tail_text):
-            if len(head_text) > len(tail_text):
-                head_text = head_text[:-1]
+    def fit_prefix(value: str, budget: int) -> str:
+        if budget <= 0:
+            return ""
+        if len(encode(value)) <= budget:
+            return value
+        low, high = 0, len(value)
+        while low < high:
+            middle = (low + high + 1) // 2
+            if len(encode(value[:middle])) <= budget:
+                low = middle
             else:
-                tail_text = tail_text[1:]
-            result = encode(head_text + marker + tail_text)
-        return result
+                high = middle - 1
+        candidate = value[:low]
+        while candidate and len(encode(candidate)) > budget:
+            candidate = candidate[:-1]
+        return candidate
 
-    head = token_ids[:head_budget]
-    tail = token_ids[-tail_budget:]
-    result = head + marker_ids + tail
-    while len(result) > max_tokens:
-        if len(head) > len(tail):
-            head = head[:-1]
-        else:
-            tail = tail[1:]
-        result = head + marker_ids + tail
+    # Keep as much of the latest user message as the context allows.
+    fixed_tail = user_marker + assistant_suffix
+    fixed_cost = len(encode(fixed_tail))
+    if fixed_cost >= max_tokens:
+        raise ValueError("context window is too short for the user and assistant role markers")
+    body_budget = max_tokens - fixed_cost
+    fitted_body = fit_prefix(user_body, body_budget)
+    tail = user_marker + fitted_body + assistant_suffix
+
+    # Add a compact omission marker only when the latest user turn still fits.
+    marker = "\\n[contexto anterior omitido]\\n" if prefix else ""
+    marker_cost = len(encode(marker)) if marker else 0
+    while marker and len(encode(tail)) + marker_cost > max_tokens:
+        marker = ""
+        marker_cost = 0
+
+    prefix_budget = max_tokens - len(encode(tail)) - marker_cost
+    fitted_prefix = fit_prefix(prefix, prefix_budget)
+    result_text = fitted_prefix + marker + tail
+    result = encode(result_text)
+
+    # Token merges at concatenation boundaries can change the count slightly.
+    # Trim only earlier context first; if needed, trim the end of the user text.
+    while len(result) > max_tokens and fitted_prefix:
+        fitted_prefix = fitted_prefix[:-1]
+        result_text = fitted_prefix + marker + tail
+        result = encode(result_text)
+    while len(result) > max_tokens and fitted_body:
+        fitted_body = fitted_body[:-1]
+        tail = user_marker + fitted_body + assistant_suffix
+        result_text = fitted_prefix + marker + tail
+        result = encode(result_text)
+    if len(result) > max_tokens:
+        raise ValueError("could not fit the latest user turn into the context window")
     return result
