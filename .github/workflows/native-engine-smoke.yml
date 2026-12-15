@@ -42,7 +42,7 @@ jobs:
         with:
           name: harunexa-synthetic-smoke-training
           repository: ${{ github.repository }}
-          run-id: 49451942934
+          run-id: 49458313682
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: models
 
@@ -50,7 +50,7 @@ jobs:
         run: |
           python -m training.smoke_checkpoint \
             --checkpoint models/outputs/harunexa-synthetic-smoke.pt \
-            --expected-sha256 29c5807a2fab4ca8137e259480b240207bc05f4bbb85cb485ad26dfaa9faa59b \
+            --expected-sha256 762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42 \
             --output outputs/harunexa-native-engine-smoke.json \
             --device cpu \
             --max-new-tokens 24
