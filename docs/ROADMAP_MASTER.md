@@ -165,3 +165,14 @@ Documentos operacionais:
 Os checkpoints BPE-1024/15k e BPE-2048/15k foram baixados e seus hashes conferidos. Ambos carregam estritamente na arquitetura legada LayerNorm + posição aprendida, e ambos têm tokenizer fast-byte-bpe pareado. O byte/token round-trip para caracteres acentuados passou. Isso não valida a qualidade de linguagem nem os direitos do corpus.
 
 O benchmark multi-turno anterior tinha um defeito: chamava o endpoint interno de geração através do gate público, que bloqueava todos os checkpoints ainda não aprovados. Portanto, `successful_generations=0` e `generation_errors=6` nesses relatórios não são resultados linguísticos e não podem ser citados como pontuação de qualidade. O avaliador offline foi separado: pode gerar amostras não aprovadas com opt-in explícito, enquanto a API HTTP e o site seguem bloqueados. Repetir o benchmark e revisar as amostras reais antes de escolher um modelo.
+
+
+## Resultado de avaliação e expansão de biblioteca — 15/12/2026
+
+- **BPE-1024/15k e BPE-2048/15k:** hashes dos pesos e tokenizadores confirmados; ambos carregam estritamente na arquitetura histórica LayerNorm + embeddings posicionais; round-trip de acentos passou. A avaliação offline corrigida gerou 6/6 saídas em cada modelo. Os dois falharam qualitativamente nas seis tarefas (contexto, matemática, instrução, raciocínio, honestidade e resumo); nenhum é elegível para SFT conversacional.
+- **Avaliador offline:** separado do bloqueio de produção. O endpoint público continua fail-closed; somente o runner offline tem opt-in explícito para gerar amostras experimentais.
+- **OpenAlex:** índice de 50 metadados de artigos em português com afiliação brasileira, CC0 para os metadados; não baixou abstracts/PDF/texto. 241 localizações com licença ausente, other-oa ou licenças CC variadas; nenhuma CC0/domínio público no recorte. Artefato para descoberta, não corpus.
+- **Wikidata:** grafo estruturado CC0 de 28 entidades com 5.392 afirmações e referências; dois termos ambíguos ficam em revisão. Não inclui artigos da Wikipédia nem texto integral.
+- **CI e Pages:** CI passou no run 49479762927; workflow de metadados Wikidata passou em 49479762930; Pages publicado no run 49479762851. Os documentos finais de aquisição e avaliação estão em docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md e docs/GENERATION_GARBLED_OUTPUT_AUDIT_2026-12-15.md.
+
+**Decisão:** nenhum checkpoint histórico vai para o serviço público ou SFT; ambos permanecem preservados. A prioridade agora é formar texto pt-BR e instruções originais/autorizadas em escala maior e rever individualmente qualquer fonte externa antes de usar. Crescer a biblioteca continua prioridade permanente; não aumentar os passos de treino sem resolver os dados e a qualidade.
