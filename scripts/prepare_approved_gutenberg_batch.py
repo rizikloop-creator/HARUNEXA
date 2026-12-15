@@ -29,7 +29,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download_text(ebook_id: str) -> tuple[str, str]:
+def download_text(ebook_id: str) -> tuple[str, str, bytes]:
     urls = (
         f"https://www.gutenberg.org/cache/epub/{ebook_id}/pg{ebook_id}.txt",
         f"https://www.gutenberg.org/ebooks/{ebook_id}.txt.utf-8",
@@ -46,7 +46,7 @@ def download_text(ebook_id: str) -> tuple[str, str]:
                     raise ValueError("download exceeds 25 MiB limit")
                 if len(payload) < 1024:
                     raise ValueError("download is unexpectedly small")
-            return payload.decode("utf-8-sig", errors="strict"), url
+            return payload.decode("utf-8-sig", errors="strict"), url, payload
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, UnicodeDecodeError, ValueError) as exc:
             failures.append(f"{url}: {exc}")
     raise RuntimeError("could not download a valid UTF-8 Project Gutenberg text: " + " | ".join(failures))
@@ -122,7 +122,7 @@ def prepare(args: argparse.Namespace) -> dict:
         if rights["decision"] != "approve" or rights["license"] != "Public-Domain":
             raise PermissionError(f"{document_id}: document is not individually approved as Public-Domain")
 
-        raw, raw_url = download_text(ebook_id)
+        raw, raw_url, raw_payload = download_text(ebook_id)
         header = verify_header(raw, ebook_id=ebook_id, author=work["author"])
         cleaned = strip_platform(raw)
         clean_bytes = cleaned.encode("utf-8")
@@ -164,7 +164,7 @@ def prepare(args: argparse.Namespace) -> dict:
             "language": header["language"],
             "split": split,
             "raw_text_url": raw_url,
-            "raw_text_sha256": sha256_bytes(raw.encode("utf-8")),
+            "raw_text_sha256": sha256_bytes(raw_payload),
             "clean_sha256": clean_sha,
             "characters": len(cleaned),
             "previous_window_count": int(work["windows"]),
@@ -173,6 +173,7 @@ def prepare(args: argparse.Namespace) -> dict:
             "prepared_jsonl_sha256": sha256_bytes(per_work_payload),
             "word_sequence_preserved": True,
             "rights_registry_filename": rights["filename"],
+            "platform_license_policy_url": work["license_evidence_url"],
         })
 
     if len(split_books["train"]) != 10 or len(split_books["validation"]) != 1 or len(split_books["test"]) != 1:
