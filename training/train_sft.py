@@ -23,7 +23,8 @@ import torch.nn.functional as F
 
 from training.chat_format import format_prompt
 from training.data import BYTE_OFFSET, EOS_ID
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
 from training.tokenizer import load_tokenizer
 
 IGNORE_INDEX = -100
@@ -200,14 +201,14 @@ def collate_examples(examples: list[dict[str, list[int]]], device: torch.device)
 
 
 @torch.no_grad()
-def evaluate(model: HarunexaGPT, examples: list[dict[str, list[int]]], batch_size: int, device: torch.device) -> float:
+def evaluate(model: torch.nn.Module, examples: list[dict[str, list[int]]], batch_size: int, device: torch.device) -> float:
     was_training = model.training
     model.eval()
     loss_sum, token_count = 0.0, 0
     try:
         for start in range(0, len(examples), batch_size):
             x, y = collate_examples(examples[start:start + batch_size], device)
-            logits, _ = model(x)
+            logits, _, _ = forward_with_optional_cache(model, x)
             loss_sum += float(F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=IGNORE_INDEX, reduction="sum").item())
             token_count += int((y != IGNORE_INDEX).sum().item())
     finally:
@@ -269,8 +270,9 @@ def main() -> None:
 
     train_examples = [prepare_example(row["messages"], tokenizer, config.block_size) for row in train_rows]
     valid_examples = [prepare_example(row["messages"], tokenizer, config.block_size) for row in valid_rows]
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+    model, model_architecture = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
