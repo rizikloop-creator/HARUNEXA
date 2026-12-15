@@ -10,10 +10,25 @@ from training.compare_generations import compare, stats
 
 class PairedGenerationComparisonTests(unittest.TestCase):
     def write_report(self, path: Path, prompt: str, text: str, seed: int = 42) -> None:
+        is_1024 = path.name == "a.json"
         report = {
             "prompt_mode": "fixed-literary-prompts",
             "generation_config": {"base_seed": 42, "max_new_tokens": 10, "temperature": 0.8, "top_k": 50},
-            "checkpoint_sha256": "a" * 64,
+            "checkpoint_sha256": (
+                "a7633f4e78db071cf0531d785339ddab3cd7005f2b3f6ad3b4ae7c3dfcd9d356"
+                if is_1024 else "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35"
+            ),
+            "tokenizer_sha256": (
+                "b38549fde87aed1a91070f9c94873435b760a871c0c3ac1854e6be393cef6b69"
+                if is_1024 else "7cda5c5756bc3f6748fb90cdef3bf72e70f7739ad4dfe0edcb1f9a505562f0a1"
+            ),
+            "model_architecture": "legacy-layernorm-learned-position-v1",
+            "tokenizer_type": "fast-byte-bpe",
+            "model_config": {
+                "vocab_size": 1024 if is_1024 else 2048,
+                "block_size": 256 if is_1024 else 220,
+                "n_layer": 4, "n_head": 4, "n_embd": 128, "dropout": 0.1, "rope_theta": 10000.0,
+            },
             "samples": [{"seed": seed, "prompt": prompt, "text": text}],
         }
         path.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
