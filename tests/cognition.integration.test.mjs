@@ -84,11 +84,12 @@ test("multi-turn cognition sends explicit memory, active plan and approved knowl
 
     assert.match(result.answer, /Transformer da HARUNEXA/);
     assert.deepEqual(result.retrievedSources.map(row => row.id), ["architecture-note-1"]);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.equal(calls[0].url, "https://harunexa.example/api/health");
-    assert.equal(calls[1].url, "https://harunexa.example/api/generate");
+    assert.equal(calls[1].url, "https://harunexa.example/api/health");
+    assert.equal(calls[2].url, "https://harunexa.example/api/generate");
 
-    const sent = JSON.parse(calls[1].options.body).messages;
+    const sent = JSON.parse(calls[2].options.body).messages;
     assert.match(sent[0].content, /Transformer próprio/);
     assert.match(sent[0].content, /Validar integração da HARUNEXA/);
     assert.match(sent[0].content, /FONTE:architecture-note-1/);
