@@ -38,3 +38,11 @@ Os registros com referências incluem URLs para documentação oficial de JavaSc
 5. Manter o benchmark separado; não transferir perguntas de `data/evaluation/ptbr_capabilities_v2.jsonl` para a fila de treino.
 
 **Resultado atual:** 33 candidatos preparados; 0 aprovados; 0 autorizados para treinamento. Os 11 diálogos anteriores permanecem a única coleção privada aprovada (9 treino/2 validação). A pré-auditoria não altera o estado dos dados.
+
+## Pré-auditoria V2 concluída — 15/12/2026
+
+CI: [49522111703 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111703). Suite: 256 testes aprovados. O preaudit encontrou 33 registros, 33 IDs/grupos únicos, 12 categorias, 17 conversas com URLs de referência, zero erros estruturais, zero aprovações de direitos e zero autorizações de treinamento.
+
+Status exato: `STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING`. Isso não é revisão factual humana nem autorização jurídica. Cada diálogo ainda precisa de conferência humana de gramática, cálculo, segurança, naturalidade, fidelidade ao pedido e proveniência antes de mudar de status. Nenhuma conversa foi promovida para `approved`.
+
+Deploy do Pages para o commit do lote: [49522111685 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111685).
