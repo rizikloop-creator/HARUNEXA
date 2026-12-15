@@ -49,10 +49,15 @@ class InstructionCandidateAuditTests(unittest.TestCase):
         })
         self.assertEqual(validate_record(row, 1), [])
 
-    def test_does_not_allow_automatic_quality_approval(self):
+    def test_approved_requires_explicit_project_owner_signoff(self):
         row = sample()
-        row["review_status"] = "approved"
-        self.assertTrue(any("quality review must remain pending" in item for item in validate_record(row, 1)))
+        row.update({"review_status": "approved", "reviewer": "project_owner_confirmed", "reviewed_at": "2026-12-15", "authoring_status": "assistant_authored_candidate_human_review_approved", "ai_quality_precheck": "assisted_pre_review_and_human_review_approved"})
+        self.assertEqual(validate_record(row, 1), [])
+
+    def test_approved_without_reviewer_is_rejected(self):
+        row = sample()
+        row.update({"review_status": "approved", "authoring_status": "assistant_authored_candidate_human_review_approved", "ai_quality_precheck": "assisted_pre_review_and_human_review_approved"})
+        self.assertTrue(any("requires the recorded project-owner sign-off" in item for item in validate_record(row, 1)))
 
     def test_rejects_private_authorization_with_distribution_permission(self):
         row = sample()
