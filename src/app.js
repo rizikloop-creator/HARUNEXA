@@ -155,7 +155,7 @@ function showStatus(status){
   if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
   if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
  } else if(status.ready){
-  $("#status").textContent="● API conectada · GERAÇÃO BLOQUEADA";
+  $("#status").textContent="● GERAÇÃO BLOQUEADA";
   $("#hint").textContent="Checkpoint experimental sem autorização de geração · passo "+step;
   if(welcomeNote)welcomeNote.textContent="A API está no ar, mas o serviço recusou gerar com este checkpoint.";
  } else if(status.configured){
