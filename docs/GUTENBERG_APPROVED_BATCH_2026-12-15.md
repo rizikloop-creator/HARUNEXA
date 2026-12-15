@@ -53,3 +53,21 @@ Notas de edição, sem mudar a decisão:
 - Traduções e textos que não são o original em português, inclusive Os Trabalhadores do Mar e Brazilian Tales, continuam de fora.
 
 Isto não é parecer jurídico externo.
+
+
+## Revisão documental individual registrada — 15/12/2026
+
+O lote agora possui 12 registros em `data/rights_registry.tsv`, um por obra, e não depende apenas da indicação de domínio público dos Estados Unidos.
+
+Base brasileira aplicada a cada obra:
+- Lei 9.610/1998, art. 41: prazo patrimonial de 70 anos contado de 1º de janeiro do ano seguinte ao falecimento: https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+- Machado de Assis faleceu em 29/09/1908, conforme a Academia Brasileira de Letras: https://www.academia.org.br/academicos/machado-de-assis/biografia. O prazo terminou em 31/12/1978; domínio público brasileiro desde 01/01/1979.
+- Lima Barreto faleceu em 01/11/1922, conforme a Fundação Biblioteca Nacional/Portal da Crônica Brasileira: https://cronicabrasileira.org.br/pt/autores/14431/lima-barreto. O prazo terminou em 31/12/1992; domínio público brasileiro desde 01/01/1993.
+- O Project Gutenberg declara expressamente que segue a lei dos EUA e manda usuários de outros países verificarem a lei local: https://www.gutenberg.org/policy/license. Portanto, o rótulo norte-americano não foi usado sozinho como prova brasileira.
+- Os registros individuais documentam obra original em português, ausência de tradutor, base legal brasileira, uso em treinamento, uso comercial, distribuição de checkpoint e obrigação de preservar autor/título nos metadados. A preparação remove marca, licença e créditos da plataforma e não inclui imagens.
+
+A grafia de alguns títulos no cabeçalho do eBook é histórica/sem acentos (por exemplo, “Polycarpo”, “Ayres” e “Jacob”); os IDs do eBook e os autores são os identificadores de origem. “Yayá Garcia” permanece com o ano da obra (1878); a página do eBook identifica a edição Garnier de 1919. A revisão considera a obra original de Machado de Assis, não uma tradução.
+
+## Integridade de janelas — versão 2
+
+A preparação foi corrigida para não cortar palavras em parágrafos muito longos: os limites agora são escolhidos em espaços, e um teste compara a sequência completa de palavras antes/depois da janelação. O SHA-256 do texto limpo continua sendo comparado com o manifesto original. Os antigos `jsonl_sha256` são preservados como hashes do formato de janelas versão 1; o manifesto de autorização de treinamento calcula hashes novos para os arquivos finais com metadados de direitos e janelas versão 2.

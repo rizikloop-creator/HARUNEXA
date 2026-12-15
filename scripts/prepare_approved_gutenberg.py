@@ -46,6 +46,27 @@ def strip_platform(raw: str) -> str:
     return text
 
 
+def split_long_paragraph(paragraph: str, target: int) -> list[str]:
+    """Split only at whitespace; never cut a word at a fixed character offset."""
+    pieces: list[str] = []
+    start = 0
+    while start < len(paragraph):
+        limit = min(start + target, len(paragraph))
+        end = limit
+        if limit < len(paragraph):
+            boundary = paragraph.rfind(" ", start + 1, limit + 1)
+            if boundary <= start:
+                boundary = paragraph.find(" ", limit)
+                if boundary < 0:
+                    boundary = len(paragraph)
+            end = boundary
+        piece = paragraph[start:end].strip()
+        if piece:
+            pieces.append(piece)
+        start = end
+    return pieces
+
+
 def window_text(text: str, target: int = 2000) -> list[str]:
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text) if part.strip()]
     chunks: list[str] = []
@@ -55,11 +76,7 @@ def window_text(text: str, target: int = 2000) -> list[str]:
             if buffer:
                 chunks.append(buffer)
                 buffer = ""
-            step = target
-            for offset in range(0, len(paragraph), step):
-                piece = paragraph[offset : offset + step].strip()
-                if piece:
-                    chunks.append(piece)
+            chunks.extend(split_long_paragraph(paragraph, target))
             continue
         candidate = paragraph if not buffer else buffer + "\n\n" + paragraph
         if buffer and len(candidate) > target:
@@ -72,7 +89,10 @@ def window_text(text: str, target: int = 2000) -> list[str]:
     return chunks
 
 
-def build_rows(text: str, *, ebook_id: str, title: str, author: str, year: str, split: str) -> list[dict]:
+def build_rows(
+    text: str, *, ebook_id: str, title: str, author: str, year: str,
+    split: str, source_url: str, license_evidence_url: str,
+) -> list[dict]:
     rows = []
     for index, chunk in enumerate(window_text(text), start=1):
         doc_id = f"gutenberg-{ebook_id}-{index:04d}"
@@ -84,7 +104,9 @@ def build_rows(text: str, *, ebook_id: str, title: str, author: str, year: str, 
                 "author": author,
                 "language": "pt-BR",
                 "source_id": f"gutenberg:{ebook_id}",
+                "source": source_url,
                 "license": "Public-Domain",
+                "license_evidence_url": license_evidence_url,
                 "rights_status": "verified_public_domain",
                 "text": chunk,
                 "split": split,
@@ -104,7 +126,11 @@ def main() -> None:
     parser.add_argument("--author", required=True)
     parser.add_argument("--year", required=True)
     parser.add_argument("--split", choices=("train", "validation", "test"), required=True)
+    parser.add_argument("--source-url", required=True)
+    parser.add_argument("--license-evidence-url", required=True)
     args = parser.parse_args()
+    if not args.source_url.startswith("https://") or not args.license_evidence_url.startswith("https://"):
+        parser.error("source and license evidence URLs must use HTTPS")
     cleaned = strip_platform(args.input.read_text(encoding="utf-8"))
     rows = build_rows(
         cleaned,
@@ -113,6 +139,8 @@ def main() -> None:
         author=args.author,
         year=args.year,
         split=args.split,
+        source_url=args.source_url,
+        license_evidence_url=args.license_evidence_url,
     )
     args.clean.parent.mkdir(parents=True, exist_ok=True)
     args.clean.write_text(cleaned, encoding="utf-8")

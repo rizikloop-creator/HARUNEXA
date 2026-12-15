@@ -19,8 +19,11 @@
       "clean_sha256": "5b18036b034a9a95e99cffd25f8e9317d7404b5ade5acd8ccb6788f75989d769",
       "jsonl_sha256": "fa95b41a3ce94574b251bafdcab5ae177814cefd4ce81f1a7d27403a398ddcd5",
       "source_url": "https://www.gutenberg.org/ebooks/55752",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "fa95b41a3ce94574b251bafdcab5ae177814cefd4ce81f1a7d27403a398ddcd5",
+      "windowing_version": 1
     },
     {
       "ebook_id": "55682",
@@ -33,8 +36,11 @@
       "clean_sha256": "153be02b319f7cd3f0abb05ac4fb6dfc995cd5206c49fef87688cd0884098a6b",
       "jsonl_sha256": "3cd205f7e90f0bafc8f71598cbf0fc7908d19f71a1262af20caf2ea1ae3fd2d3",
       "source_url": "https://www.gutenberg.org/ebooks/55682",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "3cd205f7e90f0bafc8f71598cbf0fc7908d19f71a1262af20caf2ea1ae3fd2d3",
+      "windowing_version": 1
     },
     {
       "ebook_id": "67535",
@@ -47,8 +53,11 @@
       "clean_sha256": "33bdb53b0c8351a97d143339af08833ac4f053523bcc43696b66c6615cfb4c55",
       "jsonl_sha256": "cd3bc8e74894835d9704ee0149bae375736f769f376dfad3e84ba9f346c4cd8c",
       "source_url": "https://www.gutenberg.org/ebooks/67535",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "cd3bc8e74894835d9704ee0149bae375736f769f376dfad3e84ba9f346c4cd8c",
+      "windowing_version": 1
     },
     {
       "ebook_id": "67162",
@@ -61,8 +70,11 @@
       "clean_sha256": "070d6d65172987a13cd424a6445dcab2fe941c2bf836b0fffaee20083c34be5a",
       "jsonl_sha256": "30fe3ff484eda42a2bc46a2f6cddf56839fc0b1a30ff517392294de5183244dd",
       "source_url": "https://www.gutenberg.org/ebooks/67162",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "30fe3ff484eda42a2bc46a2f6cddf56839fc0b1a30ff517392294de5183244dd",
+      "windowing_version": 1
     },
     {
       "ebook_id": "53101",
@@ -75,8 +87,11 @@
       "clean_sha256": "4db5f63ba21d99c58c3a3d0eb15e0d80d37677621d163af5367414bfdaa17e66",
       "jsonl_sha256": "13a804035ca35aca334b55062136b9abb73fe0053ab6f5413b8f43c781249e2b",
       "source_url": "https://www.gutenberg.org/ebooks/53101",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "13a804035ca35aca334b55062136b9abb73fe0053ab6f5413b8f43c781249e2b",
+      "windowing_version": 1
     },
     {
       "ebook_id": "67780",
@@ -89,8 +104,11 @@
       "clean_sha256": "191a77a7c9065b0faa2dce93b90ce4fcc29ac8e767384f2ffc238bba4e9d1354",
       "jsonl_sha256": "16854765338ca4d03bf53d3e4905cf06a3581e3f54cf189de140c3b34bd5df61",
       "source_url": "https://www.gutenberg.org/ebooks/67780",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "16854765338ca4d03bf53d3e4905cf06a3581e3f54cf189de140c3b34bd5df61",
+      "windowing_version": 1
     },
     {
       "ebook_id": "56737",
@@ -103,8 +121,11 @@
       "clean_sha256": "e14eebe6b902644f29df9575ac13355ad16a32547dfab78aaef09c625cca3f7d",
       "jsonl_sha256": "71311e2b0099ef21c953da3cccb02b1dea8c419b70f03efb59abe6bf1e9e0261",
       "source_url": "https://www.gutenberg.org/ebooks/56737",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "71311e2b0099ef21c953da3cccb02b1dea8c419b70f03efb59abe6bf1e9e0261",
+      "windowing_version": 1
     },
     {
       "ebook_id": "57001",
@@ -117,8 +138,11 @@
       "clean_sha256": "22d2be7d4700a2a73b2962812f68f6c6415e23bb5ff6c83429e8d6ed1befd367",
       "jsonl_sha256": "49e284c5bc365f986abeebd54a4a6b022d582a3b213cf72a0bc9beff2964887c",
       "source_url": "https://www.gutenberg.org/ebooks/57001",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "49e284c5bc365f986abeebd54a4a6b022d582a3b213cf72a0bc9beff2964887c",
+      "windowing_version": 1
     },
     {
       "ebook_id": "33056",
@@ -131,8 +155,11 @@
       "clean_sha256": "ca80410e7e4ba09c8f808d56a4b6102da4e78437cf72020eb45b5360925663d5",
       "jsonl_sha256": "ffab9ad46b84112c6c6b2e4711cf21630c93d0f6f6a20e41f7f8128f15f9ded9",
       "source_url": "https://www.gutenberg.org/ebooks/33056",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "ffab9ad46b84112c6c6b2e4711cf21630c93d0f6f6a20e41f7f8128f15f9ded9",
+      "windowing_version": 1
     },
     {
       "ebook_id": "61653",
@@ -145,8 +172,11 @@
       "clean_sha256": "f5e48a2959641e1ca35c47c30f9882b597300f5dab0dbb6517d77e0f9e62ca47",
       "jsonl_sha256": "c8f28c2769fcd5ae01eb6c2f5ef1ff93238c0b7bb4083fc2a9f5024731339abc",
       "source_url": "https://www.gutenberg.org/ebooks/61653",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "c8f28c2769fcd5ae01eb6c2f5ef1ff93238c0b7bb4083fc2a9f5024731339abc",
+      "windowing_version": 1
     },
     {
       "ebook_id": "55797",
@@ -159,8 +189,11 @@
       "clean_sha256": "8b44e3780eb54fd44caaec3c020ac66a50c9bb8e0cdd4f1b04d8a488da29d4de",
       "jsonl_sha256": "5b1cab6b01f29b2d91c49c87e066421cd083e8654c28d4a35f734dd4fd67674d",
       "source_url": "https://www.gutenberg.org/ebooks/55797",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "5b1cab6b01f29b2d91c49c87e066421cd083e8654c28d4a35f734dd4fd67674d",
+      "windowing_version": 1
     },
     {
       "ebook_id": "67935",
@@ -173,8 +206,12 @@
       "clean_sha256": "768529987088d0b0e52b3ee110cd85cf327f70452557448811f62622d5f44ed7",
       "jsonl_sha256": "7b019c9828c89dc3b742e1c7bf72a72744b51654620440369853ef676c3cda3b",
       "source_url": "https://www.gutenberg.org/ebooks/67935",
-      "license_evidence_url": "https://www.gutenberg.org/policy/license",
-      "platform_material_stripped": true
+      "license_evidence_url": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "platform_material_stripped": true,
+      "platform_license_policy_url": "https://www.gutenberg.org/policy/license",
+      "legacy_jsonl_sha256": "7b019c9828c89dc3b742e1c7bf72a72744b51654620440369853ef676c3cda3b",
+      "windowing_version": 1
     }
-  ]
+  ],
+  "rights_basis": "Brazilian Law 9.610/1998, Article 41; document-level records in data/rights_registry.tsv. Project Gutenberg policy is recorded separately because its public-domain label is US-specific."
 }
