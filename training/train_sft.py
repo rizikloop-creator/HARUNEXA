@@ -21,7 +21,7 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
-from training.chat_format import format_prompt
+from training.chat_format import encode_bounded_prompt
 from training.data import BYTE_OFFSET, EOS_ID
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
@@ -166,7 +166,7 @@ def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: 
         raise ValueError("block_size must be at least 8")
     if not messages or messages[-1].get("role") != "assistant":
         raise ValueError("messages must end with an assistant response")
-    prompt_ids = encode_no_eos(format_prompt(messages[:-1]), tokenizer)
+    encode = lambda value: encode_no_eos(value, tokenizer)
     answer_ids = encode_no_eos(messages[-1]["content"], tokenizer)
     if not prompt_ids or not answer_ids:
         raise ValueError("prompt and assistant response must both encode to tokens")
@@ -175,7 +175,11 @@ def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: 
     prompt_budget = block_size + 1 - len(answer_ids) - 1
     if prompt_budget < 1:
         raise ValueError("unable to reserve context and EOS tokens")
-    prompt_ids = prompt_ids[-prompt_budget:]
+    prompt_ids = encode_bounded_prompt(
+        messages[:-1], encode, prompt_budget, byte_level=tokenizer is None
+    )
+    if not prompt_ids:
+        raise ValueError("encoded prompt is empty after context truncation")
     prompt_length = len(prompt_ids)
     sequence = prompt_ids + answer_ids + [EOS_ID]
     input_ids = sequence[:-1]
