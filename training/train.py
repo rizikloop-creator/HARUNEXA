@@ -111,7 +111,7 @@ def main() -> None:
     try:
         authorization = validate_training_authorization(args.manifest, args.train, args.valid)
     except (OSError, ValueError, PermissionError) as exc:
-        parser.error(f\"Training blocked by authorization gate: {exc}\")
+        parser.error(f"Training blocked by authorization gate: {exc}")
 
     if min(args.steps, args.batch_size, args.eval_interval, args.eval_batches) < 1:
         parser.error("steps, batch-size, eval-interval and eval-batches must be positive")
