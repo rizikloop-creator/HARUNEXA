@@ -291,6 +291,9 @@ def main() -> None:
     metrics_path = args.output.with_suffix(".metrics.jsonl")
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     best_validation, base_step = math.inf, int(checkpoint.get("step", 0))
+    base_sft_steps = int(checkpoint.get("sft_steps", checkpoint.get("sft_step", 0)) or 0)
+    if base_sft_steps < 0:
+        parser.error("checkpoint SFT step metadata cannot be negative")
     started = time.time()
     with metrics_path.open("w", encoding="utf-8") as metrics_file:
         for step in range(1, args.steps + 1):
@@ -324,6 +327,7 @@ def main() -> None:
                         "optimizer_state_dict": optimizer.state_dict(),
                         "step": base_step + step,
                         "sft_step": step,
+                        "sft_steps": base_sft_steps + step,
                         "best_validation_response_loss": best_validation,
                         "base_checkpoint_sha256": base_sha,
                         "task": "supervised-fine-tuning-pt-BR-conversations-v1",
