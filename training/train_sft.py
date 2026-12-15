@@ -364,7 +364,8 @@ def main() -> None:
                         "task": "supervised-fine-tuning-pt-BR-conversations-v1",
                         "sft_data": {
                             "train_sha256": train_sha, "validation_sha256": valid_sha,
-                            "train_examples": len(train_rows), "validation_examples": len(valid_rows),\n                            "train_windows": len(train_examples), "validation_windows": len(valid_examples),
+                            "train_examples": len(train_rows), "validation_examples": len(valid_rows),
+                            "train_windows": len(train_examples), "validation_windows": len(valid_examples),
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
