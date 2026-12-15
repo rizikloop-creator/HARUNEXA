@@ -16,8 +16,9 @@ RUN python -m pip install --upgrade pip \
     && python -m pip install -r requirements-training-fast.txt
 
 COPY training/ ./training/
+COPY scripts/fetch_actions_checkpoint.py scripts/start_render.sh ./scripts/
+RUN chmod +x ./scripts/start_render.sh
 
-EXPOSE 8765
+EXPOSE 10000
 
-ENTRYPOINT ["python", "-m", "training.serve"]
-CMD ["--checkpoint", "/models/harunexa.pt", "--host", "0.0.0.0", "--port", "8765", "--device", "cpu"]
+ENTRYPOINT ["sh", "./scripts/start_render.sh"]
