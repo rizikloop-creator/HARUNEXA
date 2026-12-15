@@ -42,7 +42,7 @@ test("experimental checkpoint is visible but browser generation is blocked", asy
       () => generateReply([{ role: "user", content: "Olá" }]),
       /checkpoint está em modo experimental/,
     );
-    assert.equal(calls.length, 1, "must not call /generate for an experimental checkpoint");
+    assert.equal(calls.length, 2, "must perform health checks only and never call /generate for an experimental checkpoint");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
@@ -75,10 +75,11 @@ test("engine checks the native health endpoint and sends conversation to generat
     assert.equal(status.sft_steps, 120);
     const answer = await generateReply([{ role: "user", content: "Olá" }], { max_new_tokens: 20 });
     assert.match(answer, /modelo próprio/);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.equal(calls[0].url, "https://harunexa.example/api/health");
-    assert.equal(calls[1].url, "https://harunexa.example/api/generate");
-    assert.deepEqual(JSON.parse(calls[1].options.body).messages, [{ role: "user", content: "Olá" }]);
+    assert.equal(calls[1].url, "https://harunexa.example/api/health");
+    assert.equal(calls[2].url, "https://harunexa.example/api/generate");
+    assert.deepEqual(JSON.parse(calls[2].options.body).messages, [{ role: "user", content: "Olá" }]);
   } finally {
     globalThis.fetch = oldFetch;
     if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
