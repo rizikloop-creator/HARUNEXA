@@ -51,6 +51,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: base-artifact
 
+      - name: Require zero truncated answers on the 33-candidate set
+        run: |
+          python -m unittest tests.test_window_completeness_33 -v
+
       - name: Verify exact base checkpoint and complete answer coverage
         run: |
           python - <<'PY'

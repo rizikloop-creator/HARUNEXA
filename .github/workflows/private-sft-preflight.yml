@@ -10,6 +10,7 @@ on:
       - "training/checkpoint_compat.py"
       - "training/tokenizer.py"
       - "tests/test_sft.py"
+      - "tests/test_window_completeness_33.py"
       - "data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl"
       - "data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv"
       - "data/authorizations/ptbr_instruction_candidates_v2.authorization.json"
@@ -68,9 +69,10 @@ jobs:
           Path("base-checkpoint-sha256.txt").write_text(actual, encoding="utf-8")
           PY
 
-      - name: Run automated lossless-window tests
+      - name: Run automated lossless-window tests (including 33-answer completeness)
         run: |
           python -m unittest discover -s tests -p 'test_sft.py' -v
+          python -m unittest tests.test_window_completeness_33 -v
 
       - name: Prepare group-isolated split and run SFT preflight (no optimizer/no training)
         run: |

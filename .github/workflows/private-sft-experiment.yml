@@ -80,6 +80,10 @@ jobs:
                             "authorization": "private internal synthetic only"}, indent=2))
           PY
 
+      - name: Require lossless coverage of all 33 candidate answers
+        run: |
+          python -m unittest tests.test_window_completeness_33 -v
+
       - name: Run private SFT pilot
         run: |
           BASE="$(find base-artifact -name '*.pt' -type f -print -quit)"
