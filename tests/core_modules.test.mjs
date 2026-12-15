@@ -80,7 +80,7 @@ test("knowledge retrieval accepts only approved records with provenance", () => 
   const store = new KnowledgeStore(makeStorage());
   assert.throws(() => store.add({ title: "Rascunho", content: "texto", source: "arquivo", status: "hold", license: "CC0", rightsReviewedAt: "2026-12-14" }), /approved/);
   assert.throws(() => store.add({ title: "Sem revisão", content: "texto", source: "arquivo", status: "approved" }), /verified license/);
-  assert.throws(() => store.add({ title: "Fonte", content: "texto", source: "site", status: "approved", url: "http://example.org" }), /HTTPS/);
+  assert.throws(() => store.add({ title: "Fonte", content: "texto", source: "site", status: "approved", license: "CC0", rightsReviewedAt: "2026-12-14T12:00:00Z", url: "http://example.org" }), /HTTPS/);
   store.add({ id: "doc-1", title: "Guia de tokenização", content: "A tokenização em bytes preserva fallback UTF-8.", source: "Manual revisado", url: "https://example.org/guia", license: "CC0", rightsReviewedAt: "2026-12-14T12:00:00Z", status: "approved" });
   const results = store.search("tokenização bytes");
   assert.equal(results[0].id, "doc-1");
