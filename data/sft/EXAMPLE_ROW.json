@@ -1,0 +1,11 @@
+{
+  "id": "dialog-01-turn-01",
+  "prompt": "Explique de forma simples o que é um modelo de linguagem.",
+  "response": "Um modelo de linguagem é um sistema treinado para prever a próxima palavra (ou token) em um texto. Ele aprende padrões estatísticos a partir de muitos textos e, com isso, consegue gerar respostas, completar frases e seguir instruções. O HARUNEXA é um modelo próprio, treinado e executado de forma independente.",
+  "source": "original-owner-dialogues-2026",
+  "license": "owner-private-experimental",
+  "rights_status": "approved",
+  "review_status": "approved",
+  "reviewer": "rizikloop-creator",
+  "reviewed_at": "2026-12-15T00:00:00Z"
+}

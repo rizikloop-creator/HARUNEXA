@@ -1,0 +1,13 @@
+{
+  "checkpoint": {
+    "path": "checkpoints/COLOQUE_AQUI_O_NOME_DO_CHECKPOINT_BASE.pt",
+    "sha256": "COLOQUE_AQUI_O_SHA256_REAL_DO_CHECKPOINT"
+  },
+  "rights_review": {
+    "status": "approved",
+    "reviewer": "rizikloop-creator",
+    "reviewed_at": "2026-12-15T00:00:00Z",
+    "notes": "Autorização experimental do proprietário para SFT com diálogos originais. Uso não comercial. Checkpoint base e pesos não autorizados para distribuição até nova revisão."
+  },
+  "decision_reference": "docs/OWNER_DECISION_2026-12-15.md"
+}
