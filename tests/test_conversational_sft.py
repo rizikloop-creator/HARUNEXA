@@ -9,7 +9,7 @@ from pathlib import Path
 
 import torch
 
-from training.chat_format import format_prompt
+from training.chat_format import encode_bounded_prompt, format_prompt
 from training.model import HarunexaGPT, ModelConfig
 from training.train_sft import (
     IGNORE_INDEX, assert_disjoint_splits, collate_examples,
@@ -127,6 +127,26 @@ class SFTDataTests(unittest.TestCase):
             self.assertEqual(result["sft_data"]["train_examples"], 1)
             self.assertEqual(result["sft_data"]["validation_examples"], 1)
             self.assertTrue(output_path.with_suffix(".metrics.jsonl").is_file())
+
+    def test_sft_and_inference_share_the_same_bounded_prompt(self):
+        messages = [
+            {"role": "user", "content": "Explique a diferença entre massa e peso."},
+            {"role": "assistant", "content": "Massa mede a quantidade de matéria; peso é força gravitacional."},
+            {"role": "user", "content": "E na Lua, o que muda?"},
+            {"role": "assistant", "content": "A massa permanece; o peso diminui por causa da gravidade menor."},
+        ]
+        block_size = 96
+        answer_ids = [byte + 1 for byte in messages[-1]["content"].encode("utf-8")]
+        prompt_budget = block_size - len(answer_ids)
+        expected_prompt = encode_bounded_prompt(
+            messages[:-1],
+            lambda value: [byte + 1 for byte in value.encode("utf-8")],
+            prompt_budget,
+            byte_level=True,
+        )
+        example = prepare_example(messages, tokenizer=None, block_size=block_size)
+        self.assertEqual(example["input_ids"][:len(expected_prompt)], expected_prompt)
+        self.assertLessEqual(len(example["input_ids"]), block_size)
 
     def test_collation_and_masked_model_loss_are_finite(self):
         rows = [
