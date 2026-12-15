@@ -288,6 +288,8 @@ def run_sft(
                 payload = dict(checkpoint)
                 payload.update({
                     "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "training_stage": "supervised-finetuning",
                     "sft_base_checkpoint_sha256": base_sha,
                     "sft_steps": step,
                     "sft_best_validation_loss": best_valid,
