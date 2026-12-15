@@ -168,7 +168,7 @@ def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: 
         raise ValueError("messages must end with an assistant response")
     encode = lambda value: encode_no_eos(value, tokenizer)
     answer_ids = encode_no_eos(messages[-1]["content"], tokenizer)
-    if not prompt_ids or not answer_ids:
+    if not answer_ids:
         raise ValueError("prompt and assistant response must both encode to tokens")
     # Inputs are one token shorter than the complete shifted sequence.
     answer_ids = answer_ids[: block_size - 1]
