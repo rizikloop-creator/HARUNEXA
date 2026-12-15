@@ -199,9 +199,22 @@ class HarunexaEngine:
         self.model_architecture = model_architecture
         self.tokenizer_type = tokenizer_type
         self.quality_status = quality_status
+        if tokenizer is None:
+            tokenizer_metadata = {"type": "utf8-byte", "version": 1}
+        else:
+            to_dict = getattr(tokenizer, "to_dict", None)
+            if callable(to_dict):
+                tokenizer_metadata = to_dict()
+            else:
+                tokenizer_class = type(tokenizer)
+                tokenizer_metadata = {
+                    "type": tokenizer_type,
+                    "class": f"{tokenizer_class.__module__}.{tokenizer_class.__qualname__}",
+                    "vocab_size": getattr(tokenizer, "vocab_size", None),
+                }
         self.tokenizer_sha256 = hashlib.sha256(
             json.dumps(
-                tokenizer.to_dict() if tokenizer is not None else {"type": "utf8-byte", "version": 1},
+                tokenizer_metadata,
                 sort_keys=True, separators=(",", ":"), ensure_ascii=False,
             ).encode("utf-8")
         ).hexdigest()
