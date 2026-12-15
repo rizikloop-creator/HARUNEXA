@@ -125,6 +125,33 @@ def validate_training_authorization(
     valid_rows = _read_split(valid_path, "validation", root, files)
     test_rows = _read_split(test_path, "test", root, files) if test_path is not None else []
 
+    # Prevent whole documents or exact normalized text from crossing any splits.
+    split_rows = [("train", train_rows), ("validation", valid_rows)]
+    if test_path is not None:
+        split_rows.append(("test", test_rows))
+    seen_documents: dict[str, str] = {}
+    seen_texts: dict[str, str] = {}
+    for split_name, rows in split_rows:
+        for index, row in enumerate(rows, start=1):
+            document_id = row.get("document_id")
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise ValueError(f"{split_name} record {index} has no document_id")
+            previous_split = seen_documents.get(document_id)
+            if previous_split is not None and previous_split != split_name:
+                raise ValueError(
+                    f"cross-split document_id leakage: {document_id} appears in "
+                    f"{previous_split} and {split_name}"
+                )
+            seen_documents[document_id] = split_name
+            normalized = " ".join(row["text"].split()).casefold()
+            text_digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+            previous_text_split = seen_texts.get(text_digest)
+            if previous_text_split is not None and previous_text_split != split_name:
+                raise ValueError(
+                    f"cross-split normalized-text leakage between {previous_text_split} and {split_name}"
+                )
+            seen_texts[text_digest] = split_name
+
     if manifest.get("corpus_type") == "internal_synthetic_smoke":
         if manifest.get("third_party_sources") != [] or manifest.get("not_a_legal_approval") is not True:
             raise PermissionError("synthetic smoke manifest is missing its explicit internal-only declarations")
@@ -156,33 +183,6 @@ def validate_training_authorization(
     if not isinstance(reviews, dict) or not reviews or not isinstance(approved_files, list):
         raise PermissionError("manifest lacks the document-level rights review and approved file list")
 
-    split_rows = [("train", train_rows), ("validation", valid_rows)]
-    if test_path is not None:
-        split_rows.append(("test", test_rows))
-
-    # Prevent whole documents or exact normalized text from crossing splits.
-    seen_documents: dict[str, str] = {}
-    seen_texts: dict[str, str] = {}
-    for split_name, rows in split_rows:
-        for index, row in enumerate(rows, start=1):
-            document_id = row.get("document_id")
-            if not isinstance(document_id, str) or not document_id.strip():
-                raise ValueError(f"{split_name} record {index} has no document_id")
-            previous_split = seen_documents.get(document_id)
-            if previous_split is not None and previous_split != split_name:
-                raise ValueError(
-                    f"cross-split document_id leakage: {document_id} appears in "
-                    f"{previous_split} and {split_name}"
-                )
-            seen_documents[document_id] = split_name
-            normalized = " ".join(row["text"].split()).casefold()
-            text_digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-            previous_text_split = seen_texts.get(text_digest)
-            if previous_text_split is not None and previous_text_split != split_name:
-                raise ValueError(
-                    f"cross-split normalized-text leakage between {previous_text_split} and {split_name}"
-                )
-            seen_texts[text_digest] = split_name
     for split_name, rows in split_rows:
         for index, row in enumerate(rows, start=1):
             document_id = row.get("document_id")
