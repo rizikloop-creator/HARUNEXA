@@ -40,9 +40,9 @@ jobs:
           report = json.loads(Path("reports/ptbr-instruction-candidates-preaudit.json").read_text(encoding="utf-8"))
           assert report["records"] == 33, report
           assert report["private_use_authorized"] == 33, report
-          assert report["human_quality_review_approved"] == 0, report
-          assert report["training_ready"] == 0, report
-          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING", report
+          assert report["human_quality_review_approved"] == 33, report
+          assert report["training_ready"] == 33, report
+          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED", report
           PY
       - name: Build BC-TEXTO per-file review queue
         run: |
