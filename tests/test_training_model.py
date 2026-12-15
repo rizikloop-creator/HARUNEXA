@@ -81,6 +81,30 @@ class CausalModelTests(unittest.TestCase):
         self.assertTrue(torch.allclose(full_logits, cached_single, atol=1e-5, rtol=1e-5))
         self.assertTrue(torch.allclose(full_logits, cached_chunked, atol=1e-5, rtol=1e-5))
 
+    def test_generated_sequence_is_identical_with_and_without_kv_cache(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(321)
+        config = ModelConfig(vocab_size=257, block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.tensor([[72, 101, 108, 108, 111]], dtype=torch.long)
+
+        with torch.no_grad():
+            torch.manual_seed(777)
+            cached = model.generate(
+                prompt.clone(), max_new_tokens=5, temperature=0.8,
+                top_k=40, top_p=1.0, repetition_penalty=1.0, use_cache=True,
+            )
+            torch.manual_seed(777)
+            uncached = model.generate(
+                prompt.clone(), max_new_tokens=5, temperature=0.8,
+                top_k=40, top_p=1.0, repetition_penalty=1.0, use_cache=False,
+            )
+
+        self.assertTrue(torch.equal(cached, uncached))
+        self.assertEqual(tuple(cached.shape), (1, prompt.shape[1] + 5))
+
     def test_generate_returns_tokens_and_restores_training_mode(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
