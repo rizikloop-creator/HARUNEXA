@@ -126,6 +126,39 @@ class SFTPipelineTests(unittest.TestCase):
             self.assertEqual(report["train_examples"], 2)
             self.assertEqual(report["validation_examples"], 1)
 
+    def test_one_step_sft_supports_legacy_checkpoint_signature(self):
+        from training.legacy_model import LegacyHarunexaGPT
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base, output = root / "legacy-base.pt", root / "legacy-sft.pt"
+            config = ModelConfig(vocab_size=257, block_size=128, n_layer=1, n_head=1, n_embd=8, dropout=0.0)
+            model = LegacyHarunexaGPT(config)
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": config.to_dict(),
+                "tokenizer": {"type": "utf8-byte"},
+                "step": 15000,
+            }, base)
+            provenance = root / "legacy-base-provenance.json"
+            provenance.write_text(json.dumps({
+                "rights_review": {"status": "approved", "reviewer": "revisor-humano", "reviewed_at": "2026-12-14T12:00:00Z"},
+                "checkpoint": {"sha256": sha256_file(base)},
+            }), encoding="utf-8")
+            train_path, valid_path = root / "legacy-train.jsonl", root / "legacy-valid.jsonl"
+            write_jsonl(train_path, [approved_row("legacy-train-1")])
+            write_jsonl(valid_path, [approved_row("legacy-valid-1", "Quanto é 5 + 1?", "6.")])
+
+            report = run_sft(
+                base, provenance, train_path, valid_path, output,
+                steps=1, batch_size=1, learning_rate=1e-4, eval_interval=1,
+                seed=11, device_name="cpu",
+            )
+            self.assertTrue(output.is_file())
+            saved = torch.load(output, map_location="cpu", weights_only=True)
+            self.assertEqual(saved["model_architecture"], "legacy-layernorm-learned-position-v1")
+            self.assertEqual(report["model_architecture"], "legacy-layernorm-learned-position-v1")
+
     def test_sft_cannot_overwrite_base_checkpoint(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "same.pt"
