@@ -160,8 +160,8 @@ def encode_no_eos(text: str, tokenizer: Any) -> list[int]:
     return [byte + BYTE_OFFSET for byte in text.encode("utf-8")]
 
 
-def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
-    """Build next-token inputs with prompt loss masked and assistant loss kept."""
+def prepare_examples(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> list[dict[str, list[int]]]:
+    """Create lossless answer windows; each answer token is supervised exactly once."""
     if block_size < 8:
         raise ValueError("block_size must be at least 8")
     if not messages or messages[-1].get("role") != "assistant":
@@ -169,27 +169,54 @@ def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: 
     encode = lambda value: encode_no_eos(value, tokenizer)
     answer_ids = encode_no_eos(messages[-1]["content"], tokenizer)
     if not answer_ids:
-        raise ValueError("prompt and assistant response must both encode to tokens")
-    # Inputs are one token shorter than the complete shifted sequence.
-    answer_ids = answer_ids[: block_size - 1]
-    prompt_budget = block_size + 1 - len(answer_ids) - 1
-    if prompt_budget < 1:
-        raise ValueError("unable to reserve context and EOS tokens")
-    prompt_ids = encode_bounded_prompt(
-        messages[:-1], encode, prompt_budget, byte_level=tokenizer is None
-    )
+        raise ValueError("assistant response must encode to tokens")
+    # Reserve space for the latest user prompt; previous answer tail supplies
+    # continuation context on later windows. No target token is discarded.
+    prompt_budget = max(4, min(block_size // 3, block_size - 4))
+    prompt_ids = encode_bounded_prompt(messages[:-1], encode, prompt_budget, byte_level=tokenizer is None)
     if not prompt_ids:
         raise ValueError("encoded prompt is empty after context truncation")
-    prompt_length = len(prompt_ids)
-    sequence = prompt_ids + answer_ids + [EOS_ID]
-    input_ids = sequence[:-1]
-    target_ids = sequence[1:]
-    for index in range(len(target_ids)):
-        if index + 1 < prompt_length:
-            target_ids[index] = IGNORE_INDEX
-    if not any(token != IGNORE_INDEX for token in target_ids):
-        raise ValueError("example has no assistant target tokens")
-    return {"input_ids": input_ids, "target_ids": target_ids}
+    windows = []
+    cursor = 0
+    while cursor < len(answer_ids):
+        prior = answer_ids[max(0, cursor - block_size // 4):cursor] if cursor else []
+        # Keep the prompt and a bounded tail of prior assistant text in context.
+        while len(prompt_ids) + len(prior) > block_size - 2:
+            if prior:
+                prior = prior[1:]
+            elif len(prompt_ids) > 1:
+                prompt_ids = prompt_ids[1:]
+            else:
+                raise ValueError("cannot fit prompt and continuation context")
+        capacity = block_size - len(prompt_ids) - len(prior) - 1
+        if capacity < 1:
+            raise ValueError("no room remains for an assistant target token")
+        chunk = answer_ids[cursor:cursor + capacity]
+        final = cursor + len(chunk) == len(answer_ids)
+        sequence = prompt_ids + prior + chunk + ([EOS_ID] if final else [])
+        prefix_length = len(prompt_ids) + len(prior)
+        input_ids, target_ids = sequence[:-1], sequence[1:]
+        for index in range(len(target_ids)):
+            if index + 1 < prefix_length:
+                target_ids[index] = IGNORE_INDEX
+        if not any(token != IGNORE_INDEX for token in target_ids):
+            raise ValueError("window has no assistant target tokens")
+        windows.append({"input_ids": input_ids, "target_ids": target_ids,
+                        "answer_start": cursor, "answer_end": cursor + len(chunk),
+                        "answer_token_ids": chunk})
+        cursor += len(chunk)
+    reconstructed = [token for window in windows for token in window["answer_token_ids"]]
+    if reconstructed != answer_ids:
+        raise AssertionError("answer windowing lost or reordered target tokens")
+    return windows
+
+
+def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
+    """Compatibility wrapper for short examples; refuses silent truncation."""
+    windows = prepare_examples(messages, tokenizer, block_size)
+    if len(windows) != 1:
+        raise ValueError("answer exceeds one context window; use prepare_examples()")
+    return {key: windows[0][key] for key in ("input_ids", "target_ids")}
 
 
 def collate_examples(examples: list[dict[str, list[int]]], device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
@@ -280,8 +307,8 @@ def main() -> None:
     if tokenizer_vocab != config.vocab_size:
         parser.error("checkpoint tokenizer vocabulary does not match model config")
 
-    train_examples = [prepare_example(row["messages"], tokenizer, config.block_size) for row in train_rows]
-    valid_examples = [prepare_example(row["messages"], tokenizer, config.block_size) for row in valid_rows]
+    train_examples = [window for row in train_rows for window in prepare_examples(row["messages"], tokenizer, config.block_size)]
+    valid_examples = [window for row in valid_rows for window in prepare_examples(row["messages"], tokenizer, config.block_size)]
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
     )
@@ -337,7 +364,7 @@ def main() -> None:
                         "task": "supervised-fine-tuning-pt-BR-conversations-v1",
                         "sft_data": {
                             "train_sha256": train_sha, "validation_sha256": valid_sha,
-                            "train_examples": len(train_rows), "validation_examples": len(valid_rows),
+                            "train_examples": len(train_rows), "validation_examples": len(valid_rows),\n                            "train_windows": len(train_examples), "validation_windows": len(valid_examples),
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
