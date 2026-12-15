@@ -12,6 +12,21 @@ Este arquivo é uma triagem técnica, não uma autorização jurídica. Nenhuma 
 | ClassiCC-PT | Grande corpus web português para pesquisa de pré-treino | A página pública descreve um corpus enorme de Common Crawl, mas a página consultada não apresenta uma licença clara para o conteúdo subjacente. | **Bloqueado até confirmação documental dos direitos**. O tamanho também é inadequado para o primeiro baseline. |
 | GigaVerbo-v2 | Grande corpus português com anotações de qualidade/toxicidade | O cartão consultado mostra licença “other”, sem termos claros suficientes para aprovar o uso. | **Bloqueado até localizar e revisar a licença completa**. Não baixar nem treinar por enquanto. |
 
+
+## Fonte pt-BR selecionada para ingestão controlada — Common Voice 26.0
+
+**Common Voice Scripted Speech 26.0 - Brazilian Portuguese**, Mozilla Data Collective, dataset ID `cmruxo9ew00d3md07veethj6k`, locale `pt-BR`, licença declarada `CC0-1.0`, release de 21/07/2026, arquivo de 122,18 MB. A ficha do conjunto informa 3.762 clips de treino, 862 de desenvolvimento e 427 de teste (aprox. 5h57). É um subconjunto de fala lida validada, com pelo menos uma aprovação e zero reprovações, filtrado por sotaques autodeclarados do Brasil.
+
+- Ficha oficial MDC: https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k
+- Direitos Common Voice: https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/
+- Termos Mozilla: https://commonvoice.mozilla.org/en/terms
+
+**Decisão técnica:** selecionar este recorte, e não o conjunto geral `pt` do Common Voice 27, porque o recorte v26 está explicitamente identificado como `pt-BR`. Sua finalidade primária é ASR e linguística; os textos são fala lida, não diálogos espontâneos nem respostas a instruções. Pode ser um complemento de variedade lexical/ortográfica brasileira, mas não é um corpus geral nem suficiente para ensinar conversação.
+
+**Restrições:** não tentar identificar falantes; não copiar `client_id`, idade, gênero, sotaque, caminho de áudio ou outros metadados pessoais para o corpus HARUNEXA; não re-hospedar, publicar, espelhar ou redistribuir o arquivo, TSVs, áudio ou textos extraídos. Acesso deve ocorrer pelo Mozilla Data Collective nos termos Mozilla. A revisão heurística de e-mail/URL/CPF/telefone no preparador não garante ausência de dados pessoais.
+
+**Estado HARUNEXA:** fonte selecionada, não baixada nesta execução. O preparador `scripts/stage_common_voice_ptbr.py` aceita o arquivo obtido diretamente pelo MDC, exige SHA-256, mantém as divisões oficiais, deduplica entre divisões e gera apenas arquivos locais de candidatos e uma planilha de revisão. Todos os registros saem com `PENDING_DOCUMENT_REVIEW`; o script não cria manifesto de autorização e o gate de treino deve continuar recusando-os até a revisão humana por documento.
+
 ## Regras obrigatórias de ingestão
 
 1. A existência de um dataset público ou baixável não significa que seu conteúdo esteja liberado para qualquer uso.
