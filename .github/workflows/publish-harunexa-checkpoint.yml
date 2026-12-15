@@ -1,0 +1,53 @@
+name: Publish HARUNEXA experimental checkpoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: "GitHub Actions artifact ID"
+        required: true
+        default: "16841835755"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify checkpoint artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          EXPECTED_SHA256: ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            -o /tmp/harunexa-artifact.zip
+          mkdir -p /tmp/harunexa-artifact
+          unzip -q /tmp/harunexa-artifact.zip -d /tmp/harunexa-artifact
+          CHECKPOINT="$(find /tmp/harunexa-artifact -type f -name 'harunexa-synthetic-smoke.pt' -print -quit)"
+          test -n "${CHECKPOINT}"
+          ACTUAL_SHA256="$(sha256sum "${CHECKPOINT}" | awk '{print $1}')"
+          echo "Checkpoint SHA-256: ${ACTUAL_SHA256}"
+          test "${ACTUAL_SHA256}" = "${EXPECTED_SHA256}"
+          cp "${CHECKPOINT}" /tmp/harunexa-synthetic-smoke.pt
+      - name: Publish verified checkpoint as a GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="harunexa-synthetic-smoke"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" /tmp/harunexa-synthetic-smoke.pt \
+              --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${TAG}" /tmp/harunexa-synthetic-smoke.pt \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "HARUNEXA experimental synthetic smoke checkpoint" \
+              --notes "Experimental checkpoint only (120 synthetic training steps). Not validated for conversational use. SHA-256: ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0"
+          fi
