@@ -128,3 +128,14 @@ Foram selecionados três atos oficiais para revisão por documento: Constituiç�
 - **SFT:** piloto privado de 11 diálogos permanece como teste técnico de 100 passos, sem melhoria conversacional comprovada; peso não retido nem distribuído.
 - **Fontes legais:** três textos normativos oficiais (Constituição, LAI e LGPD) foram registrados como candidatos para RAG jurídico. O art. 8º, IV, da Lei 9.610/1998 exclui atos oficiais de proteção autoral, mas snapshots, escopo normativo, privacidade e registros documentais ainda exigem revisão antes de liberar uso. Nenhum deles está na allowlist.
 - **Site:** GitHub Pages publicado; serviço Python validado em runner, mas não existe endpoint HTTPS autenticado persistente. `apiBaseUrl` permanece vazio deliberadamente.
+
+
+## Atualização operacional — 15/12/2026 — conexão do cérebro
+
+- **PR #9 integrada:** corrige a lacuna restante da PR #5. O workflow de diagnóstico Machado está bloqueado, e `training.diagnose_tokenizer` / `training.tokenizer_compare` exigem manifesto validado antes de ler textos ou ajustar merges.
+- **PR #10 integrada:** prepara a API própria para demonstração no Render. O contêiner busca o checkpoint smoke público do Actions, verifica o SHA-256 antes de carregar, limita chamadas por IP e restringe a origem do navegador.
+- **Site:** `harunexa-config.js` aponta para `https://harunexa-rizik-api.onrender.com`; o Pages foi publicado com sucesso no commit `fe30e7bdb6e84591bbe0d5893d133c066bc32cfd`.
+- **CI pós-merge:** suíte geral, teste do motor nativo com checkpoint real, build e deploy do Pages passaram nos runs 49461908340, 49461908300 e 49461906425.
+- **Ação externa pendente:** o proprietário ainda precisa criar o Blueprint no painel Render. Até o serviço existir, o site mostrará o endpoint como indisponível. Instruções: `docs/RENDER_DEPLOY.md`.
+- **Limite de qualidade:** o serviço serve somente o smoke checkpoint sintético de 120 passos (2 camadas, largura 64, contexto 64). A avaliação conversacional continua insuficiente; a interface marca o modelo como EXPERIMENTAL. Não é cérebro conversacional de produção, não autoriza novo pretraining/SFT de produção e não substitui o primeiro corpus externo autorizado.
+- **Limites de hospedagem:** o Blueprint usa o plano Free, com suspensão após 15 minutos sem tráfego e memória de 512 MB; pode haver cold start e reinícios. O endpoint da demonstração é público e não deve receber dados pessoais/sensíveis.
