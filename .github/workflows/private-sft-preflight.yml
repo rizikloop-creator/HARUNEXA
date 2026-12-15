@@ -1,0 +1,99 @@
+name: HARUNEXA private pt-BR SFT preflight (no training)
+
+on:
+  push:
+    paths:
+      - "scripts/preflight_ptbr_private_sft.py"
+      - "training/train_sft.py"
+      - "training/chat_format.py"
+      - "training/model.py"
+      - "training/checkpoint_compat.py"
+      - "training/tokenizer.py"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv"
+      - "data/authorizations/ptbr_instruction_candidates_v2.authorization.json"
+      - ".github/workflows/private-sft-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch and tokenizer dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+
+      - name: Retrieve immutable synthetic smoke checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-synthetic-smoke-training
+          repository: rizikloop-creator/HARUNEXA
+          run-id: 49472220779
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+
+      - name: Verify checkpoint provenance and SHA-256
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          candidates = list(Path("base-artifact").rglob("*.pt"))
+          assert len(candidates) == 1, f"Expected one checkpoint, found {candidates}"
+          checkpoint = candidates[0]
+          provenance = json.loads((Path("base-artifact") / "outputs/training-provenance.json").read_text(encoding="utf-8"))
+          actual = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+          assert actual == provenance["checkpoint"]["sha256"], (actual, provenance["checkpoint"]["sha256"])
+          assert provenance["initialization"] == "from_scratch"
+          assert provenance["steps"] == 120
+          print(json.dumps({"checkpoint": str(checkpoint), "sha256": actual, "step": provenance["steps"], "architecture": provenance["architecture"]}, indent=2))
+          Path("base-checkpoint-path.txt").write_text(str(checkpoint), encoding="utf-8")
+          Path("base-checkpoint-sha256.txt").write_text(actual, encoding="utf-8")
+          PY
+
+      - name: Prepare group-isolated split and run SFT preflight (no optimizer/no training)
+        run: |
+          BASE="$(cat base-checkpoint-path.txt)"
+          SHA="$(cat base-checkpoint-sha256.txt)"
+          python scripts/preflight_ptbr_private_sft.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl \
+            --review-tsv data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv \
+            --authorization data/authorizations/ptbr_instruction_candidates_v2.authorization.json \
+            --checkpoint "$BASE" \
+            --expected-checkpoint-sha256 "$SHA" \
+            --output-dir outputs/ptbr-private-sft-preflight \
+            --seed 42
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("outputs/ptbr-private-sft-preflight/preflight-report.json").read_text(encoding="utf-8"))
+          assert report["status"] == "PREFLIGHT_PASSED_NO_TRAINING_PERFORMED", report
+          assert report["training_started"] is False and report["weights_written"] is False
+          assert report["dataset_records"] == 33
+          assert report["train_conversations"] == 27 and report["validation_conversations"] == 6
+          assert len(set(report["train_group_ids"]) & set(report["validation_group_ids"])) == 0
+          assert report["forward_pass"] == "finite_logits"
+          PY
+
+      - name: Upload private preflight split and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-ptbr-private-sft-preflight
+          path: outputs/ptbr-private-sft-preflight/
+          if-no-files-found: error
+          retention-days: 7
