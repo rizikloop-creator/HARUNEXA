@@ -25,6 +25,7 @@ import torch
 from training.train_sft import (
     assert_disjoint_splits,
     collate_examples,
+    encode_no_eos,
     prepare_examples,
     sha256_file,
     validate_conversation,
@@ -157,7 +158,7 @@ def main() -> None:
     ):
         for row in split_rows:
             answer = row["messages"][-1]["content"]
-            answer_tokens = tokenizer.encode(answer, add_eos=False) if tokenizer is not None else list(answer.encode("utf-8"))
+            answer_tokens = encode_no_eos(answer, tokenizer)
             windows = prepare_examples(row["messages"], tokenizer, config.block_size)
             covered = [token for window in windows for token in window["answer_token_ids"]]
             if covered != answer_tokens:
