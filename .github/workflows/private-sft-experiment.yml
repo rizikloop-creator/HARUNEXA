@@ -140,7 +140,7 @@ jobs:
           metrics = Path("/tmp/harunexa-private-sft-experiment.metrics.jsonl")
           report = {
             "experiment": "HARUNEXA private pt-BR SFT pilot",
-            "base_checkpoint_sha256": "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35",
+            "base_checkpoint_sha256": "29c5807a2fab4ca8137e259480b240207bc05f4bbb85cb485ad26dfaa9faa59b",
             "steps_requested": 100,
             "train_conversations": 9,
             "validation_conversations": 2,
