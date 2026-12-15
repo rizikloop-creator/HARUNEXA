@@ -187,3 +187,7 @@ A prioridade permanente é ampliar a biblioteca HARUNEXA em ciência, educação
 ## Biblioteca avançada e rastreável
 
 A expansão contínua da biblioteca HARUNEXA é uma prioridade do plano mestre. Começamos por dois artefatos de descoberta separados: metadados científicos OpenAlex CC0 e grafo estruturado Wikidata CC0, com manifestos e hashes. Eles não autorizam baixar ou treinar sobre artigos integrais. Consulte [o plano de expansão e direitos](docs/KNOWLEDGE_LIBRARY_EXPANSION_2026-12-15.md).
+
+## Novos candidatos de instrução pt-BR — 15/12/2026
+
+Foram adicionados 33 diálogos originais em fila de revisão, ainda bloqueados para treino. A pré-auditoria e a autorização pendente estão em `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md`. Três livros do catálogo MEC foram triados individualmente, mas os arquivos digitais permanecem em HOLD até conferir a edição/transcrição: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.
