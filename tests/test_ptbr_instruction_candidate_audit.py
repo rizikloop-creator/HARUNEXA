@@ -97,7 +97,7 @@ class InstructionCandidateAuditTests(unittest.TestCase):
                 "rights_evidence_url": "user-authorization:chat-2026-12-15",
                 "training_permission": "yes",
             })
-            path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
             report = audit(path)
             self.assertEqual(report["private_use_authorized"], 1)
             self.assertEqual(report["human_quality_review_approved"], 0)
