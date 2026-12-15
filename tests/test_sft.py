@@ -1,0 +1,137 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+
+from training.model import HarunexaGPT, ModelConfig
+from training.sft import (
+    SFTDataError,
+    build_sft_example,
+    load_approved_examples,
+    run_sft,
+    sha256_file,
+    validate_base_provenance,
+)
+
+
+def write_jsonl(path: Path, rows):
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+
+
+def approved_row(identifier, prompt="Quanto é 2 + 2?", response="4."):
+    return {
+        "id": identifier,
+        "prompt": prompt,
+        "response": response,
+        "source": "conteúdo original revisado",
+        "license": "OWNED-ORIGINAL",
+        "rights_status": "approved",
+        "review_status": "approved",
+        "reviewer": "revisor-humano",
+        "reviewed_at": "2026-12-14T12:00:00Z",
+    }
+
+
+class SFTPipelineTests(unittest.TestCase):
+    def test_loss_targets_only_assistant_response(self):
+        inputs, labels = build_sft_example(
+            "Responda em uma palavra: sim ou não.",
+            "Sim.",
+            tokenizer=None,
+            block_size=128,
+        )
+        self.assertEqual(inputs.ndim, 1)
+        self.assertEqual(labels.shape, inputs.shape)
+        masked = (labels == -100).nonzero().flatten()
+        active = (labels != -100).nonzero().flatten()
+        self.assertGreater(masked.numel(), 0)
+        self.assertGreater(active.numel(), 0)
+        self.assertEqual(int(active[0]), int(masked[-1]) + 1)
+        self.assertLessEqual(inputs.numel(), 128)
+
+    def test_unapproved_example_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "train.jsonl"
+            row = approved_row("bad-1")
+            row["rights_status"] = "pending"
+            write_jsonl(path, [row])
+            with self.assertRaisesRegex(SFTDataError, "unapproved"):
+                load_approved_examples(path, tokenizer=None, block_size=128)
+
+    def test_dataset_rejects_missing_human_review_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "train.jsonl"
+            row = approved_row("bad-2")
+            row.pop("reviewer")
+            write_jsonl(path, [row])
+            with self.assertRaisesRegex(SFTDataError, "approval/provenance"):
+                load_approved_examples(path, tokenizer=None, block_size=128)
+
+    def test_base_checkpoint_requires_approved_rights_review_and_matching_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "base.pt"
+            base.write_bytes(b"checkpoint-fixture")
+            pending = root / "pending.json"
+            pending.write_text(json.dumps({
+                "rights_review": {"status": "pending", "reviewer": "x", "reviewed_at": "2026-12-14"},
+                "checkpoint": {"sha256": sha256_file(base)},
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(SFTDataError, "independent rights_review"):
+                validate_base_provenance(pending, base)
+            approved = root / "approved.json"
+            approved.write_text(json.dumps({
+                "rights_review": {"status": "approved", "reviewer": "revisor-humano", "reviewed_at": "2026-12-14T12:00:00Z"},
+                "checkpoint": {"sha256": "0" * 64},
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(SFTDataError, "SHA-256"):
+                validate_base_provenance(approved, base)
+
+    def test_one_step_sft_creates_a_new_checkpoint_without_overwriting_base(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "base.pt"
+            output = root / "sft.pt"
+            config = ModelConfig(vocab_size=257, block_size=128, n_layer=1, n_head=1, n_embd=8, dropout=0.0)
+            model = HarunexaGPT(config)
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": config.to_dict(),
+                "tokenizer": {"type": "utf8-byte"},
+                "step": 2,
+            }, base)
+            provenance = root / "base-provenance.json"
+            provenance.write_text(json.dumps({
+                "rights_review": {"status": "approved", "reviewer": "revisor-humano", "reviewed_at": "2026-12-14T12:00:00Z"},
+                "checkpoint": {"sha256": sha256_file(base)},
+            }), encoding="utf-8")
+            train_path, valid_path = root / "train.jsonl", root / "valid.jsonl"
+            write_jsonl(train_path, [approved_row("train-1"), approved_row("train-2", "Diga oi.", "Oi.")])
+            write_jsonl(valid_path, [approved_row("valid-1", "Quanto é 3 + 1?", "4.")])
+            previous_hash = sha256_file(base)
+            report = run_sft(
+                base, provenance, train_path, valid_path, output,
+                steps=2, batch_size=1, learning_rate=1e-4, eval_interval=1,
+                seed=7, device_name="cpu",
+            )
+            self.assertTrue(output.is_file())
+            self.assertTrue(output.with_suffix(".sft-report.json").is_file())
+            self.assertEqual(sha256_file(base), previous_hash)
+            saved = torch.load(output, map_location="cpu", weights_only=True)
+            self.assertEqual(saved["step"], 2)
+            self.assertEqual(saved["sft_steps"], 2)
+            self.assertEqual(report["train_examples"], 2)
+            self.assertEqual(report["validation_examples"], 1)
+
+    def test_sft_cannot_overwrite_base_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "same.pt"
+            with self.assertRaisesRegex(SFTDataError, "must not overwrite"):
+                run_sft(path, path, path, path, path)
+
+
+if __name__ == "__main__":
+    unittest.main()
