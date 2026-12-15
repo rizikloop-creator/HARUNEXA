@@ -1,0 +1,95 @@
+# Plano mestre de engenharia — HARUNEXA
+**Atualizado em:** 15/12/2026  
+**Objetivo:** construir e servir uma IA própria, com modelo central treinado pela equipe, conhecimento rastreável e módulos auxiliares locais. O modelo HARUNEXA é o único gerador central: não há fallback para GPT, Claude, Gemini, Grok ou APIs de outros modelos.
+
+Este documento consolida as frentes de engenharia e direitos. Ele não declara concluídas etapas que ainda dependem de execução, aprovação humana ou evidência.
+
+## 1. Estado confirmado no repositório
+
+- Existe um baseline causal treinável em PyTorch, tokenizer de bytes e BPE versionado, pipeline de dados, checkpoints e avaliação.
+- O smoke sintético de 100 passos/152.256 parâmetros comprovou o ciclo técnico, mas não é um modelo conversacional.
+- Há checkpoints experimentais anteriores BPE-1024/15k e BPE-2048/15k preservados, com tokenizadores correspondentes; seus direitos e condições de uso permanecem pendentes.
+- A PR #7 contém correções de KV-cache, comparação com/sem cache, compatibilidade de checkpoints legados, contrato do SFT e avaliação multi-turno. Os workflows associados passaram: 49452792231 e 49452792325. A PR continua em rascunho e não está incorporada à branch principal.
+- A avaliação multi-turno gerou saídas, mas ainda não demonstrou qualidade conversacional suficiente. Consultar `training/MULTITURN_EVAL_FINDINGS_2026-12-15.md` na branch da PR #7 antes de tomar decisões.
+- `harunexa-config.js` ainda tem `apiBaseUrl` vazio. Portanto, a interface não está conectada ao serviço próprio.
+- O gate de corpus externo continua fechado. Nenhum documento externo deve ser liberado por inferência automática de licença, por lote ou apenas por metadados.
+
+## 2. Cérebro e arquitetura
+
+### Existe
+- Decoder-only causal treinável em PyTorch.
+- Tokenizer BPE próprio aprendido apenas no conjunto de treino, com fallback para bytes.
+- Baseline de atenção causal e smoke training.
+- Checkpoints e benchmarks com hashes.
+
+### Trabalho obrigatório
+1. Integrar e revisar a correção de KV-cache: equivalência de logits e sequências com/sem cache, inclusive após deslizamento da janela de contexto.
+2. Preservar compatibilidade estrita com checkpoints e tokenizadores antigos; nunca converter pesos silenciosamente.
+3. Consolidar RoPE, RMSNorm, atenção e normalização por testes controlados, mantendo comparações reproduzíveis.
+4. Corrigir e validar SFT: perda apenas nos tokens de resposta, separação por conversa/obra, gate de direitos e checkpoint de saída separado.
+5. Construir avaliação pt-BR de instruções, factualidade, robustez, continuidade multi-turno e qualidade linguística.
+6. Manter teste final reservado: não ajustar hiperparâmetros com base nos resultados do teste.
+7. Escalar em etapas, de milhões para tamanhos maiores, somente quando houver hardware, dados autorizados e avaliação que justifiquem o aumento.
+
+## 3. Direitos e conhecimento
+
+1. Revisar cada documento individualmente no `rights_registry.tsv`, incluindo edição, autoria, tradução, origem, licença exata, URL de evidência, privacidade e permissões para treinamento, uso comercial e distribuição de pesos.
+2. Gerar a allowlist exclusivamente por `scripts/validate_rights_registry.py`; não editar allowlist manualmente para contornar o gate.
+3. Separar treino, validação e teste por obra/documento ou grupo de conversa, evitando vazamento entre divisões.
+4. Importar somente itens aprovados, com manifesto, hashes e proveniência.
+5. Alimentar o RAG apenas com conteúdo autorizado; cada trecho recuperado deve manter fonte, versão e referência.
+6. Atualizar o RAG incrementalmente após revisão de novos documentos, sem retreinar o cérebro a cada atualização de conhecimento.
+
+## 4. BC-TEXTO / Biblioteca Comum — UEL
+
+- A fila histórica de PDFs e grupos de autores é material de revisão, não corpus liberado.
+- A amostra anteriormente auditada ficou em revisão manual; nenhum item deve ser considerado aprovado apenas por detecção automática de CC BY, CC0 ou outra licença.
+- Revisar arquivo a arquivo: título, autor, edição, tradução, licença aplicável, URL de evidência e permissões específicas.
+- Não baixar o pacote integral de aproximadamente 57 GB. Trabalhar com URLs selecionadas e limites de tamanho.
+- Não misturar resultados de snapshots diferentes (por exemplo, filas de 50 e 20 itens).
+- Só depois da decisão humana registrar os direitos, gerar allowlist, importar e produzir manifesto/hash.
+
+## 5. DOU, legislação e STF
+
+- Distinguir sempre texto normativo, jurisprudência e doutrina.
+- Para o DOU, manter revisão de privacidade, dados pessoais, versão oficial, hashes e direitos; CC0 declarado não equivale a aprovação automática.
+- Para STF, definir fontes oficiais e revisar separadamente os direitos e condições de uso de ementas, acórdãos e relatórios.
+- Priorizar jurisprudência como RAG com citações verificáveis antes de considerar qualquer treinamento.
+- Não produzir resposta jurídica como fato sem evidência; declarar limites e citar documento, órgão, versão e trecho.
+- Manter dispositivos legais e registros jurídicos auditáveis.
+
+## 6. Serviço e interface
+
+1. Executar o serviço de inferência com checkpoint identificado e endpoint próprio.
+2. Testar contrato, autenticação, limites de requisição, logs sem conteúdo sensível e carregamento seguro de pesos.
+3. Configurar `harunexa-config.js` somente com a origem HTTPS efetivamente implantada; nunca inserir segredos no frontend.
+4. Testar conversa completa na interface, memória explícita, RAG e respostas sem evidência.
+5. Não publicar endpoint aberto nem pesos sem controles de segurança e decisão de direitos.
+6. A interface deve informar claramente quando o serviço não está conectado; não simular respostas.
+
+## 7. Sequência de execução
+
+| Ordem | Entrega | Critério de conclusão |
+|---|---|---|
+| 1 | Revisar PR #7 e coordenar PRs #2–#5 | Revisão de código, testes e direitos; merge deliberado, sem automerge |
+| 2 | Fechar diagnóstico do modelo | Relatório multi-turno analisado e limitações registradas |
+| 3 | Concluir gate do primeiro corpus | Pequeno lote com aprovação documental individual e allowlist validada |
+| 4 | Executar treino real controlado | Dados autorizados, splits por obra, configuração/hash/checkpoint reproduzíveis |
+| 5 | Avaliar e iterar arquitetura | Teste reservado, bits por byte e tarefas pt-BR; sem alegar capacidade não medida |
+| 6 | Validar SFT | Somente instruções aprovadas; base preservada e saída separada |
+| 7 | Servir o cérebro próprio | Endpoint seguro e interface conectada exclusivamente à HARUNEXA |
+| 8 | Ativar RAG autorizado | Recuperação com proveniência e citações corretas |
+| 9 | Escalar e integrar percepção | Mais parâmetros/dados e módulos locais de visão/áudio com avaliações próprias |
+| 10 | Expandir jurídico/STF | Fontes oficiais, direitos, privacidade e citações estáveis |
+
+## 8. Regras que não podem ser quebradas
+
+- Não usar outro modelo de IA como fallback ou gerador central.
+- Não afirmar que um treino, checkpoint, teste ou aprovação ocorreu sem artefato verificável.
+- Não liberar corpus por lote ou por detecção automática de licença.
+- Não contaminar teste reservado nem misturar obras entre splits.
+- Não sobrescrever checkpoints originais; registrar hashes e manter saídas separadas.
+- Módulos auxiliares (RAG, visão e áudio) fornecem evidências estruturadas; o cérebro HARUNEXA formula a resposta.
+- Quando não houver evidência suficiente, a HARUNEXA deve admitir a incerteza.
+
+**Próximo passo imediato:** revisar a PR #7 e o relatório multi-turno, coordenando as PRs #2–#5; em paralelo, continuar somente a revisão documental individual do primeiro lote. Não iniciar pretraining/SFT de produção enquanto o gate correspondente estiver fechado.
