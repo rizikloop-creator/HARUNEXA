@@ -135,7 +135,7 @@ class SFTDataTests(unittest.TestCase):
         model = HarunexaGPT(ModelConfig(
             vocab_size=257, block_size=220, n_layer=1, n_head=2, n_embd=16, dropout=0.0
         ))
-        logits, _ = model(x)
+        logits, _, _ = model(x)
         loss = torch.nn.functional.cross_entropy(
             logits.reshape(-1, 257), y.reshape(-1), ignore_index=IGNORE_INDEX
         )
