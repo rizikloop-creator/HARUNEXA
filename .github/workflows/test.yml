@@ -39,9 +39,10 @@ jobs:
           from pathlib import Path
           report = json.loads(Path("reports/ptbr-instruction-candidates-preaudit.json").read_text(encoding="utf-8"))
           assert report["records"] == 33, report
-          assert report["rights_approved"] == 0, report
-          assert report["training_authorized"] == 0, report
-          assert report["status"] == "STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING", report
+          assert report["private_use_authorized"] == 33, report
+          assert report["human_quality_review_approved"] == 0, report
+          assert report["training_ready"] == 0, report
+          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_PENDING", report
           PY
       - name: Build BC-TEXTO per-file review queue
         run: |
