@@ -1,0 +1,213 @@
+name: HARUNEXA approved Gutenberg pretraining — BPE 2048
+
+on:
+  push:
+    branches:
+      - train/gutenberg-bpe2048-authorized-2026-12-15
+    paths:
+      - "data/rights_registry.tsv"
+      - "data/raw/gutenberg_approved/manifest-2026-12-15.json"
+      - "scripts/prepare_approved_gutenberg.py"
+      - "scripts/prepare_approved_gutenberg_batch.py"
+      - "scripts/validate_rights_registry.py"
+      - "training/authorization.py"
+      - "training/train.py"
+      - "training/evaluate_lm.py"
+      - "tests/test_prepare_approved_gutenberg.py"
+      - "tests/test_gutenberg_rights_registry.py"
+      - "tests/test_evaluate_lm.py"
+      - ".github/workflows/gutenberg-bpe2048-pretraining.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pretrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-training.txt
+            requirements-training-fast.txt
+            requirements-pdf-audit.txt
+
+      - name: Install CPU PyTorch and repository dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+          python -m pip install -r requirements-pdf-audit.txt
+
+      - name: Run full project regression suite before any training
+        run: |
+          npm test
+          python -m compileall -q scripts training tests
+          python -m unittest discover -s tests -v
+
+      - name: Validate all 12 individual rights records
+        run: |
+          python scripts/validate_rights_registry.py \
+            --registry data/rights_registry.tsv \
+            --export-allowlist /tmp/gutenberg-rights-allowlist.tsv
+
+      - name: Download and prepare complete Gutenberg works; verify hashes and no word loss
+        run: |
+          python scripts/prepare_approved_gutenberg_batch.py \
+            --source-manifest data/raw/gutenberg_approved/manifest-2026-12-15.json \
+            --rights-registry data/rights_registry.tsv \
+            --output-dir /tmp/harunexa-gutenberg
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("/tmp/harunexa-gutenberg/preparation-report.json").read_text(encoding="utf-8"))
+          assert report["status"] == "AUTHORIZED_CORPUS_PREPARED"
+          assert report["authorization"]["authorization_type"] == "human_reviewed_external_documents"
+          assert report["work_count"] == 12
+          assert report["train_works"] == 10
+          assert report["validation_works"] == 1
+          assert report["test_works"] == 1
+          assert report["word_sequence_preserved_for_all_works"] is True
+          print(json.dumps({k:report[k] for k in ("status","work_count","train_works","validation_works","test_works","train_windows","validation_windows","test_windows","train_characters","validation_characters","test_characters")},ensure_ascii=False))
+          PY
+
+      - name: Train a fresh 15,000-step BPE-2048 candidate from scratch
+        run: |
+          mkdir -p outputs/experimental
+          python -m training.train \
+            --train /tmp/harunexa-gutenberg/train.jsonl \
+            --valid /tmp/harunexa-gutenberg/valid.jsonl \
+            --test /tmp/harunexa-gutenberg/test.jsonl \
+            --manifest /tmp/harunexa-gutenberg/manifest.json \
+            --output outputs/experimental/harunexa-gutenberg-bpe2048.pt \
+            --steps 15000 \
+            --batch-size 2 \
+            --block-size 220 \
+            --layers 4 \
+            --heads 4 \
+            --width 128 \
+            --dropout 0.1 \
+            --learning-rate 0.0003 \
+            --warmup-steps 500 \
+            --min-learning-rate 0.00003 \
+            --weight-decay 0.1 \
+            --eval-interval 250 \
+            --eval-batches 20 \
+            --seed 42 \
+            --device cpu \
+            --tokenizer fast-bpe \
+            --tokenizer-vocab-size 2048 \
+            --tokenizer-min-frequency 2
+
+      - name: Evaluate validation bits per byte
+        if: success()
+        run: |
+          python -m training.evaluate_lm \
+            --checkpoint outputs/experimental/harunexa-gutenberg-bpe2048.pt \
+            --manifest /tmp/harunexa-gutenberg/manifest.json \
+            --train /tmp/harunexa-gutenberg/train.jsonl \
+            --valid /tmp/harunexa-gutenberg/valid.jsonl \
+            --test /tmp/harunexa-gutenberg/test.jsonl \
+            --split validation \
+            --output outputs/experimental/harunexa-gutenberg-bpe2048-validation-bpb.json \
+            --device cpu
+
+      - name: Evaluate untouched whole-work test split in bits per byte
+        if: success()
+        run: |
+          python -m training.evaluate_lm \
+            --checkpoint outputs/experimental/harunexa-gutenberg-bpe2048.pt \
+            --manifest /tmp/harunexa-gutenberg/manifest.json \
+            --train /tmp/harunexa-gutenberg/train.jsonl \
+            --valid /tmp/harunexa-gutenberg/valid.jsonl \
+            --test /tmp/harunexa-gutenberg/test.jsonl \
+            --split test \
+            --output outputs/experimental/harunexa-gutenberg-bpe2048-test-bpb.json \
+            --device cpu
+
+      - name: Evaluate pt-BR generation on the same 30-task capability benchmark
+        if: success()
+        run: |
+          python -m training.evaluate_tasks \
+            --checkpoint outputs/experimental/harunexa-gutenberg-bpe2048.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output outputs/experimental/harunexa-gutenberg-bpe2048-ptbr-evaluation.json \
+            --device cpu \
+            --max-new-tokens 160 \
+            --temperature 0.2 \
+            --top-k 40 \
+            --seed 42
+
+      - name: Write candidate summary without approving or deploying it
+        if: success()
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path("outputs/experimental")
+          def sha(path):
+              h=hashlib.sha256()
+              with path.open("rb") as f:
+                  for chunk in iter(lambda:f.read(1024*1024),b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          metrics=[json.loads(line) for line in (root/"harunexa-gutenberg-bpe2048.metrics.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          validation=json.loads((root/"harunexa-gutenberg-bpe2048-validation-bpb.json").read_text(encoding="utf-8"))
+          test=json.loads((root/"harunexa-gutenberg-bpe2048-test-bpb.json").read_text(encoding="utf-8"))
+          generation=json.loads((root/"harunexa-gutenberg-bpe2048-ptbr-evaluation.json").read_text(encoding="utf-8"))
+          checkpoint=root/"harunexa-gutenberg-bpe2048.pt"
+          tokenizer=root/"harunexa-gutenberg-bpe2048.tokenizer.json"
+          summary={
+              "candidate":"HARUNEXA Gutenberg BPE-2048 pretraining",
+              "status":"EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION",
+              "checkpoint_sha256":sha(checkpoint),
+              "tokenizer_sha256":sha(tokenizer),
+              "checkpoint_step":metrics[-1]["step"] if metrics else None,
+              "best_validation_loss":min(x["validation_loss"] for x in metrics) if metrics else None,
+              "model_config":validation["model_config"],
+              "tokenizer_type":validation["tokenizer_type"],
+              "tokenizer_vocab_size":validation["tokenizer_vocab_size"],
+              "validation_bits_per_byte":validation["bits_per_byte"],
+              "test_bits_per_byte":test["bits_per_byte"],
+              "test_token_perplexity":test["token_perplexity"],
+              "ptbr_tasks":generation["task_count"],
+              "ptbr_manual_scores":"NOT_REVIEWED",
+              "training_metrics":metrics,
+              "rights_and_split_manifest_sha256":validation["manifest_sha256"],
+              "original_checkpoints_modified":False,
+              "deployment_enabled":False,
+              "decision":"Candidate requires human review and quality gates; do not deploy automatically."
+          }
+          (root/"harunexa-gutenberg-bpe2048-summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps({k:summary[k] for k in ("status","checkpoint_sha256","checkpoint_step","validation_bits_per_byte","test_bits_per_byte","ptbr_tasks","deployment_enabled")},ensure_ascii=False))
+          PY
+
+      - name: Upload experimental checkpoint and metrics only; never deploy automatically
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-gutenberg-bpe2048-experimental-candidate
+          path: |
+            outputs/experimental/harunexa-gutenberg-bpe2048.pt
+            outputs/experimental/harunexa-gutenberg-bpe2048.tokenizer.json
+            outputs/experimental/harunexa-gutenberg-bpe2048.metrics.jsonl
+            outputs/experimental/harunexa-gutenberg-bpe2048-validation-bpb.json
+            outputs/experimental/harunexa-gutenberg-bpe2048-test-bpb.json
+            outputs/experimental/harunexa-gutenberg-bpe2048-ptbr-evaluation.json
+            outputs/experimental/harunexa-gutenberg-bpe2048-summary.json
+            /tmp/harunexa-gutenberg/manifest.json
+            /tmp/harunexa-gutenberg/preparation-report.json
+          if-no-files-found: warn
+          retention-days: 7
