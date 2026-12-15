@@ -116,3 +116,15 @@ O relatório `training/MULTITURN_EVAL_FINDINGS_2026-12-15.md` avaliou seis taref
 ## Primeiro lote jurídico candidato — 15/12/2026
 
 Foram selecionados três atos oficiais para revisão por documento: Constituição compilada, Lei 12.527/2011 e Lei 13.709/2018. A base autoral é o art. 8º, IV, da Lei 9.610/1998, que exclui atos oficiais da proteção autoral. O uso inicial recomendado é RAG jurídico com citações, preservando versão e data; os textos não formam um corpus geral de português. **Continuam em HOLD até a captura do texto canônico, conferência de versão/PII e revisão humana individual.** Nenhuma allowlist foi exportada para esses itens. Documento de triagem: docs/FIRST_LEGAL_CORPUS_CANDIDATES_2026-12-15.md.
+
+
+## Consolidação e validação pós-merge — 15/12/2026
+
+- **PR #7:** merged na main (commit `ceeaa6890b11ca94154b35a237efa1712e25d988`); KV-cache, comparação sem cache, compatibilidade estrita de checkpoints e serviço local integrado.
+- **PR #8:** consolidação de autorização por manifesto, isolamento de documentos entre splits, importador, Colab, SFT privado e documentação integrada na main. PRs antigas #2–#5 foram encerradas como supersedidas por #8, com comentários preservando o escopo e o histórico.
+- **Gate de pretraining:** obrigatório via `--manifest`; valida hashes, contagens, proveniência e isolamento por document_id/texto normalizado em train/validation/test. Workflow Colab e smoke atualizado.
+- **Smoke atual:** run [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682) passou, 120 passos/CPU, modelo experimental de 152k? (não usar esse valor: arquitetura reportada é 2 camadas/largura 64; o número exato de parâmetros não foi recalculado nesta atualização), 15/5/3 documentos sintéticos e manifesto interno sem fonte externa. Checkpoint SHA-256: `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`. Avaliação de 12 tarefas permaneceu ilegível.
+- **Motor HTTP:** run [49458525711](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458525711) passou com checkpoint sintético atual e validou carregamento, /health, duas chamadas /generate e transporte multi-turno. Não demonstra resposta coerente.
+- **SFT:** piloto privado de 11 diálogos permanece como teste técnico de 100 passos, sem melhoria conversacional comprovada; peso não retido nem distribuído.
+- **Fontes legais:** três textos normativos oficiais (Constituição, LAI e LGPD) foram registrados como candidatos para RAG jurídico. O art. 8º, IV, da Lei 9.610/1998 exclui atos oficiais de proteção autoral, mas snapshots, escopo normativo, privacidade e registros documentais ainda exigem revisão antes de liberar uso. Nenhum deles está na allowlist.
+- **Site:** GitHub Pages publicado; serviço Python validado em runner, mas não existe endpoint HTTPS autenticado persistente. `apiBaseUrl` permanece vazio deliberadamente.
