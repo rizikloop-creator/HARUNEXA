@@ -10,6 +10,7 @@ on:
       - "scripts/validate_legacy_artifacts.py"
       - "scripts/validate_smoke_architecture.py"
       - "training/evaluate_conversations.py"
+      - "training/serve.py"
       - "training/generation_suite.py"
       - "training/compare_generations.py"
       - "tests/test_compare_generations.py"
