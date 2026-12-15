@@ -43,7 +43,7 @@ def benchmark(model, tokens: torch.Tensor, device: torch.device, normalization_b
                 continue
             x = chunk[:-1].unsqueeze(0).to(device)
             y = chunk[1:].unsqueeze(0).to(device)
-            logits, _ = model(x)
+            logits, _, _ = model(x)
             loss_sum = F.cross_entropy(
                 logits.reshape(-1, logits.size(-1)),
                 y.reshape(-1),
