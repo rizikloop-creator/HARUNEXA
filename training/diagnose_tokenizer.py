@@ -15,6 +15,7 @@ from typing import Any
 
 from training.data import load_texts
 from training.fast_tokenizer import FastByteBPETokenizer
+from training.authorization import validate_training_authorization
 
 
 def sha256_file(path: Path) -> str:
@@ -77,6 +78,7 @@ def main() -> None:
     parser.add_argument("--train", required=True, type=Path)
     parser.add_argument("--valid", required=True, type=Path)
     parser.add_argument("--test", required=True, type=Path)
+    parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--vocab-sizes", nargs="+", type=int, default=[512, 1024, 2048])
     parser.add_argument("--min-frequency", type=int, default=2)
@@ -88,13 +90,20 @@ def main() -> None:
     if args.min_frequency < 2 or args.word_sample_limit < 1:
         parser.error("min-frequency must be >= 2 and word-sample-limit must be positive")
 
+    try:
+        authorization = validate_training_authorization(
+            args.manifest, args.train, args.valid, args.test
+        )
+    except (OSError, ValueError, PermissionError) as exc:
+        parser.error(f"Tokenizer fitting blocked by authorization gate: {exc}")
+
     train_texts = load_texts(args.train)
     valid_texts = load_texts(args.valid)
     test_texts = load_texts(args.test)
 
     report: dict[str, Any] = {
         "experiment": "Portuguese byte-level BPE tokenizer diagnostics; no language-model training",
-        "rights_status": "PENDING_INDEPENDENT_HUMAN_REVIEW; this report is not a commercial-use clearance",
+        "authorization": authorization,
         "fit_policy": "Each tokenizer is trained only on train.jsonl; validation and test are measurement-only",
         "min_frequency": args.min_frequency,
         "word_sample_limit_per_split": args.word_sample_limit,
