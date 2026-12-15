@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10131c"><meta name="description" content="HARUNEXA — inteligência artificial própria">
+<meta name="theme-color" content="#10131c"><meta name="description" content="HARUNEXA — inteligência artificial própria em construção">
 <title>HARUNEXA AI</title><link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -19,8 +19,10 @@
 <div class="nav">◌ Memória <small>local e explícita</small></div>
 <p class="side-foot">HARUNEXA · núcleo experimental próprio</p></aside>
 <section class="main"><header><button id="sidebar-toggle" class="icon-button" type="button" aria-label="Abrir conversas" aria-expanded="false">☰</button><strong class="mobile-brand">HARUNEXA <em>AI</em></strong><span id="status">● Verificando núcleo próprio…</span></header>
-<section id="welcome" class="welcome"><div class="orb">H</div><p class="eyebrow">INTELIGÊNCIA ARTIFICIAL PRÓPRIA</p><h1>HARUNEXA<br><em>em construção contínua.</em></h1><p>Modelo próprio, memória local, planejamento e revisão estrutural. As capacidades são identificadas conforme forem realmente testadas.</p>
-<div class="features"><article>🧠<b>Cérebro próprio</b><small>Transformer experimental</small></article><article>📚<b>Memória</b><small>Salva sob comando</small></article><article>🧭<b>Planejamento</b><small>Planos persistentes</small></article></div></section>
+<section id="welcome" class="welcome"><div class="orb">H</div><p class="eyebrow">INTELIGÊNCIA ARTIFICIAL PRÓPRIA</p><h1>HARUNEXA<br><em>em construção contínua.</em></h1><p>Modelo próprio (RoPE + RMSNorm), memória local, planejamento e revisão estrutural. O cérebro ainda está em fase experimental — respostas úteis exigem checkpoint treinado + serviço conectado.</p>
+<div class="features"><article>🧠<b>Cérebro próprio</b><small>Transformer com RoPE</small></article><article>📚<b>Memória</b><small>Salva sob comando</small></article><article>🧭<b>Planejamento</b><small>Planos persistentes</small></article></div>
+<p class="status-note" id="welcome-note">Enquanto o apiBaseUrl estiver vazio em <code>harunexa-config.js</code>, a interface permanece honesta e não inventa respostas.</p>
+</section>
 <section id="messages" aria-live="polite"></section>
 <form id="chat">
 <textarea id="prompt" rows="2" maxlength="12000" placeholder="Escreva sua mensagem..."></textarea>
@@ -30,6 +32,6 @@
 </div>
 </form>
 <p class="commands">Comandos: <code>/lembrar texto</code> · <code>/memoria</code> · <code>/plano objetivo :: etapa 1 | etapa 2</code> · <code>/planos</code> · <code>/conhecimento</code> · <code>/etapa ID número iniciar|concluir|bloquear</code></p>
-<footer>Modelo de linguagem experimental. Memória salva neste navegador; áudio, visão e pesquisa ainda não estão conectados.</footer></section></main>
+<footer>Modelo de linguagem experimental próprio. Memória salva neste navegador. Sem fallback para outras IAs.</footer></section></main>
 <script src="./harunexa-config.js"></script>
 <script type="module" src="./src/app.js"></script></body></html>
