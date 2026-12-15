@@ -14,6 +14,13 @@ Este documento consolida as frentes de engenharia e direitos. Ele não declara c
 - `harunexa-config.js` ainda tem `apiBaseUrl` vazio. Portanto, a interface não está conectada ao serviço próprio.
 - O gate de corpus externo continua fechado. Nenhum documento externo deve ser liberado por inferência automática de licença, por lote ou apenas por metadados.
 
+
+## 1.1 Resultado da avaliação multi-turno (PR #7)
+
+O relatório `training/MULTITURN_EVAL_FINDINGS_2026-12-15.md` avaliou seis tarefas em cada um dos três checkpoints. Os três geraram texto em 6/6 chamadas, mas nenhum demonstrou atendimento claro aos critérios: resultado qualitativo 0/6 para BPE-1024/15k, BPE-2048/15k e RoPE/RMSNorm/120 passos. Essa leitura não é uma nota humana independente nem uma métrica estatística ampla; as notas manuais continuam nulas. Os modelos legados geram fragmentos literários ou pseudoportuguês, e o smoke atual não gera português coerente.
+
+**Decisão baseada na evidência:** não iniciar pretraining/SFT de produção e não conectar esses checkpoints como cérebro conversacional pronto. Preservar os artefatos, concluir a revisão das PRs e obter corpus/instruções autorizados. Mais passos, isoladamente, não corrigem a ausência de dados linguísticos adequados.
+
 ## 2. Cérebro e arquitetura
 
 ### Existe
