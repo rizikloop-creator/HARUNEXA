@@ -21,6 +21,35 @@ test("engine never fabricates a local reply when no API is configured", async ()
   }
 });
 
+test("experimental checkpoint is visible but browser generation is blocked", async () => {
+  const oldConfig = globalThis.HARUNEXA_CONFIG;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.HARUNEXA_CONFIG = { apiBaseUrl: "https://harunexa.example/api/" };
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return { ok: true, json: async () => ({
+      ready: true, provider: "own-model", quality_status: "not_conversation_validated",
+      experimental: true, generation_enabled: false, checkpoint_step: 120,
+    }) };
+  };
+  try {
+    const status = await checkEngine();
+    assert.equal(status.ready, true);
+    assert.equal(status.experimental, true);
+    assert.equal(status.generation_enabled, false);
+    await assert.rejects(
+      () => generateReply([{ role: "user", content: "Olá" }]),
+      /checkpoint está em modo experimental/,
+    );
+    assert.equal(calls.length, 1, "must not call /generate for an experimental checkpoint");
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
+    else globalThis.HARUNEXA_CONFIG = oldConfig;
+  }
+});
+
 test("engine checks the native health endpoint and sends conversation to generate", async () => {
   const oldConfig = globalThis.HARUNEXA_CONFIG;
   const oldFetch = globalThis.fetch;
