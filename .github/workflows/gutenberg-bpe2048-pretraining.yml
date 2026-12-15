@@ -5,6 +5,10 @@ on:
     branches:
       - train/gutenberg-bpe2048-authorized-2026-12-15
     paths:
+  pull_request:
+    branches:
+      - main
+    paths:
       - "data/rights_registry.tsv"
       - "data/raw/gutenberg_approved/manifest-2026-12-15.json"
       - "scripts/prepare_approved_gutenberg.py"
