@@ -31,3 +31,64 @@ def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAG
         sections.append(f"{ROLE_NAMES[role]}:\n{content.strip()}")
     sections.append("HARUNEXA:")
     return "\n\n".join(sections)
+
+
+def encode_bounded_prompt(
+    messages: list[dict[str, str]],
+    encode,
+    max_tokens: int,
+    *,
+    byte_level: bool = False,
+) -> list[int]:
+    """Encode the canonical chat prompt and trim it consistently for training/inference.
+
+    The truncation preserves an instruction prefix and the most recent conversation
+    tail. Byte-level prompts are clipped only on Unicode code-point boundaries.
+    """
+    if max_tokens < 1:
+        raise ValueError("max_tokens must be positive")
+    serialized = format_prompt(messages)
+    token_ids = encode(serialized)
+    if len(token_ids) <= max_tokens:
+        return token_ids
+
+    marker = "\\n[contexto anterior omitido]\\n"
+    marker_ids = encode(marker)
+    remaining = max_tokens - len(marker_ids)
+    if remaining < 2:
+        if byte_level:
+            tail = serialized
+            while tail and len(encode(tail)) > max_tokens:
+                tail = tail[1:]
+            return encode(tail)
+        return token_ids[-max_tokens:]
+
+    head_budget = max(1, remaining // 3)
+    tail_budget = remaining - head_budget
+
+    if byte_level:
+        head_text = serialized
+        while head_text and len(encode(head_text)) > head_budget:
+            head_text = head_text[:-1]
+        tail_text = serialized
+        while tail_text and len(encode(tail_text)) > tail_budget:
+            tail_text = tail_text[1:]
+        result = encode(head_text + marker + tail_text)
+        while len(result) > max_tokens and (head_text or tail_text):
+            if len(head_text) > len(tail_text):
+                head_text = head_text[:-1]
+            else:
+                tail_text = tail_text[1:]
+            result = encode(head_text + marker + tail_text)
+        return result
+
+    head = token_ids[:head_budget]
+    tail = token_ids[-tail_budget:]
+    result = head + marker_ids + tail
+    while len(result) > max_tokens:
+        if len(head) > len(tail):
+            head = head[:-1]
+        else:
+            tail = tail[1:]
+        result = head + marker_ids + tail
+    return result
