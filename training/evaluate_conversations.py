@@ -85,6 +85,7 @@ def evaluate_conversations(
                     "top_p": top_p,
                     "repetition_penalty": 1.05,
                 },
+                allow_unvalidated_for_evaluation=True,
             )
             results.append({
                 "id": task["id"],
@@ -137,9 +138,11 @@ def evaluate_conversations(
             "temperature": temperature, "top_k": top_k, "top_p": top_p,
         },
         "results": results,
+        "evaluation_mode": "offline_only_unvalidated_checkpoint_allowed",
+        "public_serving_enabled": engine.quality_status == "conversation_validated",
         "evaluation_policy": (
-            "Responses are unscored. Human review is required for factuality, "
-            "instruction following, language quality and multi-turn consistency."
+            "This offline evaluator may inspect unvalidated checkpoints. The public HTTP service remains fail-closed. "
+            "Responses are unscored; human review is required for factuality, instruction following, language quality and multi-turn consistency."
         ),
         "limitations": [
             "The same evaluator supports legacy and current RoPE/RMSNorm checkpoints; each report identifies its architecture.",
