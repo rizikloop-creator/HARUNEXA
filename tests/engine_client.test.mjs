@@ -31,7 +31,7 @@ test("engine checks the native health endpoint and sends conversation to generat
     if (String(url).endsWith("/health")) {
       return { ok: true, json: async () => ({
         ready: true, provider: "own-model", model_id: "harunexa-test", checkpoint_step: 15000,
-        checkpoint_sha256: "a".repeat(64), tokenizer_type: "fast-byte-bpe", context_tokens: 220,
+        checkpoint_sha256: "a".repeat(64), tokenizer_type: "fast-byte-bpe", context_tokens: 220, sft_steps: 120,
       }) };
     }
     return { ok: true, json: async () => ({
@@ -42,6 +42,7 @@ test("engine checks the native health endpoint and sends conversation to generat
     const status = await checkEngine();
     assert.equal(status.ready, true);
     assert.equal(status.model_id, "harunexa-test");
+    assert.equal(status.sft_steps, 120);
     const answer = await generateReply([{ role: "user", content: "Olá" }], { max_new_tokens: 20 });
     assert.match(answer, /modelo próprio/);
     assert.equal(calls.length, 2);
