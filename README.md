@@ -38,6 +38,10 @@ O artefato `harunexa-synthetic-smoke-training` contém checkpoint, métricas, be
 6. **Percepção:** OCR/visão e ASR locais; resultados estruturados enviados ao cérebro.
 7. **Aplicação:** interface como cliente; inferência e segredos não ficam no frontend.
 
+## Autorização obrigatória para treinamento
+
+Todo pré-treinamento deve ser iniciado com `--manifest`. O gate confere hashes, proveniência e aprovação documental individual; nenhum arquivo pendente ou licença detectada automaticamente é liberado. Consulte [o procedimento de autorização](docs/TRAINING_AUTHORIZATION_GATE.md) e [a auditoria do checkpoint de 15 mil passos](docs/PRETRAINING_AUDIT_2026-12-14.md). O piloto SFT privado está documentado em [PRIVATE_SFT_PILOT_2026-12-15.md](training/PRIVATE_SFT_PILOT_2026-12-15.md) e não produziu um modelo conversacional pronto.
+
 ## Preparação do corpus
 
 Antes de baixar qualquer dado, consulte o [catálogo de fontes e licenças](data/SOURCES.md). Nenhuma fonte externa está aprovada automaticamente; a triagem atual separa candidatas, restrições e fontes bloqueadas por licença ambígua.
