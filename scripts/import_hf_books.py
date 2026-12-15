@@ -97,12 +97,19 @@ def main() -> None:
         parser.error("approved data did not produce both train and validation records; review allowlist and source diversity")
 
     args.output.mkdir(parents=True, exist_ok=True)
+    file_manifest = {}
     for split, rows in accepted.items():
-        (args.output / f"{split}.jsonl").write_text(
-            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
-            encoding="utf-8",
-        )
+        payload = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+        destination = args.output / f"{split}.jsonl"
+        destination.write_text(payload, encoding="utf-8")
+        file_manifest[destination.name] = {
+            "documents": len(rows),
+            "bytes": len(payload.encode("utf-8")),
+            "sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+        }
     manifest = {
+        "rights_decision": "APPROVED_BY_DOCUMENT_REVIEW",
+        "files": file_manifest,
         "dataset": DATASET_ID,
         "dataset_revision_requested": args.revision,
         "dataset_revision": resolved_revision,
