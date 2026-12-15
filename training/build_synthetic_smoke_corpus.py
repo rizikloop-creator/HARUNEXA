@@ -99,7 +99,8 @@ def build(output: Path) -> dict:
                 "language": "pt-BR",
                 "split": split,
                 "document_id": doc_id,
-                "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used."
+                "rights_basis": "Original synthetic text authored for internal pipeline validation; no third-party corpus used.",
+                "source_class": "internal_synthetic"
             })
         payload = "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in rows)
         path = output / f"{split}.jsonl"
@@ -112,6 +113,7 @@ def build(output: Path) -> dict:
     if not files["train.jsonl"]["documents"] or not files["validation.jsonl"]["documents"] or not files["test.jsonl"]["documents"]:
         raise SystemExit("All three splits must contain documents.")
     manifest = {
+        "corpus_type": "internal_synthetic_smoke",
         "corpus": "HARUNEXA original synthetic smoke corpus",
         "purpose": "Validate the from-scratch training pipeline and produce an experimental checkpoint only.",
         "language": "pt-BR",
