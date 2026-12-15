@@ -11,7 +11,8 @@ import torch
 
 from training.data import BYTE_OFFSET, decode_tokens
 from training.tokenizer import load_tokenizer
-from training.model import HarunexaGPT, ModelConfig
+from training.model import ModelConfig
+from training.checkpoint_compat import build_model_for_checkpoint
 
 
 def load_model(checkpoint_path: Path, device: torch.device):
@@ -23,8 +24,9 @@ def load_model(checkpoint_path: Path, device: torch.device):
     if not isinstance(checkpoint, dict) or not required.issubset(checkpoint):
         raise ValueError("checkpoint is missing model_state_dict or model_config")
     config = ModelConfig(**checkpoint["model_config"])
-    model = HarunexaGPT(config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model, _ = build_model_for_checkpoint(
+        config, checkpoint["model_state_dict"], device=device
+    )
     model.eval()
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
     tokenizer = load_tokenizer(tokenizer_meta)
