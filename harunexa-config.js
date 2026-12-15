@@ -1,5 +1,8 @@
-// Public runtime configuration. Set apiBaseUrl to the HTTPS origin hosting training/serve.py.
-// Never place API keys or private credentials in this browser file.
+// Configuração pública do runtime da HARUNEXA.
+// Defina apiBaseUrl com a origem HTTPS que hospeda o training/serve.py
+// (exemplo: "https://seu-servidor.com" ou "http://127.0.0.1:8765" em desenvolvimento local).
+// Nunca coloque chaves de API, tokens ou credenciais neste arquivo do navegador.
+// Enquanto apiBaseUrl estiver vazio, a interface permanece honesta e não simula respostas.
 globalThis.HARUNEXA_CONFIG = Object.freeze({
   apiBaseUrl: "",
   requestTimeoutMs: 90000,
