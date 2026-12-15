@@ -61,3 +61,15 @@ body{min-height:100svh}
 .message.illegible details{margin-top:10px}
 .message.illegible summary{cursor:pointer;color:#c8c2e8;font-size:12px}
 .message.illegible pre{margin:8px 0 0;max-height:140px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c5c0e0}
+
+
+/* Composer layout fix for narrow iPhone screens */
+@media(max-width:720px){
+ .composer-foot{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:10px;align-items:center}
+ .composer-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;min-width:0;align-items:center}
+ #attach.secondary{max-width:100%;min-height:40px;padding:8px 10px;font-size:12px;white-space:nowrap}
+ .composer-actions #hint{display:block;min-width:0;max-width:100%;font-size:10px;line-height:1.3;overflow-wrap:anywhere;word-break:normal}
+ #send{width:44px;height:44px;justify-self:end}
+ #chat{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+ .main footer{line-height:1.35;overflow-wrap:anywhere}
+}
