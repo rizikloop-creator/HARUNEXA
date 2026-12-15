@@ -23,6 +23,7 @@ from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
 from training.chat_format import MAX_MESSAGES, format_prompt, encode_bounded_prompt
+from training.local_library import LocalLibrary
 
 MAX_REQUEST_BYTES = 128 * 1024
 MAX_MESSAGE_CHARS = 12_000
@@ -221,6 +222,7 @@ class HarunexaEngine:
         self.checkpoint_file = ""
         self.data_authorization_type = "unknown"
         self._lock = threading.RLock()
+        self.library: LocalLibrary | None = None
 
     def health(self) -> dict[str, Any]:
         return {
@@ -241,6 +243,8 @@ class HarunexaEngine:
             "quality_status": self.quality_status,
             "experimental": self.quality_status != "conversation_validated",
             "generation_enabled": self.quality_status == "conversation_validated",
+            "local_library_loaded": self.library is not None,
+            "local_library_documents": len(self.library.documents) if self.library is not None else 0,
         }
 
     def encode(self, text: str) -> list[int]:
@@ -280,6 +284,11 @@ class HarunexaEngine:
             )
         turns = validate_messages(messages)
         settings = validate_generation_options(options)
+        if self.library is not None:
+            query = " ".join(item["content"] for item in turns if item["role"] == "user")
+            context = self.library.format_context(query, k=3, max_chars=900)
+            if context:
+                turns = [{"role": "system", "content": context}] + turns
         prompt_ids = build_prompt_tokens(
             turns, self.encode, self.config.block_size, byte_level=self.tokenizer is None
         )
