@@ -87,3 +87,12 @@ O CI no commit `91b5bf3ad435448966f372fe66c7af058cd8e991` terminou com **232 tes
 4. Um novo checkpoint só deve ser publicado quando passar nas avaliações de português brasileiro, multi-turno, geração sem corrupção e regressão contra a versão anterior.
 
 **Decisão:** manter o serviço atual identificado como experimental. Não substituir pelos pesos literários de 15k e não declarar o SFT aprovado. O trabalho restante é de dados autorizados e capacidade aprendida, não de ligar mais APIs ou aumentar arbitrariamente o número de passos.
+
+
+## Correção metodológica posterior — avaliador offline
+
+A primeira execução de `training.evaluate_conversations.py` nos checkpoints legados registrou 0/6 gerações porque `HarunexaEngine.generate` aplicava o bloqueio público a checkpoints não validados. Isso ocorreu antes da amostragem; os erros `EngineConfigurationError` significam que nenhuma resposta foi gerada nessas tarefas. Portanto, a contagem 0/6 não é pontuação de qualidade, nem evidência de que cada checkpoint respondeu mal às seis perguntas.
+
+O fluxo foi corrigido com o parâmetro keyword-only `allow_unvalidated_for_evaluation=True`, usado exclusivamente pelo avaliador offline. A API HTTP chama `generate` sem esse parâmetro e continua bloqueando checkpoints experimentais. O teste de regressão exige que a chamada sem opt-in falhe e que a chamada offline gere a amostra preservando `generation_enabled=false` no health.
+
+A comparação literária independente já gerou três continuações por checkpoint com prompts e seeds iguais. Ambas preservaram UTF-8 válido, mas as amostras lidas apresentaram frases quebradas, pseudoportuguês, concordância instável e diálogo sem continuidade. Essa é uma avaliação qualitativa preliminar das seis amostras, não revisão humana formal cega nem score aprovado. Nenhum dos dois checkpoints foi selecionado para SFT. A nova comparação deve incluir hashes de checkpoint/tokenizador, configuração, avaliação multi-turno real e revisão humana independente.
