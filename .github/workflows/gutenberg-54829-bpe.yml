@@ -1,0 +1,118 @@
+name: HARUNEXA Gutenberg 54829 BPE pretrain
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Training steps
+        required: false
+        default: "800"
+        type: string
+      vocab_size:
+        description: BPE vocab size
+        required: false
+        default: "2048"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  train-54829:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
+      - name: Prepare split from approved clean text
+        run: |
+          python - <<'PY'
+          import json, random
+          from pathlib import Path
+          rows = [json.loads(l) for l in Path("data/raw/gutenberg_approved/54829-train.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+          random.Random(42).shuffle(rows)
+          n = len(rows)
+          valid_n = max(8, n // 10)
+          valid, train = rows[:valid_n], rows[valid_n:]
+          out = Path("data/processed/gutenberg_54829")
+          out.mkdir(parents=True, exist_ok=True)
+          def write(name, items):
+              (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in items), encoding="utf-8")
+          write("train.jsonl", train)
+          write("validation.jsonl", valid)
+          manifest = {
+            "corpus_type": "gutenberg_54829_public_domain",
+            "work": "Memórias póstumas de Brás Cubas",
+            "author": "Machado de Assis",
+            "source": "https://www.gutenberg.org/ebooks/54829",
+            "rights": "verified_public_domain",
+            "platform_material_stripped": True,
+            "train_windows": len(train),
+            "validation_windows": len(valid),
+            "not_a_conversational_corpus": True,
+          }
+          (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - name: Train BPE model on 54829
+        run: |
+          STEPS="${{ inputs.steps || '800' }}"
+          VOCAB="${{ inputs.vocab_size || '2048' }}"
+          echo "STEPS=$STEPS" >> "$GITHUB_ENV"
+          echo "VOCAB=$VOCAB" >> "$GITHUB_ENV"
+          python -m training.train \
+            --train data/processed/gutenberg_54829/train.jsonl \
+            --valid data/processed/gutenberg_54829/validation.jsonl \
+            --manifest data/processed/gutenberg_54829/manifest.json \
+            --output outputs/harunexa-gutenberg-54829-bpe.pt \
+            --steps "$STEPS" \
+            --batch-size 2 \
+            --block-size 256 \
+            --layers 4 \
+            --heads 4 \
+            --width 128 \
+            --dropout 0.1 \
+            --learning-rate 0.0003 \
+            --eval-interval 100 \
+            --eval-batches 6 \
+            --seed 42 \
+            --device cpu \
+            --tokenizer bpe \
+            --tokenizer-vocab-size "$VOCAB" \
+            --tokenizer-min-frequency 2
+      - name: Provenance
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          ckpt = Path("outputs/harunexa-gutenberg-54829-bpe.pt")
+          report = {
+            "work": "Memórias póstumas de Brás Cubas",
+            "ebook_id": "54829",
+            "steps": int(os.environ.get("STEPS", "800")),
+            "bpe_vocab": int(os.environ.get("VOCAB", "2048")),
+            "sha256": hashlib.sha256(ckpt.read_bytes()).hexdigest() if ckpt.exists() else None,
+            "bytes": ckpt.stat().st_size if ckpt.exists() else 0,
+            "platform_material_stripped": True,
+            "limitations": ["single literary work", "not conversational", "historical orthography preserved"]
+          }
+          Path("outputs/gutenberg-54829-provenance.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Upload checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-gutenberg-54829-bpe
+          path: |
+            outputs/harunexa-gutenberg-54829-bpe.pt
+            outputs/harunexa-gutenberg-54829-bpe.tokenizer.json
+            outputs/harunexa-gutenberg-54829-bpe.metrics.jsonl
+            outputs/gutenberg-54829-provenance.json
+          if-no-files-found: error
+          retention-days: 14
