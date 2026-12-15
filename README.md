@@ -47,6 +47,13 @@ Três atos oficiais (Constituição compilada, Lei de Acesso à Informação e L
 
 Todo pré-treinamento deve ser iniciado com `--manifest`. O gate confere hashes, proveniência e aprovação documental individual; nenhum arquivo pendente ou licença detectada automaticamente é liberado. Consulte [o procedimento de autorização](docs/TRAINING_AUTHORIZATION_GATE.md), [a auditoria do checkpoint de 15 mil passos](docs/PRETRAINING_AUDIT_2026-12-14.md) e [a seleção de fontes candidatas para o primeiro corpus externo](docs/FIRST_EXTERNAL_CORPUS_SELECTION_2026-12-15.md). O piloto SFT privado está documentado em [PRIVATE_SFT_PILOT_2026-12-15.md](training/PRIVATE_SFT_PILOT_2026-12-15.md) e não produziu um modelo conversacional pronto.
 
+## Corpus pt-BR e revisão SFT — 15/12/2026
+
+- [Common Voice 26.0 — revisão do recorte brasileiro](data/COMMON_VOICE_PTBR_26_REVIEW.md): candidato CC0 identificado no Mozilla Data Collective. A ingestão é local, sem re-hospedagem, e deixa os registros em revisão pendente.
+- [Preparador local Common Voice pt-BR](scripts/stage_common_voice_ptbr.py): valida hash, splits, filtros de votos, remove duplicatas entre divisões e exclui metadados de falantes. Não cria autorização de treino.
+- [Fila de revisão de diálogos pt-BR](docs/PTBR_SFT_REVIEW_QUEUE.md): 18 diálogos originais em rascunho, ainda não aprovados e fora do treino.
+- O benchmark de 30 tarefas continua separado dos dados de treinamento. O avaliador agora usa o template de chat e o truncamento compartilhados com SFT/inferência; a comparação histórica que enviou prompts crus foi marcada como inválida para comparação pareada.
+
 ## Preparação do corpus
 
 Antes de baixar qualquer dado, consulte o [catálogo de fontes e licenças](data/SOURCES.md). Nenhuma fonte externa está aprovada automaticamente; a triagem atual separa candidatas, restrições e fontes bloqueadas por licença ambígua.
