@@ -41,8 +41,24 @@ Os registros com referências incluem URLs para documentação oficial de JavaSc
 
 ## Pré-auditoria V2 concluída — 15/12/2026
 
-CI: [49522111703 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111703). Suite: 256 testes aprovados. O preaudit encontrou 33 registros, 33 IDs/grupos únicos, 12 categorias, 17 conversas com URLs de referência, zero erros estruturais, zero aprovações de direitos e zero autorizações de treinamento.
+CI: [49522111703 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111703). Suite: 256 testes aprovados. O preaudit encontrou 33 registros, 33 IDs/grupos únicos, 12 categorias, 16 conversas com URLs de referência, zero erros estruturais, zero aprovações de direitos e zero autorizações de treinamento.
 
 Status exato: `STRUCTURAL_PREAUDIT_PASSED_HUMAN_REVIEW_PENDING`. Isso não é revisão factual humana nem autorização jurídica. Cada diálogo ainda precisa de conferência humana de gramática, cálculo, segurança, naturalidade, fidelidade ao pedido e proveniência antes de mudar de status. Nenhuma conversa foi promovida para `approved`.
 
 Deploy do Pages para o commit do lote: [49522111685 — sucesso](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49522111685).
+
+
+## Pré-revisão individual assistida — 15/12/2026
+
+Foi feita uma leitura individual dos 33 diálogos, cobrindo continuidade entre turnos, clareza em pt-BR e consistência básica dos exemplos de matemática, programação, lógica, ciência e segurança. Esta etapa é uma **pré-revisão assistida por IA**, não substitui a conferência humana exigida pelo projeto nem a verificação independente de todas as fontes.
+
+Foram corrigidos quatro vínculos de referência que não correspondiam ao assunto tratado:
+- `ptbr-v2-012`: referência de JavaScript `const` substituída pela documentação de declaração de função.
+- `ptbr-v2-023`: referência genérica de unidades substituída por material de calor/transferência térmica.
+- `ptbr-v2-024`: referência de ebulição e dependência da pressão substituída por material de transições de fase.
+- `ptbr-v2-031`: tutorial de estruturas de dados Python substituído pelo tutorial oficial de SQL do PostgreSQL.
+- `ptbr-v2-032`: removida referência irrelevante à declaração `const`, pois a recomendação de projeto não dependia dela.
+
+Os exemplos aritméticos revisados (descontos sucessivos, proporção, percentuais, média e consumo) estão consistentes nos cálculos apresentados. Isso não equivale a teste executável ou certificação pedagógica.
+
+**O estado de todos os 33 registros permanece inalterado:** `PENDING_REVIEW`, sem permissão de treinamento. Nenhuma linha foi promovida, e nenhum novo treinamento foi autorizado ou iniciado por esta pré-revisão.
