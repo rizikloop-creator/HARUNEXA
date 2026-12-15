@@ -56,4 +56,6 @@ O script `scripts/audit_ptbr_instruction_candidates.py` agora diferencia autoriz
 
 Essa pré-auditoria técnica verifica estrutura, duplicação e padrões simples de PII. Ela não prova ausência completa de dados pessoais, correção factual, qualidade, segurança ou titularidade de direitos.
 
+**Ficha operacional:** `data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv` contém uma linha por diálogo e campos separados para precisão factual, português, coerência multi-turno, segurança/privacidade, evidências, decisão, revisor e data.
+
 **Próxima ação:** revisão humana final, item a item, mantendo o escopo privado e os bloqueios de comercialização/distribuição. Só depois dividir conversas, congelar hashes e executar SFT experimental.
