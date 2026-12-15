@@ -1,4 +1,4 @@
-const state = { ready: false, provider: "own-model", reason: "api-not-configured" };
+const state = { ready: false, generation_enabled: false, experimental: true, provider: "own-model", reason: "api-not-configured" };
 
 export class ModelNotConfiguredError extends Error {
   constructor(message = "Configure a URL da API própria da HARUNEXA em harunexa-config.js.") {
@@ -69,12 +69,16 @@ export async function checkEngine() {
       context_tokens: payload.context_tokens ?? null, device: payload.device || null,
       quality_status: payload.quality_status || "not_independently_validated",
       experimental: payload.experimental === true,
+      generation_enabled: payload.generation_enabled === true && payload.quality_status === "conversation_validated",
     });
-  } catch (error) { Object.assign(state, { ready: false, reason: error.message || "engine-unavailable" }); }
+  } catch (error) { Object.assign(state, { ready: false, generation_enabled: false, experimental: true, reason: error.message || "engine-unavailable" }); }
   return getEngineStatus();
 }
 export async function generateReply(messages, options = {}) {
   if (!apiBaseUrl()) throw new ModelNotConfiguredError();
+  if (state.generation_enabled !== true || state.quality_status !== "conversation_validated") {
+    throw new EngineResponseError("Este checkpoint está em modo experimental e não está liberado para conversas.");
+  }
   if (!Array.isArray(messages) || messages.length === 0) throw new EngineResponseError("A conversa está vazia.");
   const payload = await request("generate", {
     method: "POST", headers: { "Content-Type": "application/json" },
