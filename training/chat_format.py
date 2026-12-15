@@ -16,8 +16,11 @@ def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAG
         raise TypeError("messages must be a list")
     if max_messages < 1:
         raise ValueError("max_messages must be positive")
-    sections = [SYSTEM_PROMPT]
-    for index, item in enumerate(messages[-max_messages:]):
+    selected = messages[-max_messages:]
+    # Explicit system instructions supersede the default prompt instead of duplicating it.
+    has_system = any(isinstance(item, dict) and item.get("role") == "system" for item in selected)
+    sections = [] if has_system else [SYSTEM_PROMPT]
+    for index, item in enumerate(selected):
         if not isinstance(item, dict):
             raise ValueError(f"messages[{index}] must be an object")
         role, content = item.get("role"), item.get("content")
