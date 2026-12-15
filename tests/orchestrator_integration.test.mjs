@@ -59,7 +59,7 @@ test("multi-turn cognition forwards explicit memory, active plan and approved ev
     const history = [
       { role: "user", content: "Estamos validando a arquitetura própria." },
       { role: "assistant", content: "A arquitetura usa um Transformer causal." },
-      { role: "user", content: "Qual é o próximo passo e o que a memória registra?" },
+      { role: "user", content: "O que a memória registra sobre o Transformer próprio e qual é o próximo passo?" },
     ];
     const result = await respondWithCognition(
       history, memory, planner,
