@@ -71,7 +71,7 @@ test("multi-turn cognition sends explicit memory, active plan and approved knowl
     const history = [
       { role: "user", content: "Quero preservar a arquitetura independente." },
       { role: "assistant", content: "A arquitetura registrada usa um Transformer próprio." },
-      { role: "user", content: "O que devo validar agora sobre o KV-cache?" },
+      { role: "user", content: "Como o KV-cache se encaixa no Transformer próprio?" },
     ];
     const result = await respondWithCognition(
       history, reopenedMemory, planner,
