@@ -175,6 +175,7 @@ class HarunexaEngine:
         device: torch.device,
         sft_steps: int = 0,
         model_architecture: str = "rope-rmsnorm-v2",
+        tokenizer_type: str = "utf8-byte",
     ):
         self.model = model
         self.tokenizer = tokenizer
@@ -185,6 +186,7 @@ class HarunexaEngine:
         self.device = device
         self.sft_steps = int(sft_steps)
         self.model_architecture = model_architecture
+        self.tokenizer_type = tokenizer_type
         self._lock = threading.RLock()
 
     def health(self) -> dict[str, Any]:
@@ -196,7 +198,7 @@ class HarunexaEngine:
             "sft_steps": self.sft_steps,
             "model_architecture": self.model_architecture,
             "checkpoint_sha256": self.checkpoint_sha256,
-            "tokenizer_type": "utf8-byte" if self.tokenizer is None else "fast-byte-bpe",
+            "tokenizer_type": self.tokenizer_type,
             "vocab_size": self.config.vocab_size,
             "context_tokens": self.config.block_size,
             "device": str(self.device),
@@ -305,6 +307,7 @@ def load_engine(
         device=device,
         sft_steps=sft_steps,
         model_architecture=model_architecture,
+        tokenizer_type=tokenizer_meta.get("type", "utf8-byte"),
     )
 
 
