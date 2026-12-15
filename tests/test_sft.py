@@ -182,6 +182,68 @@ class SFTPipelineTests(unittest.TestCase):
         self.assertEqual(covered, expected)
         self.assertTrue(all(len(window["input_ids"]) <= 64 for window in windows))
 
+    def test_all_assistant_responses_in_33_dialogues_are_used_losslessly(self):
+        import hashlib
+        from training.train_sft import (
+            encode_no_eos,
+            load_sft_examples,
+            prepare_conversation_examples,
+        )
+
+        queue = Path(__file__).resolve().parents[1] / "data" / "conversations" / "review_queue" / "ptbr_instruction_candidates_v2.jsonl"
+        rows = load_sft_examples(queue)
+        self.assertEqual(len(rows), 33)
+        total_responses = 0
+        total_windows = 0
+
+        for row in rows:
+            responses = [
+                message["content"]
+                for message in row["messages"]
+                if message["role"] == "assistant"
+            ]
+            windows = prepare_conversation_examples(
+                row["messages"], tokenizer=None, block_size=128
+            )
+            total_responses += len(responses)
+            total_windows += len(windows)
+            self.assertEqual(
+                {window["response_index"] for window in windows},
+                set(range(len(responses))),
+            )
+
+            for response_index, response in enumerate(responses):
+                response_windows = [
+                    window for window in windows
+                    if window["response_index"] == response_index
+                ]
+                covered = [
+                    token
+                    for window in response_windows
+                    for token in window["answer_token_ids"]
+                ]
+                self.assertGreater(len(response_windows), 0)
+                self.assertEqual(covered, encode_no_eos(response, tokenizer=None))
+                expected_sha = hashlib.sha256(response.encode("utf-8")).hexdigest()
+                self.assertTrue(
+                    all(window["response_sha256"] == expected_sha for window in response_windows)
+                )
+                self.assertTrue(
+                    all(len(window["input_ids"]) <= 128 for window in response_windows)
+                )
+
+        self.assertEqual(total_responses, 99)
+        self.assertGreaterEqual(total_windows, total_responses)
+
+    def test_conversation_windowing_rejects_incomplete_turns(self):
+        from training.train_sft import prepare_conversation_examples
+        with self.assertRaisesRegex(ValueError, "complete user/assistant pairs"):
+            prepare_conversation_examples(
+                [{"role": "user", "content": "Oi."}],
+                tokenizer=None,
+                block_size=64,
+            )
+
     def test_single_example_wrapper_refuses_silent_truncation(self):
         from training.train_sft import prepare_example
         messages = [{"role": "user", "content": "Resuma."},

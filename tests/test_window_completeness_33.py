@@ -1,52 +1,81 @@
-"""Test that all final assistant responses in the 33-candidate set are fully covered by windowing with no silent truncation."""
+"""Verify every assistant response in the 33-dialogue pt-BR batch is windowed losslessly."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
-
 import unittest
 
-# Import after ensuring path; this test is meant to run from repo root.
-try:
-    from training.train_sft import prepare_examples
-except ImportError:  # pragma: no cover
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from training.train_sft import prepare_examples
-
-
-def encode_bytes(text: str) -> list[int]:
-    return [b + 1 for b in text.encode("utf-8")]
+from training.train_sft import (
+    encode_no_eos,
+    load_sft_examples,
+    prepare_conversation_examples,
+)
 
 
 class WindowCompletenessTests(unittest.TestCase):
-    def test_all_33_final_answers_are_fully_covered_without_loss(self):
-        candidates = Path(__file__).resolve().parents[1] / "data" / "conversations" / "review_queue" / "ptbr_instruction_candidates_v2.jsonl"
+    def test_all_99_assistant_responses_are_fully_covered_without_loss(self):
+        candidates = (
+            Path(__file__).resolve().parents[1]
+            / "data" / "conversations" / "review_queue"
+            / "ptbr_instruction_candidates_v2.jsonl"
+        )
         self.assertTrue(candidates.is_file(), "candidates file missing")
-        rows = [json.loads(line) for line in candidates.read_text(encoding="utf-8").splitlines() if line.strip()]
+        rows = load_sft_examples(candidates)
         self.assertEqual(len(rows), 33, "expected exactly 33 conversations")
 
         block_size = 64  # matches the experimental checkpoint context
         covered_responses = 0
-        for row in rows:
-            messages = row["messages"]
-            self.assertEqual(messages[-1]["role"], "assistant")
-            answer = messages[-1]["content"]
-            expected_ids = encode_bytes(answer)
-            windows = prepare_examples(messages, tokenizer=None, block_size=block_size)
-            reconstructed = [tok for w in windows for tok in w["answer_token_ids"]]
-            self.assertEqual(reconstructed, expected_ids, f"content loss in {row['id']}")
-            self.assertTrue(all(len(w["input_ids"]) <= block_size for w in windows))
-            covered_responses += 1
+        total_answer_tokens = 0
+        total_covered_tokens = 0
 
-        self.assertEqual(covered_responses, 33)
-        # Also confirm no empty windows and that every token appears exactly once.
-        total_tokens = sum(len(encode_bytes(r["messages"][-1]["content"])) for r in rows)
-        total_covered = sum(
-            sum(len(w["answer_token_ids"]) for w in prepare_examples(r["messages"], None, block_size))
-            for r in rows
-        )
-        self.assertEqual(total_covered, total_tokens)
+        for row in rows:
+            responses = [
+                message["content"]
+                for message in row["messages"]
+                if message["role"] == "assistant"
+            ]
+            self.assertEqual(len(responses), 3, f"unexpected response count in {row['id']}")
+            windows = prepare_conversation_examples(
+                row["messages"], tokenizer=None, block_size=block_size
+            )
+            self.assertEqual(
+                {window["response_index"] for window in windows},
+                set(range(len(responses))),
+                f"missing assistant response windows in {row['id']}",
+            )
+
+            for response_index, answer in enumerate(responses):
+                response_windows = [
+                    window for window in windows
+                    if window["response_index"] == response_index
+                ]
+                expected_ids = encode_no_eos(answer, tokenizer=None)
+                reconstructed = [
+                    token
+                    for window in response_windows
+                    for token in window["answer_token_ids"]
+                ]
+                self.assertGreater(len(response_windows), 0)
+                self.assertEqual(
+                    reconstructed, expected_ids,
+                    f"content loss in {row['id']} response {response_index}",
+                )
+                expected_sha = hashlib.sha256(answer.encode("utf-8")).hexdigest()
+                self.assertTrue(
+                    all(window["response_sha256"] == expected_sha for window in response_windows)
+                )
+                self.assertTrue(
+                    all(len(window["input_ids"]) <= block_size for window in response_windows)
+                )
+                covered_responses += 1
+                total_answer_tokens += len(expected_ids)
+                total_covered_tokens += sum(
+                    len(window["answer_token_ids"]) for window in response_windows
+                )
+
+        self.assertEqual(covered_responses, 99)
+        self.assertEqual(total_covered_tokens, total_answer_tokens)
 
 
 if __name__ == "__main__":

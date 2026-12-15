@@ -26,7 +26,7 @@ from training.train_sft import (
     assert_disjoint_splits,
     collate_examples,
     encode_no_eos,
-    prepare_examples,
+    prepare_conversation_examples,
     sha256_file,
     validate_conversation,
 )
@@ -152,27 +152,54 @@ def main() -> None:
 
     train_examples, valid_examples = [], []
     answer_coverage = []
+    response_counts = {"train": 0, "validation": 0}
     for split_name, split_rows, target in (
         ("train", train_rows, train_examples),
         ("validation", valid_rows, valid_examples),
     ):
         for row in split_rows:
-            answer = row["messages"][-1]["content"]
-            answer_tokens = encode_no_eos(answer, tokenizer)
-            windows = prepare_examples(row["messages"], tokenizer, config.block_size)
-            covered = [token for window in windows for token in window["answer_token_ids"]]
-            if covered != answer_tokens:
-                raise AssertionError(f"{row['id']}: answer token coverage mismatch")
-            if any(len(window["input_ids"]) > config.block_size for window in windows):
-                raise AssertionError(f"{row['id']}: window exceeds model context")
+            responses = [
+                message["content"]
+                for message in row["messages"]
+                if message["role"] == "assistant"
+            ]
+            windows = prepare_conversation_examples(
+                row["messages"], tokenizer, config.block_size
+            )
+            response_counts[split_name] += len(responses)
+            if {window["response_index"] for window in windows} != set(range(len(responses))):
+                raise AssertionError(f"{row['id']}: one or more assistant responses have no windows")
+            for response_index, answer in enumerate(responses):
+                answer_tokens = encode_no_eos(answer, tokenizer)
+                response_windows = [
+                    window for window in windows
+                    if window["response_index"] == response_index
+                ]
+                covered = [
+                    token
+                    for window in response_windows
+                    for token in window["answer_token_ids"]
+                ]
+                if covered != answer_tokens:
+                    raise AssertionError(
+                        f"{row['id']} response {response_index}: answer token coverage mismatch"
+                    )
+                if any(len(window["input_ids"]) > config.block_size for window in response_windows):
+                    raise AssertionError(
+                        f"{row['id']} response {response_index}: window exceeds model context"
+                    )
+                answer_coverage.append({
+                    "id": row["id"], "response_index": response_index,
+                    "split": split_name, "answer_tokens": len(answer_tokens),
+                    "windows": len(response_windows),
+                    "covered_answer_tokens": len(covered),
+                    "lossless": covered == answer_tokens,
+                })
             target.extend(windows)
-            answer_coverage.append({
-                "id": row["id"], "split": split_name,
-                "answer_tokens": len(answer_tokens), "windows": len(windows),
-                "covered_answer_tokens": len(covered), "lossless": covered == answer_tokens,
-            })
-    if any(not item["lossless"] for item in answer_coverage):
-        raise AssertionError("at least one answer was not fully covered")
+    if response_counts != {"train": 81, "validation": 18}:
+        raise AssertionError(f"Expected 81 train and 18 validation responses, got {response_counts}")
+    if len(answer_coverage) != 99 or any(not item["lossless"] for item in answer_coverage):
+        raise AssertionError("all 99 assistant responses must be fully covered without loss")
 
     model, architecture = build_model_for_checkpoint(config, checkpoint["model_state_dict"], device=torch.device("cpu"))
     model.eval()
@@ -199,6 +226,9 @@ def main() -> None:
         "dataset_records": len(validated),
         "train_conversations": len(train_rows),
         "validation_conversations": len(valid_rows),
+        "assistant_responses": sum(response_counts.values()),
+        "train_assistant_responses": response_counts["train"],
+        "validation_assistant_responses": response_counts["validation"],
         "train_group_ids": sorted(r["group_id"] for r in train_rows),
         "validation_group_ids": sorted(r["group_id"] for r in valid_rows),
         "category_counts": dict(Counter(r["category"] for r in validated)),
@@ -219,7 +249,7 @@ def main() -> None:
         "forward_pass": "finite_logits",
         "limitations": [
             "33 short dialogues are a pilot set, not a broad language corpus.",
-            "Each example supervises only its final assistant response; earlier turns provide context.",
+            "Every assistant response is supervised; earlier turns provide context for each response.",
             "The checkpoint is a 120-step synthetic smoke model, not a capable conversational base.",
             "A passed preflight does not establish model quality or justify deployment.",
             "All derived weights remain restricted to internal private use; no distribution or commercial use."
