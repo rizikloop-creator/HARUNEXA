@@ -1,0 +1,36 @@
+name: HARUNEXA Wikidata structured knowledge catalog
+
+on:
+  push:
+    paths:
+      - "scripts/download_wikidata_core_graph.py"
+      - ".github/workflows/wikidata-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-cc0-knowledge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Download curated Portuguese core entities and referenced claims
+        run: |
+          python scripts/download_wikidata_core_graph.py \
+            --output-dir outputs/wikidata-catalog \
+            --max-entities 30 --delay-seconds 0.2
+      - name: Upload structured knowledge catalog and manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: harunexa-wikidata-pt-core-knowledge
+          path: |
+            outputs/wikidata-catalog/wikidata_pt_core_knowledge_graph.jsonl
+            outputs/wikidata-catalog/wikidata_pt_core_knowledge_graph_manifest.json
+            outputs/wikidata-catalog/wikidata_unresolved_terms.json
+          if-no-files-found: error
+          retention-days: 90
