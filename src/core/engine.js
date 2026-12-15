@@ -63,6 +63,7 @@ export async function checkEngine() {
     Object.assign(state, {
       ready: true, reason: null, model_id: payload.model_id || null,
       checkpoint_step: payload.checkpoint_step ?? null,
+      sft_steps: payload.sft_steps ?? 0,
       checkpoint_sha256: payload.checkpoint_sha256 || null,
       tokenizer_type: payload.tokenizer_type || null,
       context_tokens: payload.context_tokens ?? null, device: payload.device || null,
@@ -81,6 +82,7 @@ export async function generateReply(messages, options = {}) {
     throw new EngineResponseError("O modelo retornou uma resposta vazia.");
   }
   Object.assign(state, { ready: true, reason: null, model_id: payload.model_id || state.model_id,
-    checkpoint_step: payload.checkpoint_step ?? state.checkpoint_step });
+    checkpoint_step: payload.checkpoint_step ?? state.checkpoint_step,
+    sft_steps: payload.sft_steps ?? state.sft_steps ?? 0 });
   return payload.response.trim();
 }
