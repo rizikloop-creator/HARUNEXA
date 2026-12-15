@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 import torch
-from training.serve import EXPECTED_BPE2048_SHA256, load_engine, make_handler
+from training.serve import load_engine, make_handler
 
 
 def json_request(url: str, payload: dict | None = None) -> dict:
@@ -27,7 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--expected-sha256", default=EXPECTED_BPE2048_SHA256)
+    parser.add_argument("--expected-sha256", required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--max-new-tokens", type=int, default=20)
     args = parser.parse_args()
@@ -38,10 +38,10 @@ def main() -> None:
     random.seed(42)
     engine = load_engine(args.checkpoint, device_name=args.device, expected_sha256=args.expected_sha256)
     expected = engine.health()
-    if expected["checkpoint_step"] != 15000 or expected["vocab_size"] != 2048 or expected["context_tokens"] != 220:
-        raise SystemExit("unexpected checkpoint training step or architecture: " + json.dumps(expected))
-    if expected["tokenizer_type"] != "fast-byte-bpe":
-        raise SystemExit("the checkpoint's fast-byte-bpe tokenizer was not loaded")
+    if expected["checkpoint_step"] != 120 or expected["vocab_size"] != 257 or expected["context_tokens"] != 64:
+        raise SystemExit("unexpected synthetic smoke checkpoint step or architecture: " + json.dumps(expected))
+    if expected["tokenizer_type"] != "utf8-byte":
+        raise SystemExit("the synthetic checkpoint's UTF-8 byte tokenizer was not loaded")
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(engine, {"*"}))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -81,7 +81,7 @@ def main() -> None:
         "limitations": [
             "This confirms real checkpoint loading, the HTTP API and two-turn context transport.",
             "It does not establish coherent instruction following or ChatGPT-level quality.",
-            "The checkpoint was trained on the Machado literary pilot; rights review remains pending.",
+            "The checkpoint was trained only on the original internal synthetic smoke corpus; it is not a capability or production model.",
             "This smoke test does not authorize checkpoint redistribution or public deployment.",
         ],
     }
