@@ -214,7 +214,6 @@ class HarunexaEngine:
             "ready": True,
             "provider": "own-model",
             "model_id": self.model_id,
-            "checkpoint_step": self.checkpoint_step,
             "sft_steps": self.sft_steps,
             "model_architecture": self.model_architecture,
             "checkpoint_sha256": self.checkpoint_sha256,
