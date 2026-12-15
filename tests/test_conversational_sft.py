@@ -95,6 +95,7 @@ class SFTDataTests(unittest.TestCase):
                 "model_state_dict": base_model.state_dict(),
                 "model_config": config.to_dict(),
                 "step": 10,
+                "sft_steps": 3,
                 "tokenizer": {"type": "utf8-byte"},
             }, base_path)
             before_sha = sha256_file(base_path)
@@ -121,6 +122,8 @@ class SFTDataTests(unittest.TestCase):
             result = torch.load(output_path, map_location="cpu", weights_only=True)
             self.assertEqual(result["base_checkpoint_sha256"], before_sha)
             self.assertEqual(result["task"], "supervised-fine-tuning-pt-BR-conversations-v1")
+            self.assertEqual(result["sft_step"], 1)
+            self.assertEqual(result["sft_steps"], 4)
             self.assertEqual(result["sft_data"]["train_examples"], 1)
             self.assertEqual(result["sft_data"]["validation_examples"], 1)
             self.assertTrue(output_path.with_suffix(".metrics.jsonl").is_file())
