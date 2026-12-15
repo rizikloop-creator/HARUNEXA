@@ -8,6 +8,7 @@ on:
       - "training/tokenizer.py"
       - "training/fast_tokenizer.py"
       - "scripts/validate_legacy_artifacts.py"
+      - "scripts/validate_smoke_architecture.py"
       - "training/evaluate_conversations.py"
       - "data/evaluation/conversations_ptbr_v1.jsonl"
       - ".github/workflows/legacy-checkpoint-validation.yml"
@@ -48,12 +49,25 @@ jobs:
           run-id: 49357861173
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/bpe2048
-      - name: Verify checkpoint hashes, tokenizers, strict loading and inference
+      - name: Download existing current-architecture 100-step smoke artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: harunexa-synthetic-smoke-training
+          repository: ${{ github.repository }}
+          run-id: 49309925811
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/current-smoke
+      - name: Verify checkpoint hashes, tokenizers, strict loading and legacy inference
         run: |
           python scripts/validate_legacy_artifacts.py \
             --bpe1024-root artifacts/bpe1024 \
             --bpe2048-root artifacts/bpe2048 \
             --output outputs/historical-checkpoint-validation.json
+      - name: Verify current RoPE/RMSNorm smoke checkpoint
+        run: |
+          python scripts/validate_smoke_architecture.py \
+            --checkpoint artifacts/current-smoke/outputs/harunexa-synthetic-smoke.pt \
+            --output outputs/current-architecture-smoke-validation.json
       - name: Evaluate multi-turn conversations on BPE-1024/15k
         run: |
           python -m training.evaluate_conversations \
@@ -68,13 +82,22 @@ jobs:
             --tasks data/evaluation/conversations_ptbr_v1.jsonl \
             --output outputs/conversations-bpe2048-15k.json \
             --device cpu --seed 42 --max-new-tokens 48 --temperature 0.2 --top-k 40 --top-p 0.95
+      - name: Evaluate multi-turn conversations on current RoPE/RMSNorm smoke model
+        run: |
+          python -m training.evaluate_conversations \
+            --checkpoint artifacts/current-smoke/outputs/harunexa-synthetic-smoke.pt \
+            --tasks data/evaluation/conversations_ptbr_v1.jsonl \
+            --output outputs/conversations-current-100-step-smoke.json \
+            --device cpu --seed 42 --max-new-tokens 48 --temperature 0.2 --top-k 40 --top-p 0.95
       - name: Upload validation and conversation reports
         uses: actions/upload-artifact@v7
         with:
           name: harunexa-historical-checkpoint-validation
           path: |
             outputs/historical-checkpoint-validation.json
+            outputs/current-architecture-smoke-validation.json
             outputs/conversations-bpe1024-15k.json
             outputs/conversations-bpe2048-15k.json
+            outputs/conversations-current-100-step-smoke.json
           if-no-files-found: error
           retention-days: 90
