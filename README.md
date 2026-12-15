@@ -1,4 +1,9 @@
 # HARUNEXA
+
+## Plano mestre de engenharia
+
+O plano consolidado, com estado confirmado, critérios de conclusão, bloqueios de direitos e ordem de execução, está em [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md).
+
 **IA própria em desenvolvimento, com cérebro linguístico central e percepção modular.**
 
 HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de linguagem próprio. O modelo central deverá compreender instruções, raciocinar e gerar respostas. Recuperação de conhecimento, visão e áudio serão módulos auxiliares que entregam evidências ao cérebro — nunca substitutos dele.
