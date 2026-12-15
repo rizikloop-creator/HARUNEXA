@@ -283,3 +283,20 @@ A política oficial do Wikidata distingue dados estruturados (CC0) de texto de o
 - Métodos de acesso: https://www.wikidata.org/wiki/Wikidata:Data_access/pt-br
 
 Workflow: `.github/workflows/wikidata-catalog.yml`. O artefato é uma camada de conhecimento estruturado para descoberta e validação de relações; não substitui a revisão da fonte de cada afirmação e não autoriza texto de Wikipédia/Wikisource, PDFs, livros, RAG ou treinamento automaticamente.
+
+## MEC Livros — triagem por obra (15/12/2026)
+
+O MEC Livros informa manter cerca de 1.700 obras de domínio público e publica política de seleção que exige verificação jurídica, identificação de edição, integridade textual, qualidade OCR, autoria, datas de vida, idioma, tradutor e origem da digitalização. Três registros foram individualizados para triagem inicial, mas não estão aprovados para treinamento: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.
+
+- O caminho da porta — Machado de Assis; ficha MEC ID 300000136; publicação original 1863; ficha declara domínio público.
+- A Marcelina — Artur Azevedo; ficha MEC ID 300001163; ficha declara domínio público.
+- A Nota de Cem Mil-Réis — Artur Azevedo; ficha MEC ID 300001383; ficha declara domínio público.
+
+As biografias oficiais ABL informam que ambos autores faleceram em 1908; pelo prazo geral do art. 41 da Lei 9.610/1998, os direitos patrimoniais das obras originais expiraram em 1º de janeiro de 1979. **HOLD:** a ficha da obra não prova que o arquivo digital específico esteja livre de elementos editoriais protegidos, adaptações, prefácios, notas ou problemas de transcrição. Nenhum PDF foi baixado; nenhuma allowlist foi criada.
+
+Referências oficiais:
+- Política MEC Livros: https://meclivros.mec.gov.br/institucional/politica-do-acervo
+- Catálogo MEC: https://meclivros.mec.gov.br/institucional/sobre
+- Lei 9.610/1998: https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+- ABL Machado: https://www.academia.org.br/academicos/machado-de-assis/biografia
+- ABL Artur Azevedo: https://www.academia.org.br/academicos/artur-azevedo/biografia
