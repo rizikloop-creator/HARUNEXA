@@ -57,7 +57,7 @@ class InstructionCandidateAuditTests(unittest.TestCase):
     def test_dataset_audit_counts_records_and_no_approvals(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "candidates.jsonl"
-            rows = [sample(), {**sample(), "id": "ptbr-test-002", "group_id": "ptbr-test-group-002"}]
+            rows = [sample(), {**sample(), "id": "ptbr-test-002", "group_id": "ptbr-test-group-002", "messages": [{"role": "user", "content": "Quanto é 3 + 3?"}, {"role": "assistant", "content": "6."}]}]
             path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
             report = audit(path)
             self.assertEqual(report["records"], 2)
