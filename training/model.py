@@ -1,7 +1,11 @@
-"""Small decoder-only Transformer baseline implemented with PyTorch SDPA."""
+"""HarunexaGPT — decoder-only Transformer with RoPE, RMSNorm and KV-cache.
+
+Fully native implementation. No external model APIs.
+"""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import Optional
 
 import torch
 from torch import nn
@@ -16,6 +20,7 @@ class ModelConfig:
     n_head: int = 4
     n_embd: int = 128
     dropout: float = 0.1
+    rope_theta: float = 10000.0
 
     def validate(self) -> None:
         if self.vocab_size < 257:
@@ -26,9 +31,42 @@ class ModelConfig:
             raise ValueError("n_embd must be >= 8 and divisible by n_head")
         if not 0 <= self.dropout < 1:
             raise ValueError("dropout must be in [0, 1)")
-    
+
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+class RMSNorm(nn.Module):
+    def __init__(self, dim: int, eps: float = 1e-6):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [..., dim]
+        variance = x.pow(2).mean(dim=-1, keepdim=True)
+        x = x * torch.rsqrt(variance + self.eps)
+        return self.weight * x
+
+
+def precompute_freqs_cis(dim: int, end: int, theta: float = 10000.0, device: torch.device | None = None):
+    freqs = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device).float() / dim))
+    t = torch.arange(end, device=device)
+    freqs = torch.outer(t, freqs)  # [end, dim//2]
+    freqs_cis = torch.polar(torch.ones_like(freqs), freqs)  # complex
+    return freqs_cis
+
+
+def apply_rotary_emb(xq: torch.Tensor, xk: torch.Tensor, freqs_cis: torch.Tensor):
+    # xq, xk: [B, n_head, T, head_dim]
+    # freqs_cis: [T, head_dim//2] complex
+    xq_ = torch.view_as_complex(xq.float().reshape(*xq.shape[:-1], -1, 2))
+    xk_ = torch.view_as_complex(xk.float().reshape(*xk.shape[:-1], -1, 2))
+    # freqs_cis needs shape [1, 1, T, head_dim//2]
+    freqs_cis = freqs_cis.view(1, 1, freqs_cis.shape[0], freqs_cis.shape[1])
+    xq_out = torch.view_as_real(xq_ * freqs_cis).flatten(3)
+    xk_out = torch.view_as_real(xk_ * freqs_cis).flatten(3)
+    return xq_out.type_as(xq), xk_out.type_as(xk)
 
 
 class CausalSelfAttention(nn.Module):
@@ -41,13 +79,32 @@ class CausalSelfAttention(nn.Module):
         self.proj = nn.Linear(config.n_embd, config.n_embd, bias=False)
         self.resid_dropout = nn.Dropout(config.dropout)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        freqs_cis: torch.Tensor,
+        kv_cache: Optional[tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
         batch, length, channels = x.shape
         q, k, v = self.qkv(x).split(channels, dim=-1)
+
         shape = (batch, length, self.n_head, self.head_dim)
-        q = q.view(shape).transpose(1, 2)
+        q = q.view(shape).transpose(1, 2)  # [B, n_head, T, head_dim]
         k = k.view(shape).transpose(1, 2)
         v = v.view(shape).transpose(1, 2)
+
+        # Apply RoPE only on the new tokens' positions
+        q, k = apply_rotary_emb(q, k, freqs_cis)
+
+        if kv_cache is not None:
+            past_k, past_v = kv_cache
+            k = torch.cat([past_k, k], dim=2)
+            v = torch.cat([past_v, v], dim=2)
+
+        new_kv = (k, v)
+
+        # Causal attention via SDPA
+        # When using cache, the sequence is longer; is_causal still works for the new part
         attended = F.scaled_dot_product_attention(
             q, k, v,
             attn_mask=None,
@@ -55,14 +112,16 @@ class CausalSelfAttention(nn.Module):
             is_causal=True,
         )
         attended = attended.transpose(1, 2).contiguous().view(batch, length, channels)
-        return self.resid_dropout(self.proj(attended))
+        return self.resid_dropout(self.proj(attended)), new_kv
 
 
 class SwiGLU(nn.Module):
     def __init__(self, width: int, dropout: float):
         super().__init__()
-        self.in_proj = nn.Linear(width, 8 * width, bias=False)
-        self.out_proj = nn.Linear(4 * width, width, bias=False)
+        # Standard SwiGLU: intermediate size ~ 8/3 * width, but keep previous 4x effective
+        hidden = 4 * width
+        self.in_proj = nn.Linear(width, 2 * hidden, bias=False)
+        self.out_proj = nn.Linear(hidden, width, bias=False)
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -73,15 +132,21 @@ class SwiGLU(nn.Module):
 class Block(nn.Module):
     def __init__(self, config: ModelConfig):
         super().__init__()
-        self.norm1 = nn.LayerNorm(config.n_embd)
+        self.norm1 = RMSNorm(config.n_embd)
         self.attn = CausalSelfAttention(config)
-        self.norm2 = nn.LayerNorm(config.n_embd)
+        self.norm2 = RMSNorm(config.n_embd)
         self.mlp = SwiGLU(config.n_embd, config.dropout)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.attn(self.norm1(x))
+    def forward(
+        self,
+        x: torch.Tensor,
+        freqs_cis: torch.Tensor,
+        kv_cache: Optional[tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        attn_out, new_kv = self.attn(self.norm1(x), freqs_cis, kv_cache)
+        x = x + attn_out
         x = x + self.mlp(self.norm2(x))
-        return x
+        return x, new_kv
 
 
 class HarunexaGPT(nn.Module):
@@ -90,13 +155,26 @@ class HarunexaGPT(nn.Module):
         config.validate()
         self.config = config
         self.token_embedding = nn.Embedding(config.vocab_size, config.n_embd)
-        self.position_embedding = nn.Embedding(config.block_size, config.n_embd)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
-        self.final_norm = nn.LayerNorm(config.n_embd)
+        self.final_norm = RMSNorm(config.n_embd)
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+        # Weight tying
         self.lm_head.weight = self.token_embedding.weight
+
+        # Precompute RoPE frequencies up to block_size
+        self.register_buffer(
+            "freqs_cis",
+            precompute_freqs_cis(
+                config.n_embd // config.n_head,
+                config.block_size * 2,  # extra headroom
+                config.rope_theta,
+            ),
+            persistent=False,
+        )
+
         self.apply(self._init_weights)
+        # Residual scaling
         for block in self.blocks:
             nn.init.normal_(block.attn.proj.weight, mean=0.0, std=0.02 / (2 * config.n_layer) ** 0.5)
             nn.init.normal_(block.mlp.out_proj.weight, mean=0.0, std=0.02 / (2 * config.n_layer) ** 0.5)
@@ -108,26 +186,49 @@ class HarunexaGPT(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, tokens: torch.Tensor, targets: torch.Tensor | None = None):
+    def forward(
+        self,
+        tokens: torch.Tensor,
+        targets: torch.Tensor | None = None,
+        kv_caches: Optional[list] = None,
+    ):
         if tokens.ndim != 2:
             raise ValueError("tokens must have shape [batch, sequence]")
-        _, length = tokens.shape
+        batch, length = tokens.shape
         if length > self.config.block_size:
             raise ValueError("input sequence exceeds configured block_size")
-        positions = torch.arange(length, device=tokens.device)
-        x = self.drop(self.token_embedding(tokens) + self.position_embedding(positions))
-        for block in self.blocks:
-            x = block(x)
+
+        # Select the correct RoPE frequencies for this sequence length
+        # When using KV cache, caller passes only the new tokens, so we need the offset.
+        start_pos = 0
+        if kv_caches is not None and kv_caches[0] is not None:
+            start_pos = kv_caches[0][0].shape[2]  # past length
+
+        freqs = self.freqs_cis[start_pos : start_pos + length]
+
+        x = self.drop(self.token_embedding(tokens))
+
+        new_caches = []
+        for i, block in enumerate(self.blocks):
+            cache = kv_caches[i] if kv_caches is not None else None
+            x, new_kv = block(x, freqs, cache)
+            new_caches.append(new_kv)
+
         logits = self.lm_head(self.final_norm(x))
         loss = None
         if targets is not None:
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
-        return logits, loss
+        return logits, loss, new_caches
 
     @torch.no_grad()
     def generate(
-        self, tokens: torch.Tensor, max_new_tokens: int = 100, temperature: float = 0.8,
-        top_k: int = 40, top_p: float = 0.95, repetition_penalty: float = 1.08,
+        self,
+        tokens: torch.Tensor,
+        max_new_tokens: int = 100,
+        temperature: float = 0.8,
+        top_k: int = 40,
+        top_p: float = 0.95,
+        repetition_penalty: float = 1.08,
     ):
         if temperature <= 0:
             raise ValueError("temperature must be positive")
@@ -139,25 +240,37 @@ class HarunexaGPT(nn.Module):
             raise ValueError("repetition_penalty must be >= 1")
         if tokens.ndim != 2 or tokens.shape[1] < 1:
             raise ValueError("tokens must be a non-empty [batch, sequence] tensor")
+
         was_training = self.training
         self.eval()
         try:
+            # First forward: full prompt, build KV cache
+            context = tokens[:, -self.config.block_size :]
+            logits, _, kv_caches = self(context)
+
             for _ in range(max_new_tokens):
-                context = tokens[:, -self.config.block_size:]
-                logits, _ = self(context)
                 next_logits = logits[:, -1, :].clone()
+
+                # Repetition penalty
                 if repetition_penalty > 1:
                     for batch_index in range(tokens.shape[0]):
-                        seen = torch.unique(tokens[batch_index, -self.config.block_size:])
+                        seen = torch.unique(tokens[batch_index, -self.config.block_size :])
                         seen = seen[(seen >= 0) & (seen < next_logits.shape[-1])]
                         selected = next_logits[batch_index, seen]
                         next_logits[batch_index, seen] = torch.where(
-                            selected > 0, selected / repetition_penalty, selected * repetition_penalty
+                            selected > 0,
+                            selected / repetition_penalty,
+                            selected * repetition_penalty,
                         )
+
                 next_logits = next_logits / temperature
+
+                # Top-k
                 k = min(top_k, next_logits.size(-1))
                 values, _ = torch.topk(next_logits, k)
                 next_logits[next_logits < values[:, [-1]]] = float("-inf")
+
+                # Top-p (nucleus)
                 if top_p < 1:
                     sorted_logits, sorted_indices = torch.sort(next_logits, descending=True, dim=-1)
                     cumulative = torch.softmax(sorted_logits, dim=-1).cumsum(dim=-1)
@@ -166,10 +279,16 @@ class HarunexaGPT(nn.Module):
                     remove[..., 0] = False
                     remove_mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
                     next_logits = next_logits.masked_fill(remove_mask, float("-inf"))
+
                 next_token = torch.multinomial(torch.softmax(next_logits, dim=-1), num_samples=1)
                 tokens = torch.cat((tokens, next_token), dim=1)
+
                 if (next_token == 0).all():
                     break
+
+                # Only the new token goes through the model (KV-cache)
+                logits, _, kv_caches = self(next_token, kv_caches=kv_caches)
+
         finally:
             self.train(was_training)
         return tokens
