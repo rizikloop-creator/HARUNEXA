@@ -46,7 +46,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: models
 
-      - name: Load checkpoint, verify SHA and generate a real response
+      - name: Load checkpoint, verify SHA and confirm synthetic checkpoint release gate
         run: |
           python -m training.smoke_checkpoint \
             --checkpoint models/outputs/harunexa-synthetic-smoke.pt \
