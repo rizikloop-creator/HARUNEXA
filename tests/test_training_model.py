@@ -105,6 +105,48 @@ class CausalModelTests(unittest.TestCase):
         self.assertTrue(torch.equal(cached, uncached))
         self.assertEqual(tuple(cached.shape), (1, prompt.shape[1] + 5))
 
+    def test_cached_and_full_recompute_generation_match(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(2026)
+        config = ModelConfig(block_size=16, n_layer=2, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.tensor([[11, 12, 13, 14, 15, 16]], dtype=torch.long)
+
+        torch.manual_seed(77)
+        cached = model.generate(
+            prompt.clone(), max_new_tokens=10, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=True,
+        )
+        torch.manual_seed(77)
+        recomputed = model.generate(
+            prompt.clone(), max_new_tokens=10, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=False,
+        )
+        self.assertTrue(torch.equal(cached, recomputed))
+
+    def test_cached_generation_rebuilds_after_context_window_rollover(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        torch.manual_seed(2027)
+        config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=16, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        prompt = torch.arange(1, 17, dtype=torch.long).unsqueeze(0)
+
+        torch.manual_seed(78)
+        cached = model.generate(
+            prompt.clone(), max_new_tokens=20, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=True,
+        )
+        torch.manual_seed(78)
+        recomputed = model.generate(
+            prompt.clone(), max_new_tokens=20, temperature=1.0, top_k=1,
+            top_p=1.0, repetition_penalty=1.0, use_cache=False,
+        )
+        self.assertTrue(torch.equal(cached, recomputed))
+
     def test_generate_returns_tokens_and_restores_training_mode(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
