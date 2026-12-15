@@ -62,7 +62,7 @@ Cada linha de entrada deve ser um objeto JSON com os campos obrigatórios:
 
 Divisões aceitas: \`train\`, \`validation\` e \`test\`. O pipeline valida os campos, rejeita registros inválidos, remove duplicatas normalizadas entre todas as divisões e gera arquivos separados, \`rejected.jsonl\` (sem copiar o texto rejeitado) e \`manifest.json\` com hashes SHA-256.
 
-**Importante:** preencher o campo \`license\` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas.
+**Importante:** preencher o campo \`license\` não prova que temos direito de usar o conteúdo. A licença, os termos da fonte, privacidade, consentimento e direitos precisam ser revisados por uma pessoa antes de incluir qualquer dado no treinamento. Não inserir credenciais, dados pessoais sensíveis ou conversas privadas. Todo comando que aprende merges ou ajusta vocabulário de tokenizer também exige um manifesto autorizado para os arquivos exatos; não use diagnósticos de tokenizer para derivar artefatos de corpus pendente.
 
 ## Importação controlada de livros em português
 
@@ -107,15 +107,15 @@ Antes de treinar, consulte:
 O treinador e o decoder-only causal já estão implementados. O tokenizer legado usa bytes UTF-8 (257 IDs incluindo EOS). Também há um tokenizer BPE próprio com fallback para bytes, que aprende merges somente no conjunto de treino e registra a tabela no checkpoint. Checkpoints antigos continuam usando o tokenizer de bytes original. O modelo usa o vocabulário do tokenizer selecionado (bytes UTF-8 no modo legado ou BPE com fallback para bytes), atenção causal via scaled dot-product attention e checkpoint com configuração, estado do otimizador e melhor perda de validação. Requer Python 3.10+ e PyTorch 2.0+ instalado (a implementação usa atenção causal via \`scaled_dot_product_attention\`):
 
     pip install -r requirements-training.txt
-    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 1000
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --manifest data/processed/import_manifest.json --steps 1000
 
 Novo treinamento com BPE aprendido apenas no conjunto train:
 
-    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --manifest data/processed/import_manifest.json --tokenizer bpe --tokenizer-vocab-size 2048 --steps 1000
 
 Para comparar tamanhos de vocabulário sem contaminar a avaliação, use o mesmo conjunto de treino para aprender cada tokenizer e mantenha validação/teste apenas para medição:
 
-    python training/tokenizer_compare.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --test data/processed/test.jsonl --vocab-sizes 1024 2048 4096 8192 --output tokenizer-comparison.json
+    python training/tokenizer_compare.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --test data/processed/test.jsonl --manifest data/processed/import_manifest.json --vocab-sizes 1024 2048 4096 8192 --output tokenizer-comparison.json
 
 O relatório registra hashes dos arquivos, tempo de aprendizado, tamanho real do vocabulário, tokens por documento, bytes por token e velocidade de codificação. Isso mede compressão e custo do tokenizer — não determina sozinho qual vocabulário produz o melhor modelo. A escolha final exige treinar modelos comparáveis e avaliar perda e tarefas em dados nunca usados no ajuste.
 
@@ -127,7 +127,7 @@ O relatório registra hashes SHA-256 do checkpoint e dos dados, configuração, 
 
 Para um teste curto em máquina limitada, reduza os parâmetros, por exemplo:
 
-    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
+    python training/train.py --train data/processed/train.jsonl --valid data/processed/validation.jsonl --manifest data/processed/import_manifest.json --steps 5 --batch-size 2 --block-size 32 --layers 1 --heads 2 --width 32 --eval-interval 1 --eval-batches 1
 
 Os arquivos de treino e validação precisam conter texto suficiente para o contexto escolhido. O script grava um checkpoint apenas quando a perda de validação melhora e gera um arquivo de métricas ao lado dele. A perda/perplexidade é medida em bytes, não em palavras ou tokens de um tokenizer subword. Treinar exige um computador/ambiente de execução com PyTorch; o iPhone pode abrir a interface e o GitHub, mas não é o ambiente adequado para treinar esse modelo.
 
