@@ -140,13 +140,48 @@ def _fit_token_ids(token_ids: list[int], limit: int, preserve_edges: bool = Fals
 
 
 def build_prompt_tokens(
-    messages: list[dict[str, str]], encode, max_tokens: int
+    messages: list[dict[str, str]], encode, max_tokens: int, *, byte_level: bool = False
 ) -> list[int]:
-    """Use the exact shared training/SFT chat template, then trim to model context."""
+    """Use the shared chat template and trim without splitting UTF-8 in byte mode."""
     if max_tokens < 16:
         raise ValueError("context window must contain at least 16 tokens")
     serialized = format_prompt(messages)
-    return _fit_token_ids(encode(serialized), max_tokens, preserve_edges=True)
+    token_ids = encode(serialized)
+    if len(token_ids) <= max_tokens:
+        return token_ids
+
+    if byte_level:
+        # The legacy byte tokenizer maps every UTF-8 byte to ID byte+1.
+        # Clip the serialized prompt at Unicode boundaries, not arbitrary byte
+        # offsets, so a short context cannot begin/end with a broken accent or emoji.
+        raw = serialized.encode("utf-8")
+        head_size = max(1, max_tokens // 3)
+        tail_size = max_tokens - head_size
+        head = raw[:head_size]
+        while head:
+            try:
+                head_text = head.decode("utf-8", errors="strict")
+                break
+            except UnicodeDecodeError:
+                head = head[:-1]
+        else:
+            head_text = ""
+
+        tail = raw[-tail_size:]
+        while tail:
+            try:
+                tail_text = tail.decode("utf-8", errors="strict")
+                break
+            except UnicodeDecodeError:
+                tail = tail[1:]
+        else:
+            tail_text = ""
+
+        clipped_ids = encode(head_text + tail_text)
+        if len(clipped_ids) <= max_tokens:
+            return clipped_ids
+
+    return _fit_token_ids(token_ids, max_tokens, preserve_edges=True)
 
 
 class HarunexaEngine:
@@ -215,7 +250,9 @@ class HarunexaEngine:
     def generate(self, messages: Any, options: Any = None) -> dict[str, Any]:
         turns = validate_messages(messages)
         settings = validate_generation_options(options)
-        prompt_ids = build_prompt_tokens(turns, self.encode, self.config.block_size)
+        prompt_ids = build_prompt_tokens(
+            turns, self.encode, self.config.block_size, byte_level=self.tokenizer is None
+        )
         if not prompt_ids:
             raise InvalidRequestError("the encoded prompt is empty")
         input_tokens = torch.tensor([prompt_ids], dtype=torch.long, device=self.device)
