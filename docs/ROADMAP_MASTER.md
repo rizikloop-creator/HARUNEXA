@@ -242,3 +242,11 @@ A conferência direta do branch `main` identificou uma divergência que precisa 
 **Ação obrigatória:** recuperar os arquivos exatos das 12 obras e os JSONL preparados; conferir os hashes declarados; completar a revisão individual de obra/edição/transcrição, origem, direitos de tradução quando aplicável, evidência e permissões; gerar allowlist e manifesto exclusivamente pelo validador oficial; executar o pré-voo com treino/validação/teste separados por obra. Só então iniciar um pré-treino experimental em novo caminho de checkpoint.
 
 **Estado:** pré-treinamento Gutenberg NÃO iniciado nesta verificação. O checkpoint sintético e os checkpoints históricos permanecem intactos. Serviço e site permanecem sem geração conversacional habilitada.
+
+
+## Autorização explícita do responsável — uso conversacional experimental (15/12/2026)
+
+- O responsável pelo projeto confirmou explicitamente, nesta data, a aprovação do uso conversacional do candidato BPE-2048 treinado por 15.000 passos, checkpoint SHA-256 `f641a68aa1bd1ca8c7d6b74b07e90771e8e1deb19057188b5485696b80e53d25` (melhor checkpoint reportado no passo 14.750).
+- A execução associada é [workflow 49656358483](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49656358483). O resultado técnico reportado foi `validation_bits_per_byte=1.9631381210862628` e `test_bits_per_byte=2.049575586273697`; o resumo da execução mantinha `deployment_enabled=false` e `ptbr_manual_scores=NOT_REVIEWED`.
+- Esta entrada registra a autorização expressa do responsável; não transforma métricas automáticas em avaliação humana, não declara qualidade linguística comprovada e não autoriza uso comercial nem distribuição de pesos.
+- **Conciliação obrigatória antes de habilitar o serviço público:** a seção anterior desta própria página registra que o manifesto Gutenberg não passava no gate fail-closed e que o pré-treinamento não havia sido iniciado. A execução 49656358483, por sua vez, reporta treino de 15.000 passos com lote Gutenberg. Auditar o commit/branch, os arquivos efetivamente consumidos, os hashes e o manifesto da execução; corrigir o estado documental sem apagar o histórico. Até essa reconciliação, a autorização do responsável fica registrada, mas a geração no serviço não é habilitada por esta anotação.
