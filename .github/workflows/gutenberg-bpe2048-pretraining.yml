@@ -79,7 +79,7 @@ jobs:
 
       - name: Download and prepare complete Gutenberg works; verify hashes and no word loss
         run: |
-          python scripts/prepare_approved_gutenberg_batch.py \
+          python -m scripts.prepare_approved_gutenberg_batch \
             --source-manifest data/raw/gutenberg_approved/manifest-2026-12-15.json \
             --rights-registry data/rights_registry.tsv \
             --output-dir /tmp/harunexa-gutenberg
