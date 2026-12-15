@@ -49,7 +49,7 @@ jobs:
           run-id: 49357861173
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/bpe2048
-      - name: Download existing current-architecture 100-step smoke artifact
+      - name: Download existing current-architecture 120-step smoke artifact
         uses: actions/download-artifact@v7
         with:
           name: harunexa-synthetic-smoke-training
