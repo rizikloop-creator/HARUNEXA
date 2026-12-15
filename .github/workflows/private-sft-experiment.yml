@@ -1,15 +1,22 @@
 name: HARUNEXA private conversational SFT (manual, metrics only)
 
 on:
+  # One diagnostic run when this workflow definition is updated.
+  # Later reruns remain explicit through workflow_dispatch.
+  push:
+    paths:
+      - ".github/workflows/private-sft-experiment.yml"
   workflow_dispatch:
     inputs:
       smoke_run_id:
         description: GitHub Actions run ID that produced the synthetic-only smoke checkpoint artifact
-        required: true
+        required: false
+        default: "49458313682"
         type: string
       base_sha256:
         description: Exact SHA-256 of the selected synthetic-only checkpoint
-        required: true
+        required: false
+        default: "762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42"
         type: string
 
 permissions:
@@ -42,13 +49,13 @@ jobs:
         with:
           name: harunexa-synthetic-smoke-training
           repository: rizikloop-creator/HARUNEXA
-          run-id: ${{ inputs.smoke_run_id }}
+          run-id: ${{ inputs.smoke_run_id || '49458313682' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: base-artifact
 
       - name: Verify checkpoint and private authorization boundary
         env:
-          EXPECTED_BASE_SHA256: ${{ inputs.base_sha256 }}
+          EXPECTED_BASE_SHA256: ${{ inputs.base_sha256 || '762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42' }}
         run: |
           python - <<'PY'
           import hashlib, json, os
