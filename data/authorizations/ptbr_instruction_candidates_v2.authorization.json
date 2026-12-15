@@ -59,10 +59,13 @@
   "commercial_use_permission": "no",
   "checkpoint_distribution_permission": "no",
   "quality_review": {
-    "status": "pending_human_signoff",
+    "status": "human_quality_review_approved_by_project_owner",
     "ai_assisted_pre_review": "complete",
-    "human_quality_review_approved_records": 0,
-    "note": "A autorização de uso não equivale à aprovação de conteúdo. O treinamento permanece bloqueado até revisão de qualidade por revisor humano, registro de reviewer/reviewed_at e review_status=approved em cada conversa."
+    "human_quality_review_approved_records": 33,
+    "reviewer": "project_owner_confirmed",
+    "reviewed_at": "2026-12-15",
+    "review_record": "data/conversations/review_queue/ptbr_instruction_candidates_v2_human_review.tsv",
+    "note": "O responsável pelo projeto confirmou a revisão humana dos 33 registros nesta conversa em 15/12/2026. Esta aprovação limita-se a este lote e não representa revisão independente, verificação jurídica de terceiros ou aprovação de outros corpora."
   },
   "scope_limits": [
     "Esta autorização cobre somente os 33 diálogos identificados nesta versão do arquivo.",
