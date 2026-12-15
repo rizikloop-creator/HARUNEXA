@@ -73,6 +73,11 @@ jobs:
           LAYERS="${{ inputs.layers || '4' }}"
           WIDTH="${{ inputs.width || '128' }}"
           HEADS="${{ inputs.heads || '4' }}"
+          echo "STEPS=$STEPS" >> "$GITHUB_ENV"
+          echo "BLOCK=$BLOCK" >> "$GITHUB_ENV"
+          echo "LAYERS=$LAYERS" >> "$GITHUB_ENV"
+          echo "WIDTH=$WIDTH" >> "$GITHUB_ENV"
+          echo "HEADS=$HEADS" >> "$GITHUB_ENV"
           python -m training.train \
             --train data/synthetic_smoke/train.jsonl \
             --valid data/synthetic_smoke/validation.jsonl \
