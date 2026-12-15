@@ -111,8 +111,11 @@ function render({forceBottom=false}={}){
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
  if(status.ready){
-  $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
-  $("#hint").textContent="Modelo próprio ativo · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
+  const experimental=status.experimental===true||status.quality_status!=="conversation_validated";
+  $("#status").textContent=experimental?"● Cérebro conectado · EXPERIMENTAL":"● Conectada · "+(status.model_id||"HARUNEXA");
+  $("#hint").textContent=experimental
+   ?"Checkpoint carregado, mas ainda não validado para conversas. As respostas podem ser incoerentes. · passo "+status.checkpoint_step
+   :"Modelo próprio validado · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
  } else if(status.configured){
   $("#status").textContent="● Endpoint configurado, modelo indisponível";
   $("#hint").textContent=status.reason||"Verifique o serviço do modelo próprio.";
