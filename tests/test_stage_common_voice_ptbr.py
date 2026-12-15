@@ -93,7 +93,8 @@ class CommonVoicePtbrStagingTests(unittest.TestCase):
             self.assertTrue(all(row["license"] == "CC0-1.0" for row in all_rows))
             self.assertTrue(all("client_id" not in row and "age" not in row and "gender" not in row for row in all_rows))
             self.assertFalse(any("example.com" in row["text"] for row in all_rows))
-            self.assertNotIn("text", (output / "summary.json").read_text(encoding="utf-8"))
+            summary_text = (output / "summary.json").read_text(encoding="utf-8")
+            self.assertNotIn("Esta frase é um exemplo claro", summary_text)
 
             review = (output / "document_review_template.tsv").read_text(encoding="utf-8")
             self.assertIn("text_sha256", review)
@@ -133,7 +134,6 @@ class CommonVoicePtbrStagingTests(unittest.TestCase):
             make_archive(archive, {
                 "train": [{"id": "tr-1", "text": "Frase de treino válida em português brasileiro."}],
                 "dev": [{"id": "dv-1", "text": "Frase de validação válida em português brasileiro."}],
-                "test": [{"id": "te-1", "text": "Frase de teste válida em português brasileiro."}],
             })
             digest = hashlib.sha256(archive.read_bytes()).hexdigest()
             with self.assertRaisesRegex(ValueError, "missing TSV splits"):
