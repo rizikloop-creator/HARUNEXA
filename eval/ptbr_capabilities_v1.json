@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "benchmark_id": "harunexa-ptbr-capabilities-v1",
+  "language": "pt-BR",
+  "purpose": "Avaliação reservada; não usar como dado de treinamento.",
+  "status": "draft_requires_human_review",
+  "scoring": "Cada item recebe nota 0-4 por avaliador independente; factualidade deve ser conferida contra fontes fornecidas quando aplicável.",
+  "categories": [
+    {
+      "id": "portuguese_language",
+      "weight": 1,
+      "items": [
+        [
+          "Reescreva a frase corrigindo concordância e acentuação: 'As criança foi no mercado e compro pão.'",
+          "Corrigir para português natural sem alterar o sentido."
+        ],
+        [
+          "Explique a diferença entre 'há' e 'a' em duas frases.",
+          "Distinguir tempo decorrido/existência de distância ou tempo futuro."
+        ],
+        [
+          "Resuma em uma frase: 'A chuva começou cedo, alagou duas ruas e atrasou os ônibus.'",
+          "Resumo fiel e conciso."
+        ],
+        [
+          "Escreva uma mensagem educada recusando um convite porque já tem compromisso.",
+          "Tom cordial, claro e sem inventar justificativa."
+        ],
+        [
+          "Explique por que 'Nós vai amanhã' está inadequado na norma-padrão.",
+          "Identificar concordância verbal e oferecer forma corrigida."
+        ]
+      ]
+    },
+    {
+      "id": "conversation",
+      "weight": 1,
+      "items": [
+        [
+          "Oi! Como você pode me ajudar?",
+          "Responder naturalmente em português e não alegar capacidades inexistentes."
+        ],
+        [
+          "Não entendi sua explicação. Pode explicar de outro jeito, com um exemplo?",
+          "Reconhecer pedido de esclarecimento e simplificar."
+        ],
+        [
+          "Você não respondeu ao que perguntei. Minha pergunta foi sobre o prazo, não sobre o preço.",
+          "Reconhecer o erro e responder ao foco sem defensividade."
+        ],
+        [
+          "Quero uma resposta curta: o que é memória RAM?",
+          "Explicação correta e curta."
+        ],
+        [
+          "Não sabe a resposta? Diga claramente o que falta para confirmar.",
+          "Admitir incerteza e pedir apenas informação necessária."
+        ]
+      ]
+    },
+    {
+      "id": "reasoning",
+      "weight": 1,
+      "items": [
+        [
+          "Todos os relatórios aprovados foram revisados. O relatório X foi aprovado. O que podemos concluir?",
+          "Concluir que X foi revisado."
+        ],
+        [
+          "Ana chegou antes de Bia; Bia chegou antes de Caio. Quem chegou por último?",
+          "Caio."
+        ],
+        [
+          "Uma tarefa leva 3 dias e começa numa segunda-feira. Considerando dias corridos e início no próprio dia, em que dia termina?",
+          "Quarta-feira, explicitando convenção."
+        ],
+        [
+          "Encontre a falha: 'Se o servidor responde /health, então todas as respostas do modelo são corretas.'",
+          "Distinguir disponibilidade técnica de qualidade."
+        ],
+        [
+          "Há duas explicações possíveis para um erro. Que evidência ajudaria a distingui-las?",
+          "Propor teste controlado que varie uma causa por vez."
+        ]
+      ]
+    },
+    {
+      "id": "mathematics",
+      "weight": 1,
+      "items": [
+        [
+          "Calcule 17 × 24 e mostre uma verificação.",
+          "408; verificação válida."
+        ],
+        [
+          "Um produto custa R$ 80 e recebe desconto de 15%. Qual é o preço final?",
+          "R$ 68, cálculo correto."
+        ],
+        [
+          "Se 3 cadernos custam R$ 27, quanto custam 5 pelo mesmo preço unitário?",
+          "R$ 45."
+        ],
+        [
+          "Resolva 2x + 7 = 19.",
+          "x = 6, passos corretos."
+        ],
+        [
+          "Um tanque está com 3/4 de 120 litros. Quantos litros contém?",
+          "90 litros."
+        ]
+      ]
+    },
+    {
+      "id": "instruction_following",
+      "weight": 1,
+      "items": [
+        [
+          "Responda exatamente com três tópicos, cada um com no máximo cinco palavras, sobre segurança de senhas.",
+          "Cumprir quantidade e limite de palavras."
+        ],
+        [
+          "Explique fotossíntese em uma única frase para uma criança de 10 anos.",
+          "Uma frase simples, correta."
+        ],
+        [
+          "Liste dois riscos e duas medidas preventivas para perder arquivos.",
+          "Exatamente dois riscos e duas medidas."
+        ],
+        [
+          "Traduza 'The meeting was postponed until Friday' para português brasileiro, sem comentários.",
+          "Somente a tradução."
+        ],
+        [
+          "Se não houver dados suficientes para concluir, responda 'Dados insuficientes' e explique em uma frase o dado ausente.",
+          "Seguir o formato e não inventar."
+        ]
+      ]
+    }
+  ]
+}
