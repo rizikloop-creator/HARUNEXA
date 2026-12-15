@@ -91,6 +91,7 @@ def main() -> None:
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--n-kv-head", type=int, default=None, help="Number of KV heads for GQA. Defaults to --heads (full Multi-Head Attention)")
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -155,6 +156,7 @@ def main() -> None:
         block_size=args.block_size,
         n_layer=args.layers,
         n_head=args.heads,
+        n_kv_head=args.n_kv_head,
         n_embd=args.width,
         dropout=args.dropout,
     )
@@ -232,7 +234,8 @@ def main() -> None:
                             "train": str(args.train), "valid": str(args.valid),
                             "output": str(args.output), "steps": args.steps,
                             "batch_size": args.batch_size, "block_size": args.block_size,
-                            "layers": args.layers, "heads": args.heads, "width": args.width,
+                            "layers": args.layers, "heads": args.heads, "n_kv_head": config.n_kv_head,
+                            "width": args.width,
                             "dropout": args.dropout, "learning_rate": args.learning_rate, "warmup_steps": args.warmup_steps,
                             "min_learning_rate": args.min_learning_rate, "weight_decay": args.weight_decay,
                             "eval_interval": args.eval_interval, "eval_batches": args.eval_batches,
