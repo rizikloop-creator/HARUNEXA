@@ -17,7 +17,7 @@ permissions:
 jobs:
   smoke-train:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -57,13 +57,13 @@ jobs:
           print(json.dumps(manifest, ensure_ascii=False, indent=2))
           PY
 
-      - name: Train a small experimental model from scratch
+      - name: Train a small experimental model from scratch (RoPE + RMSNorm)
         run: |
           python -m training.train \
             --train data/synthetic_smoke/train.jsonl \
             --valid data/synthetic_smoke/validation.jsonl \
             --output outputs/harunexa-synthetic-smoke.pt \
-            --steps 100 \
+            --steps 120 \
             --batch-size 4 \
             --block-size 64 \
             --layers 2 \
@@ -93,11 +93,12 @@ jobs:
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
           checkpoint = Path("outputs/harunexa-synthetic-smoke.pt")
           report = {
-            "model": "HARUNEXA experimental decoder-only causal Transformer",
+            "model": "HARUNEXA experimental decoder-only causal Transformer with RoPE and RMSNorm",
+            "architecture": "rope + rmsnorm + swiglu + kv-cache",
             "initialization": "from_scratch",
             "purpose": "synthetic smoke test only; not a production model and not trained on the audited book/DOU datasets",
             "seed": 42,
-            "steps": 100,
+            "steps": 120,
             "device": "cpu",
             "python": sys.version,
             "platform": platform.platform(),
@@ -108,7 +109,7 @@ jobs:
               "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest()
             }
           }
-          Path("outputs/training-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          Path("outputs/training-provenance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
 
