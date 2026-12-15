@@ -216,3 +216,15 @@ Esta atualização substitui somente os estados de implantação descritos acima
 - **Próxima sequência:** (1) consolidar e validar o corpus Gutenberg com hashes e splits por obra no formato aceito pelo gate; (2) executar pré-treinamento experimental com checkpoint novo e original preservado; (3) avaliar geração pt-BR e bits por byte no conjunto de validação, mantendo o teste reservado intocado; (4) somente após linguagem legível, executar SFT privado autorizado e avaliação humana; (5) habilitar geração no serviço apenas após aprovação.
 
 **Não concluído:** pré-treinamento real com o lote Gutenberg, SFT válido de produção, avaliação humana independente, geração liberada, RAG de biblioteca e aprovação conversacional. O serviço está online como diagnóstico/health, não como assistente pronto.
+
+
+## Resultado do SFT privado com cobertura de todos os turnos — 15/12/2026
+
+- **Defeito corrigido:** o SFT agora cria exemplos para cada resposta do assistente, e não somente para a última resposta da conversa. Respostas longas são divididas em janelas sem perda, com cada token-alvo supervisionado uma única vez.
+- **Cobertura verificada:** 33 diálogos V2, 99 respostas, 81 respostas no treino e 18 na validação, separação por grupo, 254 janelas de treino, 59 de validação e zero truncamentos.
+- **Execução:** workflow [49654297505](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49654297505) passou. SFT privado de 100 passos executado somente depois de testes e pré-voo; base sintética de 120 passos preservada.
+- **Resultado:** perda de validação de resposta 3,891003 (passo 10) para 3,845971 (passo 100), em 1.610 tokens-alvo. Na avaliação pareada das 30 tarefas, as saídas da base e do SFT continuaram ilegíveis/pseudoportuguesas. Não há pontuação humana independente registrada.
+- **Proteção:** checkpoint SFT efêmero, SHA-256 `7ccf5e8564aa0e32192284e79204a7653c2d842229f157249c10122ae8e14e7b`; pesos não foram retidos nem enviados. A base original não foi alterada. O relatório métricas-only é o artefato `16933716746`.
+- **Decisão:** pipeline corrigido e experimento concluído, mas o candidato não passa no gate de qualidade conversacional. Não habilitar geração nem substituir o checkpoint servido por este SFT.
+
+**Próxima etapa principal:** consolidar os 10 livros Gutenberg aprovados como corpus de treino com hashes e manifesto aceito pelo gate, mantendo Memorial de Aires para validação e Relíquias de Casa Velha para teste. Executar pré-treinamento experimental em ambiente de computação adequado, comparar bits por byte e geração pt-BR e preservar todos os checkpoints anteriores. O SFT só será repetido após existir uma base linguística que gere texto legível.
