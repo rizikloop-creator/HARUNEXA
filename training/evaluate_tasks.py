@@ -13,6 +13,7 @@ from pathlib import Path
 import torch
 
 from training.data import decode_tokens
+from training.chat_format import encode_bounded_prompt
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
@@ -50,6 +51,23 @@ def load_tasks(path: Path) -> list[dict]:
     if not tasks:
         raise ValueError("evaluation task file is empty")
     return tasks
+
+
+def build_task_prompt_tokens(prompt: str, tokenizer, block_size: int) -> list[int]:
+    """Format benchmark prompts exactly like SFT/inference, including context trimming."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("task prompt must be non-empty text")
+    encode = (
+        (lambda value: tokenizer.encode(value, add_eos=False))
+        if tokenizer is not None
+        else (lambda value: [byte + 1 for byte in value.encode("utf-8")])
+    )
+    return encode_bounded_prompt(
+        [{"role": "user", "content": prompt}],
+        encode,
+        block_size,
+        byte_level=tokenizer is None,
+    )
 
 
 def evaluate_tasks(
@@ -96,10 +114,8 @@ def evaluate_tasks(
 
     results = []
     for task in tasks:
-        prompt_tokens = (
-            tokenizer.encode(task["prompt"], add_eos=False)
-            if tokenizer is not None
-            else [byte + 1 for byte in task["prompt"].encode("utf-8")]
+        prompt_tokens = build_task_prompt_tokens(
+            task["prompt"], tokenizer, config.block_size
         )
         if not prompt_tokens:
             raise ValueError(f"task {task['id']} has an empty encoded prompt")
@@ -135,6 +151,8 @@ def evaluate_tasks(
         "model_config": config.to_dict(),
         "model_architecture": model_architecture,
         "tokenizer_type": tokenizer_meta.get("type", "utf8-byte"),
+        "prompt_format": "training.chat_format.format_prompt",
+        "prompt_truncation": "training.chat_format.encode_bounded_prompt",
         "device": str(device),
         "torch_version": torch.__version__,
         "python_version": platform.python_version(),
