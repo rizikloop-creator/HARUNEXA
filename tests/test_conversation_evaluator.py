@@ -19,7 +19,7 @@ class ConversationEvaluationTests(unittest.TestCase):
                     {"role": "user", "content": "Qual é o nome do projeto?"},
                 ],
                 "review_criteria": "Identifica HARUNEXA sem inventar.",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             rows = load_conversation_tasks(path)
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["id"], "turn-1")
@@ -33,12 +33,12 @@ class ConversationEvaluationTests(unittest.TestCase):
                 "messages": [{"role": "user", "content": "Olá"}],
                 "review_criteria": "Responde.",
             }
-            path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "multi-turn"):
                 load_conversation_tasks(path)
-            path.write_text("\\n".join([json.dumps({**row,"messages":[
+            path.write_text("\n".join([json.dumps({**row,"messages":[
                 {"role":"user","content":"Olá"},{"role":"assistant","content":"Oi"},{"role":"user","content":"Vamos?"}
-            ]})]*2)+"\\n", encoding="utf-8")
+            ]})]*2)+"\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 load_conversation_tasks(path)
 
