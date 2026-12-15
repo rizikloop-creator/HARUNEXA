@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: harunexa-rizik-api
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: HARUNEXA_ARTIFACT_ID
+        value: "16841835755"
+      - key: HARUNEXA_EXPECTED_SHA256
+        value: "ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0"
+      - key: HARUNEXA_ALLOWED_ORIGINS
+        value: "https://rizikloop-creator.github.io"
+      - key: HARUNEXA_REQUIRE_ORIGIN
+        value: "true"
+      - key: HARUNEXA_RATE_LIMIT_PER_MINUTE
+        value: "6"
