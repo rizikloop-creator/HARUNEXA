@@ -261,7 +261,15 @@ def main() -> None:
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=True)
     if not isinstance(checkpoint, dict) or not {"model_state_dict", "model_config"}.issubset(checkpoint):
         parser.error("checkpoint must contain model_state_dict and model_config")
-    config = ModelConfig(**checkpoint["model_config"])
+    raw_config = checkpoint["model_config"]
+    if not isinstance(raw_config, dict):
+        parser.error("checkpoint model_config must be a dictionary")
+    supported_config_fields = set(ModelConfig.__dataclass_fields__)
+    unknown_config_fields = sorted(set(raw_config) - supported_config_fields)
+    if unknown_config_fields:
+        parser.error(f"unsupported model_config fields: {unknown_config_fields}")
+    config = ModelConfig(**raw_config)
+    config.validate()
     tokenizer_meta = checkpoint.get("tokenizer", {"type": "utf8-byte"})
     tokenizer = load_tokenizer(tokenizer_meta)
     tokenizer_vocab = getattr(tokenizer, "vocab_size", 257) if tokenizer is not None else 257
