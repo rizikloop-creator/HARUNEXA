@@ -55,6 +55,7 @@ test("multi-turn cognition sends explicit memory, active plan and approved knowl
   };
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
+    if (String(url).endsWith("/health")) return { ok: true, json: async () => ({ ready: true, provider: "own-model", quality_status: "conversation_validated", generation_enabled: true, experimental: false }) };
     const payload = JSON.parse(options.body);
     assert.equal(payload.messages[0].role, "system");
     return {
@@ -81,10 +82,11 @@ test("multi-turn cognition sends explicit memory, active plan and approved knowl
 
     assert.match(result.answer, /Transformer da HARUNEXA/);
     assert.deepEqual(result.retrievedSources.map(row => row.id), ["architecture-note-1"]);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "https://harunexa.example/api/generate");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "https://harunexa.example/api/health");
+    assert.equal(calls[1].url, "https://harunexa.example/api/generate");
 
-    const sent = JSON.parse(calls[0].options.body).messages;
+    const sent = JSON.parse(calls[1].options.body).messages;
     assert.match(sent[0].content, /Transformer próprio/);
     assert.match(sent[0].content, /Validar integração da HARUNEXA/);
     assert.match(sent[0].content, /FONTE:architecture-note-1/);
