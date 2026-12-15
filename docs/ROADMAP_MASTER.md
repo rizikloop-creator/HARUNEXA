@@ -185,3 +185,19 @@ O benchmark multi-turno anterior tinha um defeito: chamava o endpoint interno de
 - Três fichas do MEC Livros foram triadas individualmente (Machado de Assis e Artur Azevedo); o prazo patrimonial das obras originais parece expirado, mas os arquivos digitais/transcrições e elementos editoriais continuam em HOLD. Nenhum PDF foi baixado; nenhuma allowlist foi gerada.
 
 **Bloqueio de treinamento permanece:** os 11 diálogos previamente autorizados para uso privado interno já foram usados num piloto SFT que falhou na avaliação de 30 tarefas. Os 33 novos diálogos ainda não foram aprovados individualmente e não ampliam o corpus autorizado. Não foi treinado novo candidato nem houve integração ao serviço. Não usar os checkpoints históricos sem corrigir os direitos do corpus Machado e a qualidade das respostas.
+
+
+## Consentimento explícito para o lote V2 de instruções — 15/12/2026
+
+O responsável confirmou explicitamente que os 33 diálogos originais em pt-BR podem ser usados **somente em treinamento interno privado da HARUNEXA**. A autorização foi registrada nos registros individuais e em `data/authorizations/ptbr_instruction_candidates_v2.authorization.json`.
+
+- Permissão de treinamento interno privado: `yes`.
+- Uso comercial: `no`.
+- Distribuição/publicação dos pesos derivados: `no`.
+- Publicação do dataset, sublicenciamento ou transferência: `no`.
+- Revisão humana final de qualidade: continua pendente em todos os 33 registros.
+- Registros prontos para SFT neste momento: 0.
+
+A autorização de uso não altera o gate de qualidade. O SFT continua exigindo `review_status=approved`, revisor e data válidos em cada conversa. Não preencher esses campos automaticamente nem iniciar treino até terminar a revisão humana individual.
+
+O auditor e a CI foram atualizados para contabilizar separadamente autorização privada, aprovação humana de qualidade e prontidão para treinamento. A fila V2 não altera a autorização da fila de 18 diálogos nem de quaisquer fontes externas.
