@@ -293,7 +293,7 @@ def main() -> None:
     best_validation, base_step = math.inf, int(checkpoint.get("step", 0))
     base_sft_steps = int(checkpoint.get("sft_steps", checkpoint.get("sft_step", 0)) or 0)
     if base_sft_steps < 0:
-        parser.error("checkpoint SFT step metadata cannot be negative")
+        raise ValueError("checkpoint SFT step metadata cannot be negative")
     started = time.time()
     with metrics_path.open("w", encoding="utf-8") as metrics_file:
         for step in range(1, args.steps + 1):
