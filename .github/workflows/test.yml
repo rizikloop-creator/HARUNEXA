@@ -44,6 +44,21 @@ jobs:
           assert report["training_ready"] == 33, report
           assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED", report
           PY
+      - name: Pre-audit pt-BR instruction candidates v3 (private batch, not item-by-item)
+        run: |
+          python scripts/audit_ptbr_instruction_candidates.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl \
+            --output reports/ptbr-instruction-candidates-v3-preaudit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("reports/ptbr-instruction-candidates-v3-preaudit.json").read_text(encoding="utf-8"))
+          assert report["records"] == 1200, report
+          assert report["private_use_authorized"] == 1200, report
+          assert report["human_quality_review_approved"] == 1200, report
+          assert report["training_ready"] == 1200, report
+          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED", report
+          PY
       - name: Build BC-TEXTO per-file review queue
         run: |
           python scripts/build_bc_texto_review_queue.py \

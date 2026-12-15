@@ -1,0 +1,28 @@
+{
+  "gate": "human-generation-review-v1",
+  "samples": 3,
+  "means": {
+    "orthography_and_spelling": 1.667,
+    "grammar": 1.0,
+    "local_coherence": 1.0,
+    "cohesion_and_continuity": 1.0,
+    "portuguese_naturalness": 1.0,
+    "repetition_and_degeneration": 1.333,
+    "prompt_fidelity": 1.0
+  },
+  "advance_allowed": false,
+  "gate_pass": false,
+  "reasons": [
+    "smoke-rope-rmsnorm-120: ilegível ou colapso",
+    "bpe-1024-15000: ilegível ou colapso",
+    "bpe-2048-15000: ilegível ou colapso",
+    "orthography_and_spelling: média 1.67 abaixo de 4.0",
+    "grammar: média 1.00 abaixo de 4.0",
+    "local_coherence: média 1.00 abaixo de 4.0",
+    "cohesion_and_continuity: média 1.00 abaixo de 3.5",
+    "portuguese_naturalness: média 1.00 abaixo de 4.0",
+    "repetition_and_degeneration: média 1.33 abaixo de 3.5",
+    "prompt_fidelity: média 1.00 abaixo de 3.5"
+  ],
+  "loss_is_not_sufficient": true
+}

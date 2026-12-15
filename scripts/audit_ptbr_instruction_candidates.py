@@ -51,7 +51,10 @@ def validate_record(row: object, line: int) -> list[str]:
     private_authorized = (
         row.get("license") == "INTERNAL-PRIVATE-TRAINING"
         and row.get("rights_status") == "user_authorized_synthetic"
-        and row.get("rights_evidence_url") == "user-authorization:chat-2026-12-15"
+        and row.get("rights_evidence_url") in {
+            "user-authorization:chat-2026-12-15",
+            "user-authorization:chat-2026-12-15-instructions-v3",
+        }
         and row.get("training_permission") == "yes"
         and row.get("commercial_use_permission") == "no"
         and row.get("checkpoint_distribution_permission") == "no"

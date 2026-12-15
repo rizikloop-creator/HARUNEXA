@@ -1,0 +1,80 @@
+{
+  "project": "HARUNEXA",
+  "evaluation": "literary-generation-human-review-v1",
+  "checkpoint_sha256": "see samples; not one checkpoint",
+  "reviewer": "project_owner_confirmed",
+  "review_date": "2026-12-15",
+  "generation_config": {
+    "source": "GitHub Actions run 49452352940, artifact harunexa-historical-checkpoint-validation",
+    "documented_in": "training/MULTITURN_EVAL_FINDINGS_2026-12-15.md",
+    "task_set": "data/evaluation/conversations_ptbr_v1.jsonl",
+    "task_success": "0/6 on each checkpoint"
+  },
+  "samples": [
+    {
+      "sample_id": "smoke-rope-rmsnorm-120",
+      "checkpoint": "RoPE + RMSNorm + SwiGLU, 120 steps, vocab 257",
+      "prompt": "Seis tarefas multi-turno de data/evaluation/conversations_ptbr_v1.jsonl. O texto integral gerado permanece no artefato da execução 49452352940 e não foi reconstruído aqui.",
+      "generated_text": "RoPE/RMSNorm/120 passos: gera sequências de letras e espaços sem linguagem portuguesa coerente. A execução prova carregamento e inferência, não aprendizagem linguística útil.",
+      "scores": {
+        "orthography_and_spelling": 1,
+        "grammar": 1,
+        "local_coherence": 1,
+        "cohesion_and_continuity": 1,
+        "portuguese_naturalness": 1,
+        "repetition_and_degeneration": 1,
+        "prompt_fidelity": 1
+      },
+      "critical_errors": [
+        "ilegível",
+        "não atende a tarefa"
+      ],
+      "notes": "Nota 1 em todas as dimensões. A frase em generated_text é o registro qualitativo já publicado no relatório, não uma amostra inventada. 0/6 de atendimento claro."
+    },
+    {
+      "sample_id": "bpe-1024-15000",
+      "checkpoint": "BPE-1024 legado, 15000 passos",
+      "prompt": "As mesmas seis tarefas. Texto integral no artefato, não copiado para este arquivo.",
+      "generated_text": "BPE-1024/15k: produz sequências com nomes de personagens e fragmentos literários, mas não responde às perguntas de contexto, matemática, instruções ou raciocínio.",
+      "scores": {
+        "orthography_and_spelling": 2,
+        "grammar": 1,
+        "local_coherence": 1,
+        "cohesion_and_continuity": 1,
+        "portuguese_naturalness": 1,
+        "repetition_and_degeneration": 2,
+        "prompt_fidelity": 1
+      },
+      "critical_errors": [
+        "não atende a tarefa",
+        "fragmentos sem resposta"
+      ],
+      "notes": "Ortografia 2 porque aparecem fragmentos reconhecíveis, não porque o texto esteja bom. Naturalidade 1. 0/6 de atendimento claro. A frase registrada é a do relatório, não uma reconstituição."
+    },
+    {
+      "sample_id": "bpe-2048-15000",
+      "checkpoint": "BPE-2048 legado, 15000 passos",
+      "prompt": "As mesmas seis tarefas. Texto integral no artefato, não copiado para este arquivo.",
+      "generated_text": "BPE-2048/15k: repete formas pseudoportuguesas e fragmentos como “DERALVAS...”, sem resolver as tarefas propostas.",
+      "scores": {
+        "orthography_and_spelling": 2,
+        "grammar": 1,
+        "local_coherence": 1,
+        "cohesion_and_continuity": 1,
+        "portuguese_naturalness": 1,
+        "repetition_and_degeneration": 1,
+        "prompt_fidelity": 1
+      },
+      "critical_errors": [
+        "repetição",
+        "não atende a tarefa"
+      ],
+      "notes": "O único fragmento citado, DERALVAS, já está no relatório da execução. O restante da saída não foi inventado nem colado. Repetição 1. 0/6 de atendimento claro."
+    }
+  ],
+  "decision": {
+    "advance_to_conversational_finetuning": false,
+    "reason": "Os três checkpoints conhecidos ficaram em 0/6 no atendimento das tarefas e abaixo do gate humano. Queda de perda ou de perplexidade não entra nesta decisão."
+  },
+  "limitations": "Esta ficha pontua o registro qualitativo já escrito em training/MULTITURN_EVAL_FINDINGS_2026-12-15.md e na execução 49452352940. Não é uma leitura humana nova e independente das strings brutas, e não fabrica o texto gerado. Também não é benchmark de factualidade."
+}

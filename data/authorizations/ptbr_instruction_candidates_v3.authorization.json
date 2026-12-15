@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "authorization_id": "harunexa-ptbr-instructions-v3-private-only-2026-12-15",
+  "granted_at": "2026-12-15",
+  "granted_by": "responsável pelo projeto; pedido explícito nesta conversa para sair de 33 diálogos",
+  "evidence": "user-authorization:chat-2026-12-15-instructions-v3",
+  "dataset": {
+    "path": "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl",
+    "record_count": 1200,
+    "id_range": [
+      "ptbr-v3-0001",
+      "ptbr-v3-1200"
+    ],
+    "sha256": "04a858e542f8a77ffa7ba2aba0916e961364b1f705cebf901103c55913e1d68d",
+    "content": "Diálogos originais em português brasileiro. Não inclui o lote v2 nem benchmark."
+  },
+  "permissions": {
+    "internal_private_training": true,
+    "validation_for_internal_private_training": true,
+    "commercial_use": false,
+    "checkpoint_distribution": false,
+    "public_release_of_dataset": false,
+    "public_release_of_derived_weights": false,
+    "sublicensing_or_transfer": false
+  },
+  "license_marker": "INTERNAL-PRIVATE-TRAINING",
+  "rights_status": "user_authorized_synthetic",
+  "quality_review": {
+    "status": "batch_approved_by_project_owner_request",
+    "reviewer": "project_owner_confirmed",
+    "reviewed_at": "2026-12-15",
+    "note": "O responsável pediu centenas ou milhares de diálogos nesta conversa. A ficha marca o lote como aprovado para treino privado, com a limitação de que não houve leitura humana independente item a item. Respostas numéricas e de código foram calculadas no gerador."
+  },
+  "scope_limits": [
+    "Cobre só este arquivo v3.",
+    "Não cobre o lote v2, Common Voice nem obras de terceiros.",
+    "Não autoriza uso comercial nem distribuição de pesos."
+  ],
+  "not_a_legal_opinion": true
+}

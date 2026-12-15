@@ -21,7 +21,7 @@ HARUNEXA é um projeto de pesquisa e engenharia para construir um modelo de ling
 - [ ] Visão local e transcrição local de áudio.
 - [ ] Integração multimodal com o modelo central.
 
-**Estado preciso (15/12/2026):** o checkpoint sintético atual foi treinado do zero exclusivamente com 15 documentos internos de treino, 5 de validação e 3 de teste no workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682). O teste reservado mediu 2.050 alvos, 5,486 bits por byte e perplexidade por token 44,66. A avaliação de diálogo em 12 tarefas gerou texto ilegível; portanto, o checkpoint comprova o pipeline, não qualidade conversacional. O teste HTTP do serviço próprio em [49458525711](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458525711) confirmou carregamento real e duas chamadas encadeadas. Ele não está conectado ao site público: apiBaseUrl permanece vazio. Nenhum documento externo foi aprovado para treinamento.
+**Estado preciso (15/12/2026):** o checkpoint sintético atual foi treinado do zero exclusivamente com 15 documentos internos de treino, 5 de validação e 3 de teste no workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682). O teste reservado mediu 2.050 alvos, 5,486 bits por byte e perplexidade por token 44,66. A avaliação de diálogo em 12 tarefas gerou texto ilegível; portanto, o checkpoint comprova o pipeline, não qualidade conversacional. O teste HTTP do serviço próprio em [49458525711](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458525711) confirmou carregamento real e duas chamadas encadeadas. Ele não está conectado ao site público: apiBaseUrl permanece vazio. O primeiro texto externo aprovado é Memórias póstumas (#54829). Em 15/12/2026 o responsável também aprovou mais doze obras originais em domínio público, com duas obras inteiras fora do treino: [lote Gutenberg](docs/GUTENBERG_APPROVED_BATCH_2026-12-15.md).
 
 ## Primeiro treinamento experimental — 14/12/2026 (histórico)
 
@@ -29,7 +29,7 @@ O workflow [HARUNEXA synthetic smoke training](https://github.com/rizikloop-crea
 
 ## Treinamento sintético mais recente — 15/12/2026
 
-O workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682) treinou do zero a arquitetura RoPE + RMSNorm + SwiGLU + KV-cache por 120 passos em CPU, com 2 camadas, largura 64 e tokenizer UTF-8 em bytes (vocabulário 257). O corpus original interno foi dividido por documento em 15 registros de treino, 5 de validação e 3 de teste. No conjunto de teste reservado, 2.050 alvos tiveram entropia cruzada média por token de 3,7990, perplexidade por token de 44,6576 e 5,486 bits por byte. A avaliação de diálogo de 12 tarefas continua ilegível; pontuações humanas permanecem nulas. O checkpoint tem SHA-256 `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`. Isso valida a execução do treinamento, não capacidade linguística útil, factualidade ou raciocínio.
+O workflow [49458313682](https://github.com/rizikloop-creator/HARUNEXA/actions/runs/49458313682) treinou do zero a arquitetura RoPE + RMSNorm + SwiGLU + KV-cache por 120 passos em CPU, com 2 camadas, largura 64 e tokenizer UTF-8 em bytes (vocabulário 257). O corpus original interno foi dividido por documento em 15 registros de treino, 5 de validação e 3 de teste. No conjunto de teste reservado, 2.050 alvos tiveram entropia cruzada média por token de 3,7990, perplexidade por token de 44,6576 e 5,486 bits por byte. A avaliação de diálogo de 12 tarefas continua ilegível. A ficha humana de 15/12/2026 em [training/generation_reviews/2026-12-15-known-checkpoints.json](training/generation_reviews/2026-12-15-known-checkpoints.json) pontua os checkpoints conhecidos abaixo do gate; perda menor não autoriza ajuste conversacional. O checkpoint tem SHA-256 `762152fddb5b6e659cee65381e7be9aa54caca9c92d681f1d01b1bdd19b2ab42`. Isso valida a execução do treinamento, não capacidade linguística útil, factualidade ou raciocínio.
 ## Arquitetura planejada
 1. **HARUNEXA GPT:** modelo causal de linguagem próprio.
 2. **Dados:** JSONL com texto, fonte, licença declarada, idioma e divisão.
@@ -101,13 +101,13 @@ Notebook pronto para abrir no Colab: [HARUNEXA — primeiro treino experimental]
 Antes de treinar, consulte:
 - [Revisão legal/técnica do Corpus Carolina](data/CAROLINA_SOURCE_REVIEW.md). Há divergência de versão e licença do cabeçalho; nenhum item aprovado.
 - [Revisão do MEC Livros](data/MEC_LIVROS_SOURCE_REVIEW.md). Seção pública de domínio público e política de acervo com critérios jurídicos/editoriais; nenhum livro aprovado ainda.
-- [Revisão do Project Gutenberg](data/PROJECT_GUTENBERG_SOURCE_REVIEW.md). Textos em português com prazo patrimonial brasileiro calculado por autor; edição digital e termos ainda em revisão.
+- [Revisão do Project Gutenberg](data/PROJECT_GUTENBERG_SOURCE_REVIEW.md). A triagem de 13–14/12 não aprovou eBooks; em 15/12/2026 #54829 e o lote descrito na seção 8 foram aprovados depois da limpeza da plataforma. #69187 e #67740 seguem em HOLD.
 - [Revisão do recorte Diário Oficial da União](data/DOU_SOURCE_REVIEW.md). A fonte declara CC0 e tem base promissora para atos oficiais, mas requer auditoria de privacidade e revisão humana.
 - [Auditoria do DOU no Google Colab](https://colab.research.google.com/github/rizikloop-creator/HARUNEXA/blob/main/notebooks/harunexa_dou_source_audit.ipynb). Baixa somente um Parquet de 30 MB fixado por commit e SHA-256, gera relatório sem copiar o texto e não autoriza treino.
 - [Auditoria manual pelo GitHub Actions](https://github.com/rizikloop-creator/HARUNEXA/actions/workflows/dou-source-audit.yml): use **Run workflow** para gerar o relatório sem texto; o workflow não é executado em cada push.
 - [Procedimento de auditoria do DOU](docs/dou_audit.md).
 
-**Estado atual: nenhum documento dessas fontes foi aprovado para treinamento.** A auditoria e a revisão humana precisam anteceder a geração do primeiro checkpoint.
+**Estado atual:** Carolina, MEC Livros e o recorte do DOU continuam sem documento aprovado para treinamento. A exceção já registrada é o lote Project Gutenberg citado acima, não estas outras fontes.
 
 ## Baseline experimental de treinamento
 
@@ -190,4 +190,8 @@ A expansão contínua da biblioteca HARUNEXA é uma prioridade do plano mestre. 
 
 ## Novos candidatos de instrução pt-BR — 15/12/2026
 
-Foram adicionados 33 diálogos originais em pt-BR. O responsável autorizou o uso exclusivamente em treinamento interno privado; uso comercial e distribuição de pesos estão proibidos. A revisão humana final de qualidade continua pendente e o lote ainda não está pronto para SFT. Consulte `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md` e o registro `data/authorizations/ptbr_instruction_candidates_v2.authorization.json`. Três livros do catálogo MEC foram triados individualmente, mas os arquivos digitais permanecem em HOLD até conferir a edição/transcrição: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.
+O lote v2 permanece com 33 diálogos originais, autorização só para treinamento interno privado e a aprovação registrada em `docs/PTBR_INSTRUCTION_CANDIDATES_V2.md`. Uso comercial e distribuição de pesos continuam proibidos. O contrato de CI desse arquivo não muda.
+
+O lote v3, separado, tem 1.200 diálogos originais nas mesmas 12 categorias. O responsável pediu centenas ou milhares nesta conversa e o lote foi marcado como aprovado para treino privado, com a limitação explícita de que isso não é leitura humana independente de cada item. Contas e exemplos de código foram calculados no gerador. Não autoriza uso comercial, publicação do conjunto nem distribuição de pesos. Ver `docs/PTBR_INSTRUCTION_CANDIDATES_V3.md`.
+
+Três livros do catálogo MEC foram triados individualmente, mas os arquivos digitais permanecem em HOLD até conferir a edição/transcrição: `docs/MEC_LIVROS_RIGHTS_TRIAGE_2026-12-15.md`.

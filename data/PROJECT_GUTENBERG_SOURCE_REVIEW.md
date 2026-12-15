@@ -3,6 +3,8 @@
 **Data de consulta:** 13–14/12/2026  
 **Decisão:** fonte complementar promissora para literatura em português; **nenhum eBook está aprovado para treinamento nesta revisão**.
 
+**Atualização 15/12/2026:** o parágrafo acima e as seções 6 e 7 registram a triagem daquela data. Memórias póstumas (#54829) já foi aprovada em commit anterior no mesmo dia. A seção 8 registra o lote adicional aprovado pelo responsável; #69187 e #67740 continuam em HOLD.
+
 ## 1. Por que considerar esta fonte
 
 O Project Gutenberg fornece eBooks em texto simples e UTF-8, além de EPUB e HTML, incluindo obras literárias originais em português. Os registros consultados informam título, autor, datas de vida, idioma, referência de publicação, colaboradores da transcrição e histórico da edição digital.
@@ -94,3 +96,31 @@ Para a HARUNEXA, isso significa:
 Fonte oficial consultada: https://www.gutenberg.org/policy/license (especialmente as seções explicativas e 1.C–1.E). A licença distingue os direitos sobre o texto, a garantia limitada e a marca registrada; o catálogo sozinho não prova o estado brasileiro.
 
 **Decisão atual: nenhum eBook aprovado.** Project Gutenberg permanece como fonte de descoberta e verificação bibliográfica, não como lote autorizado para treinamento.
+
+## 8. Lote aprovado em 15/12/2026
+
+O responsável do projeto pediu, nesta conversa, texto real aprovado das outras três obras que estavam pendentes (Dom Casmurro #55752, Quincas Borba #55682, Triste Fim de Policarpo Quaresma #67535) e de obras originais adicionais no mesmo critério. A base continua sendo o prazo brasileiro de 70 anos, o domínio público americano informado pelo Project Gutenberg e a retirada de marca, licença e crédito de transcrição antes do treino.
+
+Aprovado e limpo em `data/raw/gutenberg_approved/`, com manifesto `manifest-2026-12-15.json`:
+
+| ID | Obra | Ano registrado | Divisão | Janelas |
+|---|---|---:|---|---:|
+| 55752 | Dom Casmurro | 1899 | train | 225 |
+| 55682 | Quincas Borba | 1891 | train | 259 |
+| 67535 | Triste Fim de Policarpo Quaresma | 1915 | train | 224 |
+| 67162 | Helena | 1876 | train | 192 |
+| 53101 | A Mão e a Luva | 1874 | train | 116 |
+| 67780 | Yayá Garcia | 1878 | train | 193 |
+| 56737 | Esaú e Jacó | 1904 | train | 239 |
+| 57001 | Papéis Avulsos | 1882 | train | 196 |
+| 33056 | Histórias sem Data | 1884 | train | 179 |
+| 61653 | Poesias Completas | 1901 | train | 146 |
+| 55797 | Memorial de Aires | 1908 | validation | 162 |
+| 67935 | Relíquias de Casa Velha | 1906 | test | 159 |
+
+A divisão é por obra inteira. Memorial de Aires e Relíquias de Casa Velha não entram no treino. As janelas não foram misturadas com as de #54829. Uso comercial e distribuição de checkpoint deste texto literário seguem a mesma autorização interna já dada a #54829, depois da limpeza da plataforma.
+
+Não aprovados neste lote: O Cortiço #69187 (HOLD; a ficha bibliográfica não fecha) e Iracema #67740 (HOLD; a edição inclui notícia biográfica). Traduções e edições em outra língua, inclusive Os Trabalhadores do Mar e Brazilian Tales, continuam de fora.
+
+Detalhe operacional: `docs/GUTENBERG_APPROVED_BATCH_2026-12-15.md`.
+
