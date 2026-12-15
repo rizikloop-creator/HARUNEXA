@@ -61,6 +61,24 @@ def continuation(sample: dict) -> str:
 
 def compare(a_path: Path, b_path: Path, output: Path) -> dict:
     a, b = load_report(a_path), load_report(b_path)
+    expected_hashes = {
+        "bpe1024": "a7633f4e78db071cf0531d785339ddab3cd7005f2b3f6ad3b4ae7c3dfcd9d356",
+        "bpe2048": "3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35",
+    }
+    expected_tokenizers = {
+        "bpe1024": "b38549fde87aed1a91070f9c94873435b760a871c0c3ac1854e6be393cef6b69",
+        "bpe2048": "7cda5c5756bc3f6748fb90cdef3bf72e70f7739ad4dfe0edcb1f9a505562f0a1",
+    }
+    if a.get("checkpoint_sha256") != expected_hashes["bpe1024"]:
+        raise ValueError("BPE-1024 generation report does not identify the expected historical checkpoint")
+    if b.get("checkpoint_sha256") != expected_hashes["bpe2048"]:
+        raise ValueError("BPE-2048 generation report does not identify the expected historical checkpoint")
+    if a.get("tokenizer_sha256") != expected_tokenizers["bpe1024"]:
+        raise ValueError("BPE-1024 generation report does not identify the expected tokenizer")
+    if b.get("tokenizer_sha256") != expected_tokenizers["bpe2048"]:
+        raise ValueError("BPE-2048 generation report does not identify the expected tokenizer")
+    if not a.get("model_config") or not b.get("model_config"):
+        raise ValueError("generation reports must include their model configuration")
     if len(a["samples"]) != len(b["samples"]):
         raise ValueError("the reports contain a different number of prompts")
     paired = []
@@ -102,8 +120,10 @@ def compare(a_path: Path, b_path: Path, output: Path) -> dict:
         "inputs": {
             "bpe1024_report_sha256": sha256_file(a_path),
             "bpe2048_report_sha256": sha256_file(b_path),
-            "bpe1024_checkpoint_sha256": a.get("checkpoint_sha256"),
-            "bpe2048_checkpoint_sha256": b.get("checkpoint_sha256"),
+            "bpe1024_checkpoint_sha256": a["checkpoint_sha256"],
+            "bpe2048_checkpoint_sha256": b["checkpoint_sha256"],
+            "bpe1024_tokenizer_sha256": a["tokenizer_sha256"],
+            "bpe2048_tokenizer_sha256": b["tokenizer_sha256"],
         },
         "comparability": {
             "identical_prompts": True,
@@ -115,8 +135,18 @@ def compare(a_path: Path, b_path: Path, output: Path) -> dict:
             "output_budget_policy": "Approximate UTF-8 byte-budget match using held-out bytes/token estimates; actual continuation bytes are measured per sample.",
         },
         "model_configs": {
-            "bpe1024": {"vocab_size": 1024, "context_tokens": 256, "architecture": "legacy-layernorm-learned-position-v1"},
-            "bpe2048": {"vocab_size": 2048, "context_tokens": 220, "architecture": "legacy-layernorm-learned-position-v1"},
+            "bpe1024": {
+                "vocab_size": a["model_config"]["vocab_size"],
+                "context_tokens": a["model_config"]["block_size"],
+                "architecture": a["model_architecture"],
+                "tokenizer_type": a["tokenizer_type"],
+            },
+            "bpe2048": {
+                "vocab_size": b["model_config"]["vocab_size"],
+                "context_tokens": b["model_config"]["block_size"],
+                "architecture": b["model_architecture"],
+                "tokenizer_type": b["tokenizer_type"],
+            },
         },
         "samples": paired,
         "decision": {
