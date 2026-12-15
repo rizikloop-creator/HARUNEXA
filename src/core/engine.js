@@ -1,4 +1,4 @@
-const state = { ready: false, generation_enabled: false, experimental: true, provider: "own-model", reason: "api-not-configured" };
+const state = { ready: false, generation_enabled: false, experimental: true, provider: "own-model", reason: "api-not-configured", data_authorization_type: null, vocab_size: null };
 
 export class ModelNotConfiguredError extends Error {
   constructor(message = "Configure a URL da API própria da HARUNEXA em harunexa-config.js.") {
@@ -15,6 +15,12 @@ export class EngineResponseError extends Error {
     super(message); this.name = "EngineResponseError";
   }
 }
+export function isGenerationAllowed(status) {
+  return status?.configured === true && status?.ready === true
+    && status?.generation_enabled === true
+    && status?.quality_status === "conversation_validated"
+    && status?.experimental === false;
+}
 function apiBaseUrl() {
   const raw = globalThis.HARUNEXA_CONFIG?.apiBaseUrl;
   return typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : "";
@@ -30,7 +36,7 @@ async function request(path, options = {}) {
   const timer = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
   try {
     const response = await fetch(endpoint(path), {
-      ...options, signal: controller.signal,
+      ...options, cache: "no-store", signal: controller.signal,
       headers: { Accept: "application/json", ...(options.headers || {}) },
     });
     let payload;
@@ -67,11 +73,14 @@ export async function checkEngine() {
       checkpoint_sha256: payload.checkpoint_sha256 || null,
       tokenizer_type: payload.tokenizer_type || null,
       context_tokens: payload.context_tokens ?? null, device: payload.device || null,
+      data_authorization_type: payload.data_authorization_type || null,
+      vocab_size: payload.vocab_size ?? null,
       quality_status: payload.quality_status || "not_independently_validated",
       experimental: payload.experimental === true || payload.quality_status !== "conversation_validated",
-      // Omitted generation_enabled means the live service still samples.
-      // An explicit false is the only hard stop.
-      generation_enabled: payload.generation_enabled !== false,
+      // Fail closed: require explicit server approval and validated quality.
+      generation_enabled: payload.generation_enabled === true
+        && payload.quality_status === "conversation_validated"
+        && payload.experimental === false,
     });
   } catch (error) { Object.assign(state, { ready: false, generation_enabled: false, experimental: true, reason: error.message || "engine-unavailable" }); }
   return getEngineStatus();
@@ -81,7 +90,7 @@ export async function generateReply(messages, options = {}) {
   // Re-check the live service immediately before every generation request.
   // Never trust stale UI/client state as authorization to generate.
   await checkEngine();
-  if (state.ready !== true || state.generation_enabled !== true) {
+  if (!isGenerationAllowed(getEngineStatus())) {
     throw new EngineResponseError("Este checkpoint está em modo experimental e não está liberado para conversas.");
   }
   if (!Array.isArray(messages) || messages.length === 0) throw new EngineResponseError("A conversa está vazia.");
