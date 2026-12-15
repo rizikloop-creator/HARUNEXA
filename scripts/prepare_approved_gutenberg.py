@@ -46,6 +46,27 @@ def strip_platform(raw: str) -> str:
     return text
 
 
+def split_long_paragraph(paragraph: str, target: int) -> list[str]:
+    """Split only at whitespace; never cut a word at a fixed character offset."""
+    pieces: list[str] = []
+    start = 0
+    while start < len(paragraph):
+        limit = min(start + target, len(paragraph))
+        end = limit
+        if limit < len(paragraph):
+            boundary = paragraph.rfind(" ", start + 1, limit + 1)
+            if boundary <= start:
+                boundary = paragraph.find(" ", limit)
+                if boundary < 0:
+                    boundary = len(paragraph)
+            end = boundary
+        piece = paragraph[start:end].strip()
+        if piece:
+            pieces.append(piece)
+        start = end
+    return pieces
+
+
 def window_text(text: str, target: int = 2000) -> list[str]:
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text) if part.strip()]
     chunks: list[str] = []
@@ -55,11 +76,7 @@ def window_text(text: str, target: int = 2000) -> list[str]:
             if buffer:
                 chunks.append(buffer)
                 buffer = ""
-            step = target
-            for offset in range(0, len(paragraph), step):
-                piece = paragraph[offset : offset + step].strip()
-                if piece:
-                    chunks.append(piece)
+            chunks.extend(split_long_paragraph(paragraph, target))
             continue
         candidate = paragraph if not buffer else buffer + "\n\n" + paragraph
         if buffer and len(candidate) > target:
