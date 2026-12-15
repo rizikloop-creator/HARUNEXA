@@ -37,25 +37,25 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-training.txt
           python -m pip install -r requirements-training-fast.txt
 
-      - name: Download the exact existing BPE-2048 15k artifact
+      - name: Download the exact existing synthetic-only 120-step checkpoint
         uses: actions/download-artifact@v4
         with:
-          name: harunexa-machado-bpe2048-context220-15k
+          name: harunexa-synthetic-smoke-training
           repository: ${{ github.repository }}
-          run-id: 49357861173
+          run-id: 49451942934
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: models
 
       - name: Load checkpoint, verify SHA and generate a real response
         run: |
           python -m training.smoke_checkpoint \
-            --checkpoint models/outputs/harunexa-machado-bpe2048-context220-15k.pt \
-            --expected-sha256 3aace016a29f7e2a257707a99f6dc49ef18171c0a3924b0b01b196e11f938b35 \
+            --checkpoint models/outputs/harunexa-synthetic-smoke.pt \
+            --expected-sha256 29c5807a2fab4ca8137e259480b240207bc05f4bbb85cb485ad26dfaa9faa59b \
             --output outputs/harunexa-native-engine-smoke.json \
             --device cpu \
             --max-new-tokens 24
 
-      - name: Exercise existing pt-BR task evaluator with the real fast tokenizer
+      - name: Exercise existing pt-BR task evaluator with the actual synthetic checkpoint tokenizer
         run: |
           python -m training.evaluate_tasks \
             --checkpoint models/outputs/harunexa-machado-bpe2048-context220-15k.pt \
