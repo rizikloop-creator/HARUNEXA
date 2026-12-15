@@ -15,6 +15,7 @@ class ColabNotebookTests(unittest.TestCase):
         self.assertIn("rights_registry.tsv", all_source)
         self.assertIn("--registry rights_registry.tsv --export-allowlist allowlist.tsv", all_source)
         self.assertIn("--allowlist allowlist.tsv", all_source)
+        self.assertIn("--manifest data/processed/import_manifest.json", all_source)
         self.assertNotIn("três colunas", all_source.lower())
         self.assertNotIn("three columns", all_source.lower())
 
