@@ -18,6 +18,7 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
+let engineCanGenerate = false;
 let sessions = loadSessions();
 let activeId = sessions.activeId;
 let history = activeSession()?.messages || [];
@@ -121,9 +122,11 @@ function render({forceBottom=false}={}){
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
 function showStatus(status){
+ engineCanGenerate = status.ready === true && status.generation_enabled === true && status.quality_status === "conversation_validated";
+ send.disabled = !engineCanGenerate;
  const welcomeNote=$("#welcome-note");
  if(status.ready){
-  const experimental=status.experimental===true||status.quality_status!=="conversation_validated";
+  const experimental=!engineCanGenerate;
   $("#status").textContent=experimental?"● Cérebro conectado · EXPERIMENTAL":"● Conectada · "+(status.model_id||"HARUNEXA");
   $("#hint").textContent=experimental
    ?"Checkpoint carregado, mas ainda não validado para conversas. As respostas podem ser incoerentes. · passo "+status.checkpoint_step
@@ -167,6 +170,8 @@ $("#attachment").addEventListener("change",async event=>{
 });
 form.addEventListener("submit",async event=>{
  event.preventDefault();const typed=input.value.trim();if(!typed||send.disabled)return;
+ const engineStatus=await checkEngine();showStatus(engineStatus);
+ if(!engineCanGenerate){$("#hint").textContent="Envio bloqueado: checkpoint experimental ainda não aprovado para conversas.";return;}
  ensureSession();const content=typed+pendingAttachment;pendingAttachment="";add("user",content);input.value="";
  send.disabled=true;$("#hint").textContent="HARUNEXA está pensando…";
  try{
@@ -184,7 +189,7 @@ form.addEventListener("submit",async event=>{
   }
   await refreshStatus();
  } finally {
-  send.disabled=false;input.focus();
+  send.disabled=!engineCanGenerate;input.focus();
  }
 });
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
