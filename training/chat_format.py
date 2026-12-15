@@ -53,8 +53,8 @@ def encode_bounded_prompt(
     if len(token_ids) <= max_tokens:
         return token_ids
 
-    user_marker = "USUÁRIO:\\n"
-    assistant_suffix = "\\n\\nHARUNEXA:"
+    user_marker = "USUÁRIO:\n"
+    assistant_suffix = "\n\nHARUNEXA:"
     user_start = serialized.rfind(user_marker)
     if user_start < 0:
         # Defensive fallback for a future prompt format without a user label.
@@ -92,7 +92,7 @@ def encode_bounded_prompt(
     tail = user_marker + fitted_body + assistant_suffix
 
     # Add a compact omission marker only when the latest user turn still fits.
-    marker = "\\n[contexto anterior omitido]\\n" if prefix else ""
+    marker = "\n[contexto anterior omitido]\n" if prefix else ""
     marker_cost = len(encode(marker)) if marker else 0
     while marker and len(encode(tail)) + marker_cost > max_tokens:
         marker = ""
