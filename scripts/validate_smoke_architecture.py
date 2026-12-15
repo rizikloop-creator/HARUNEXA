@@ -17,7 +17,7 @@ from training.model import ModelConfig
 from training.serve import load_engine
 
 
-EXPECTED_SHA256 = "f02b2b0b2363484323cb0bc7ca72dcb4958a4c0abea2075bb0dd31ec3c1c6ac0"
+EXPECTED_SHA256 = "29c5807a2fab4ca8137e259480b240207bc05f4bbb85cb485ad26dfaa9faa59b"
 
 
 def main() -> None:
@@ -31,8 +31,8 @@ def main() -> None:
     if digest != args.expected_sha256:
         raise ValueError(f"smoke checkpoint SHA-256 mismatch: {digest}")
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    if checkpoint.get("step") != 100:
-        raise ValueError(f"expected 100-step smoke checkpoint, got {checkpoint.get('step')}")
+    if checkpoint.get("step") != 120:
+        raise ValueError(f"expected 120-step smoke checkpoint, got {checkpoint.get('step')}")
     config = ModelConfig(**checkpoint["model_config"])
     if config.vocab_size != 257 or config.block_size != 64:
         raise ValueError("unexpected synthetic smoke model configuration")
@@ -68,7 +68,7 @@ def main() -> None:
         "native_service_load": "pass",
         "health": health,
         "limitations": [
-            "100 steps are a software smoke test, not production pretraining.",
+            "120 steps are a software smoke test, not production pretraining.",
             "Synthetic data is not representative of contemporary Brazilian Portuguese.",
             "This report does not establish conversational ability, factuality or reasoning quality.",
             "Do not mix this checkpoint with Machado legacy checkpoints or their BPE tokenizers.",
