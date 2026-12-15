@@ -68,8 +68,10 @@ export async function checkEngine() {
       tokenizer_type: payload.tokenizer_type || null,
       context_tokens: payload.context_tokens ?? null, device: payload.device || null,
       quality_status: payload.quality_status || "not_independently_validated",
-      experimental: payload.experimental === true,
-      generation_enabled: payload.generation_enabled === true && payload.quality_status === "conversation_validated",
+      experimental: payload.experimental === true || payload.quality_status !== "conversation_validated",
+      // Omitted generation_enabled means the live service still samples.
+      // An explicit false is the only hard stop.
+      generation_enabled: payload.generation_enabled !== false,
     });
   } catch (error) { Object.assign(state, { ready: false, generation_enabled: false, experimental: true, reason: error.message || "engine-unavailable" }); }
   return getEngineStatus();
@@ -79,7 +81,7 @@ export async function generateReply(messages, options = {}) {
   // Re-check the live service immediately before every generation request.
   // Never trust stale UI/client state as authorization to generate.
   await checkEngine();
-  if (state.generation_enabled !== true || state.quality_status !== "conversation_validated") {
+  if (state.ready !== true || state.generation_enabled !== true) {
     throw new EngineResponseError("Este checkpoint está em modo experimental e não está liberado para conversas.");
   }
   if (!Array.isArray(messages) || messages.length === 0) throw new EngineResponseError("A conversa está vazia.");

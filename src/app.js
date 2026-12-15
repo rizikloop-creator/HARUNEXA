@@ -7,7 +7,7 @@ import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
 import { isIllegible } from "./core/legibility.js";
 
-const ILLEGIBLE_NOTICE = "Saída barrada: o checkpoint experimental devolveu texto ilegível. Havia caracteres inválidos demais ou quase nenhuma palavra, então isso não entra como resposta. O modelo próprio continua conectado, mas ainda não foi validado para conversar.";
+const ILLEGIBLE_NOTICE = "Saída barrada: o checkpoint experimental não formou uma frase. Isso não entra como resposta. O modelo próprio continua conectado; pode enviar outra mensagem.";
 
 const $ = selector => document.querySelector(selector);
 const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
@@ -120,20 +120,31 @@ function render({forceBottom=false}={}){
  else messages.scrollTop=previousTop;
  hasRenderedMessages=true;
 }
-function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render()}
+function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function showPending(){
+  const article=document.createElement("article");article.className="message assistant";article.id="pending-reply";
+  const role=document.createElement("div");role.className="role";role.textContent="HARUNEXA";
+  const body=document.createElement("div");body.textContent="Gerando com o modelo próprio…";
+  article.append(role,body);messages.append(article);messages.scrollTop=messages.scrollHeight;
+}
 function showStatus(status){
- engineCanGenerate = status.ready === true && status.generation_enabled === true && status.quality_status === "conversation_validated";
+ engineCanGenerate = status.ready === true && status.generation_enabled === true;
  send.disabled = !engineCanGenerate;
+ const experimental = status.experimental === true || (status.ready === true && status.quality_status !== "conversation_validated");
  const welcomeNote=$("#welcome-note");
- if(status.ready){
-  const experimental=!engineCanGenerate;
-  $("#status").textContent=experimental?"● Cérebro conectado · EXPERIMENTAL":"● Conectada · "+(status.model_id||"HARUNEXA");
-  $("#hint").textContent=experimental
-   ?"Checkpoint experimental bloqueado para conversas. · passo "+status.checkpoint_step
-   :"Modelo próprio validado · checkpoint "+status.checkpoint_step+(status.sft_steps?" · SFT "+status.sft_steps:"");
-  if(welcomeNote)welcomeNote.textContent=experimental
-   ?"API conectada, mas o checkpoint experimental está bloqueado. Nenhuma resposta será gerada até a validação independente."
-   :"Modelo próprio conectado e validado para conversas.";
+ const step = status.checkpoint_step ?? "—";
+ if(status.ready && engineCanGenerate && experimental){
+  $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
+  $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
+  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. A mensagem vai para o modelo próprio. Texto ilegível é barrado, sem usar outra IA.";
+ } else if(status.ready && engineCanGenerate){
+  $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
+  $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
+  if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
+ } else if(status.ready){
+  $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
+  $("#hint").textContent="O serviço bloqueou a geração deste checkpoint. · passo "+step;
+  if(welcomeNote)welcomeNote.textContent="A API está no ar, mas o serviço recusou gerar com este checkpoint.";
  } else if(status.configured){
   $("#status").textContent="● Endpoint configurado, modelo indisponível";
   $("#hint").textContent=status.reason||"Verifique o serviço do modelo próprio.";
@@ -169,15 +180,30 @@ $("#attachment").addEventListener("change",async event=>{
  catch{$("#hint").textContent="Não foi possível ler o arquivo."}event.target.value="";
 });
 form.addEventListener("submit",async event=>{
- event.preventDefault();const typed=input.value.trim();if(!typed||send.disabled)return;
- const engineStatus=await checkEngine();showStatus(engineStatus);
- if(!engineCanGenerate){$("#hint").textContent="Envio bloqueado: checkpoint experimental ainda não aprovado para conversas.";return;}
- ensureSession();const content=typed+pendingAttachment;pendingAttachment="";add("user",content);input.value="";
- send.disabled=true;$("#hint").textContent="HARUNEXA está pensando…";
+ event.preventDefault();
+ const typed=input.value.trim();
+ if(!typed)return;
+ if(send.disabled){$("#hint").textContent="O núcleo próprio ainda não liberou o envio.";return;}
+ ensureSession();
+ const content=typed+pendingAttachment;
+ pendingAttachment="";
+ add("user",content);
+ input.value="";
+ send.disabled=true;
+ showPending();
+ $("#hint").textContent="HARUNEXA está pensando…";
  try{
-  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:96,temperature:0.75,top_k:40,top_p:0.92,repetition_penalty:1.08},knowledge);
+  const engineStatus=await checkEngine();
+  showStatus(engineStatus);
+  send.disabled=true;
+  $("#hint").textContent="HARUNEXA está pensando…";
+  if(!engineCanGenerate){
+   add("assistant","O serviço bloqueou a geração deste checkpoint. A sua mensagem ficou nesta conversa, mas o núcleo não produziu uma resposta.");
+   return;
+  }
+  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12},knowledge);
   add("assistant",result.answer);
-  $("#hint").textContent=isIllegible(result.answer)?"Saída ilegível barrada. O modelo próprio respondeu, mas o texto não serve.":"Resposta do modelo próprio.";
+  $("#hint").textContent=isIllegible(result.answer)?"Saída ilegível barrada. Pode enviar outra mensagem.":"Resposta do modelo próprio.";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");

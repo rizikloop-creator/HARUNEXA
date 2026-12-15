@@ -50,6 +50,39 @@ test("experimental checkpoint is visible but browser generation is blocked", asy
   }
 });
 
+test("live experimental health without generation_enabled still calls the own model", async () => {
+  const oldConfig = globalThis.HARUNEXA_CONFIG;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.HARUNEXA_CONFIG = { apiBaseUrl: "https://harunexa.example/api/" };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/health")) {
+      return { ok: true, json: async () => ({
+        ready: true, provider: "own-model", quality_status: "not_conversation_validated",
+        experimental: true, checkpoint_step: 120, model_id: "harunexa-gpt-vocab257-ctx64-step120",
+      }) };
+    }
+    return { ok: true, json: async () => ({
+      response: "texto", model_id: "harunexa-gpt-vocab257-ctx64-step120", checkpoint_step: 120,
+      quality_status: "not_conversation_validated",
+    }) };
+  };
+  try {
+    const status = await checkEngine();
+    assert.equal(status.ready, true);
+    assert.equal(status.experimental, true);
+    assert.equal(status.generation_enabled, true);
+    const answer = await generateReply([{ role: "user", content: "Ola" }]);
+    assert.equal(answer, "texto");
+    assert.equal(calls.at(-1).url, "https://harunexa.example/api/generate");
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
+    else globalThis.HARUNEXA_CONFIG = oldConfig;
+  }
+});
+
 test("engine checks the native health endpoint and sends conversation to generate", async () => {
   const oldConfig = globalThis.HARUNEXA_CONFIG;
   const oldFetch = globalThis.fetch;
