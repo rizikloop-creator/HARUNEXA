@@ -68,7 +68,7 @@ def _valid_rights_record(record: object) -> bool:
     if not isinstance(record, dict):
         return False
     required = (
-        "filename", "work_title", "author", "publication_year", "source_url",
+        "filename", "work_title", "author", "translator", "publication_year", "source_url",
         "work_rights_status", "translation_rights_status", "license",
         "license_evidence_url", "training_permission", "commercial_use_permission",
         "checkpoint_distribution_permission", "attribution_obligations", "decision",
