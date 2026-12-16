@@ -35,6 +35,7 @@ def import_to_quarantine(data_path: Path, manifest_path: Path) -> tuple[list[dic
     sources = load_manifest(manifest_path)
     output: list[dict[str, Any]] = []
     seen = set()
+    seen_ids = set()
     source_counts: dict[str, int] = {}
 
     for line_no, raw in enumerate(data_path.read_text(encoding="utf-8").splitlines(), 1):
@@ -72,6 +73,9 @@ def import_to_quarantine(data_path: Path, manifest_path: Path) -> tuple[list[dic
             record_id = "bach-import-" + content_hash[:16]
         if record_id.startswith("ptbr-v3-"):
             raise ValueError(f"line {line_no}: locked V3 identifiers cannot be imported")
+        if record_id in seen_ids:
+            raise ValueError(f"line {line_no}: duplicate record id: {record_id}")
+        seen_ids.add(record_id)
 
         output.append({
             "id": record_id,
