@@ -12,7 +12,9 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -26,7 +28,9 @@ import torch
 from training.checkpoint_compat import build_model_for_checkpoint
 from training.model import ModelConfig
 from training.tokenizer import load_tokenizer
+from training.data import EOS_ID
 from training.train_sft import (
+    IGNORE_INDEX,
     assert_disjoint_splits,
     collate_examples,
     encode_no_eos,
@@ -58,6 +62,26 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
                 raise ValueError(f"invalid JSON at {path}:{line_number}") from exc
     return rows
 
+
+def audit_duplicate_conversations(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    exact, normalized, groups = defaultdict(list), defaultdict(list), defaultdict(set)
+    for row in rows:
+        exact_key = json.dumps(row['messages'], ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        parts = []
+        for message in row['messages']:
+            value = unicodedata.normalize('NFKC', message['content']).casefold()
+            value = re.sub(r'[^\\w]+', ' ', value, flags=re.UNICODE)
+            parts.append(message['role'] + ':' + ' '.join(value.split()))
+        exact[exact_key].append(row['id'])
+        normalized['\\n'.join(parts)].append(row['id'])
+        groups[row['group_id']].add(row['category'])
+    if any(len(ids) > 1 for ids in exact.values()):
+        raise ValueError('exact duplicate conversations detected in full v3 dataset')
+    if any(len(ids) > 1 for ids in normalized.values()):
+        raise ValueError('normalized duplicate conversations detected in full v3 dataset')
+    if any(len(categories) > 1 for categories in groups.values()):
+        raise ValueError('group_id reused across categories')
+    return {'exact_duplicate_groups': 0, 'normalized_duplicate_groups': 0, 'unique_groups': len(groups)}
 
 def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, Any], dataset_sha256: str) -> None:
     if authorization.get("authorization_id") != AUTHORIZATION_ID:
@@ -147,6 +171,9 @@ def prepare_lossless_windows(
             covered_ids = [token for item in response_windows for token in item["answer_token_ids"]]
             if covered_ids != expected_ids:
                 raise AssertionError(f"{row['id']} response {response_index}: answer tokens were lost, duplicated or reordered")
+            supervised = [token for item in response_windows for token in item['target_ids'] if token != IGNORE_INDEX]
+            if supervised != expected_ids + [EOS_ID]:
+                raise AssertionError(f"{row['id']} response {response_index}: loss mask must supervise every answer token once plus one EOS")
             if any(len(item["input_ids"]) > block_size for item in response_windows):
                 raise AssertionError(f"{row['id']} response {response_index}: window exceeds model context")
             coverage.append({
@@ -203,6 +230,7 @@ def main() -> None:
             raise PermissionError(f"{item['id']} permits checkpoint distribution, which is forbidden")
         validated.append(item)
 
+    duplicate_audit = audit_duplicate_conversations(validated)
     category_counts = Counter(row["category"] for row in validated)
     if set(category_counts) != EXPECTED_CATEGORIES or any(count != 100 for count in category_counts.values()):
         raise ValueError(f"v3 category balance differs from the approved 12 x 100 design: {dict(category_counts)}")
@@ -268,6 +296,7 @@ def main() -> None:
         "dataset_records": len(validated),
         "dataset_sha256": dataset_sha256,
         "category_counts": dict(sorted(category_counts.items())),
+        "duplicate_audit": duplicate_audit,
         "train_conversations": len(train_rows),
         "validation_conversations": len(valid_rows),
         "train_assistant_responses": train_responses,
