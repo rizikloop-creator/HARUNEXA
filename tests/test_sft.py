@@ -182,16 +182,19 @@ class SFTPipelineTests(unittest.TestCase):
         self.assertEqual(covered, expected)
         self.assertTrue(all(len(window["input_ids"]) <= 64 for window in windows))
 
-    def test_all_assistant_responses_in_33_dialogues_are_used_losslessly(self):
+    def test_all_assistant_responses_in_33_synthetic_fixtures_are_used_losslessly(self):
         import hashlib
+        from sft_fixtures import make_sft_test_conversations, write_sft_test_jsonl
         from training.train_sft import (
             encode_no_eos,
             load_sft_examples,
             prepare_conversation_examples,
         )
 
-        queue = Path(__file__).resolve().parents[1] / "data" / "conversations" / "review_queue" / "ptbr_instruction_candidates_v2.jsonl"
-        rows = load_sft_examples(queue)
+        with tempfile.TemporaryDirectory() as tmp:
+            queue = Path(tmp) / "synthetic-sft-fixtures.jsonl"
+            write_sft_test_jsonl(queue, make_sft_test_conversations(33))
+            rows = load_sft_examples(queue)
         self.assertEqual(len(rows), 33)
         total_responses = 0
         total_windows = 0
