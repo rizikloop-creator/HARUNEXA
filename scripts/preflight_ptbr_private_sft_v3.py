@@ -29,7 +29,7 @@ from training.checkpoint_compat import build_model_for_checkpoint
 from training.model import ModelConfig
 from training.tokenizer import load_tokenizer
 from training.data import EOS_ID
-from training.train_sft import (
+from training.sft_data_quality import (\n    audit_response_families,\n    assert_no_response_family_leakage,\n    split_by_leakage_components,\n)\nfrom training.train_sft import (
     IGNORE_INDEX,
     assert_disjoint_splits,
     collate_examples,
@@ -118,38 +118,12 @@ def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, 
 def split_by_category(
     rows: list[dict[str, Any]], *, validation_fraction: float = 0.2, seed: int = 42
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Split by whole conversation group, retaining every category in both splits."""
-    if not 0.05 <= validation_fraction <= 0.4:
-        raise ValueError("validation_fraction must be between 0.05 and 0.4")
-    grouped: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
-    for row in rows:
-        category = row.get("category")
-        group_id = row.get("group_id")
-        if not isinstance(category, str) or not category or not isinstance(group_id, str) or not group_id:
-            raise ValueError("each record must have a non-empty category and group_id")
-        grouped[category][group_id].append(row)
-
-    validation_groups: set[str] = set()
-    category_counts: dict[str, int] = {}
-    for category, groups in grouped.items():
-        group_ids = sorted(groups)
-        if len(group_ids) < 2:
-            raise ValueError(f"category {category!r} needs at least two distinct groups")
-        validation_count = max(1, min(len(group_ids) - 1, round(len(group_ids) * validation_fraction)))
-        ranked = sorted(
-            group_ids,
-            key=lambda group_id: hashlib.sha256(f"{seed}:{category}:{group_id}".encode("utf-8")).hexdigest(),
-        )
-        validation_groups.update(ranked[:validation_count])
-        category_counts[category] = len(group_ids)
-
-    train_rows = [row for row in rows if row["group_id"] not in validation_groups]
-    valid_rows = [row for row in rows if row["group_id"] in validation_groups]
+    """Split whole connected response/template families, not only group IDs."""
+    train_rows, valid_rows = split_by_leakage_components(
+        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=0.82
+    )
     assert_disjoint_splits(train_rows, valid_rows)
-    if set(row["category"] for row in train_rows) != set(grouped):
-        raise AssertionError("a category disappeared from the training split")
-    if set(row["category"] for row in valid_rows) != set(grouped):
-        raise AssertionError("a category disappeared from the validation split")
+    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=0.82)
     return train_rows, valid_rows
 
 
@@ -296,7 +270,7 @@ def main() -> None:
         "dataset_records": len(validated),
         "dataset_sha256": dataset_sha256,
         "category_counts": dict(sorted(category_counts.items())),
-        "duplicate_audit": duplicate_audit,
+        "duplicate_audit": duplicate_audit,\n        "response_diversity_audit": response_diversity_audit,\n        "split_policy": "connected components of group_id plus exact/near-duplicate assistant response families",
         "train_conversations": len(train_rows),
         "validation_conversations": len(valid_rows),
         "train_assistant_responses": train_responses,
