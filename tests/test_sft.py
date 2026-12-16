@@ -71,9 +71,17 @@ class SFTPipelineTests(unittest.TestCase):
                 load_approved_examples(path, tokenizer=None, block_size=128)
 
     def test_ai_assisted_ptbr_instruction_queue_remains_blocked(self):
-        queue = Path(__file__).resolve().parents[1] / "data" / "instructions" / "ptbr_sft_review_queue.jsonl"
-        with self.assertRaisesRegex(SFTDataError, "unapproved"):
-            load_approved_examples(queue, tokenizer=None, block_size=128)
+        # Synthetic pending record: the public repository must not ship the
+        # private review queue, but the loader must still reject unapproved data.
+        with tempfile.TemporaryDirectory() as tmp:
+            queue = Path(tmp) / "synthetic-pending-review-queue.jsonl"
+            row = approved_row("pending-ai-assisted-1")
+            row["rights_status"] = "pending"
+            row["review_status"] = "pending"
+            row["reviewer"] = "pending"
+            write_jsonl(queue, [row])
+            with self.assertRaisesRegex(SFTDataError, "unapproved"):
+                load_approved_examples(queue, tokenizer=None, block_size=128)
 
     def test_base_checkpoint_requires_approved_rights_review_and_matching_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
