@@ -277,7 +277,7 @@ class HarunexaEngine:
     ) -> dict[str, Any]:
         """Generate once. Unvalidated checkpoints require an explicit offline-evaluation opt-in.
 
-        The HTTP handler never sets this flag; public serving remains fail-closed.
+        The HTTP handler sets this flag only for the token-protected /personal-test route; public /generate remains fail-closed.
         """
         if self.quality_status != "conversation_validated" and not allow_unvalidated_for_evaluation:
             raise EngineConfigurationError(
@@ -421,7 +421,7 @@ def make_handler(
             if permitted:
                 headers["Access-Control-Allow-Origin"] = permitted
                 headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-                headers["Access-Control-Allow-Headers"] = "Content-Type"
+                headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
             return headers
 
         def _send(self, status: int, payload: dict[str, Any], extra_headers: dict[str, str] | None = None) -> None:
