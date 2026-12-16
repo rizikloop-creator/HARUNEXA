@@ -57,6 +57,19 @@ class BachQuarantineImportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate conversation content"):
             import_to_quarantine(self.data, self.manifest)
 
+
+    def test_rejects_duplicate_record_ids(self):
+        rows = [
+            {"id": "same-id", "user": "Pergunta A", "assistant": "Resposta A", "source_id": "BACH-ORIGINAL-001"},
+            {"id": "same-id", "user": "Pergunta B", "assistant": "Resposta B", "source_id": "BACH-ORIGINAL-001"},
+        ]
+        self.data.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate record id"):
+            import_to_quarantine(self.data, self.manifest)
+
     def test_rejects_malformed_records(self):
         self.data.write_text("{bad json}\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "invalid JSON"):
