@@ -64,7 +64,7 @@ class BachQuarantineImportTests(unittest.TestCase):
             {"id": "same-id", "user": "Pergunta B", "assistant": "Resposta B", "source_id": "BACH-ORIGINAL-001"},
         ]
         self.data.write_text(
-            "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "duplicate record id"):
