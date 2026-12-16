@@ -1,6 +1,7 @@
 import unittest
 
 from training.sft_data_quality import (
+    RESPONSE_SIMILARITY_THRESHOLD,
     audit_response_families,
     assert_no_response_family_leakage,
     split_by_leakage_components,
@@ -61,6 +62,11 @@ class SFTv3DataQualityTests(unittest.TestCase):
         rows[10]["messages"][1]["content"] = rows[0]["messages"][1]["content"]
         rows[11]["messages"][1]["content"] = "Não. Eu uso só o que você informar sobre a planilha e pergunto de novo se faltar algo."
         return rows
+
+    def test_canonical_similarity_threshold_is_shared_by_default_audit(self):
+        self.assertEqual(RESPONSE_SIMILARITY_THRESHOLD, 0.75)
+        report = audit_response_families(self.make_rows())
+        self.assertEqual(report["near_similarity_threshold"], RESPONSE_SIMILARITY_THRESHOLD)
 
     def test_audit_counts_exact_and_near_duplicate_response_families(self):
         rows = self.make_rows()
