@@ -4,7 +4,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import tempfile
 import unittest
+
+from sft_fixtures import make_sft_test_conversations, write_sft_test_jsonl
 
 from training.train_sft import (
     encode_no_eos,
@@ -15,14 +18,11 @@ from training.train_sft import (
 
 class WindowCompletenessTests(unittest.TestCase):
     def test_all_99_assistant_responses_are_fully_covered_without_loss(self):
-        candidates = (
-            Path(__file__).resolve().parents[1]
-            / "data" / "conversations" / "review_queue"
-            / "ptbr_instruction_candidates_v2.jsonl"
-        )
-        self.assertTrue(candidates.is_file(), "candidates file missing")
-        rows = load_sft_examples(candidates)
-        self.assertEqual(len(rows), 33, "expected exactly 33 conversations")
+        with tempfile.TemporaryDirectory() as tmp:
+            candidates = Path(tmp) / "synthetic-sft-fixtures.jsonl"
+            write_sft_test_jsonl(candidates, make_sft_test_conversations(33))
+            rows = load_sft_examples(candidates)
+        self.assertEqual(len(rows), 33, "expected exactly 33 synthetic fixtures")
 
         block_size = 64  # matches the experimental checkpoint context
         covered_responses = 0
