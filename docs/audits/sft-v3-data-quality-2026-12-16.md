@@ -57,6 +57,8 @@ A revisão do código confirmou a ordem do fluxo: o split ocorre antes da criaç
 ## Evidências preservadas
 
 - Dataset V3: SHA-256 `04a858e542f8a77ffa7ba2aba0916e961364b1f705cebf901103c55913e1d68d`.
+- Checkpoint-base fixado pelo pré-teste SFT V3: SHA-256 `f641a68aa1bd1ca8c7d6b74b07e90771e8e1deb19057188b5485696b80e53d25` (não confundir com o checkpoint de pré-treino Gutenberg citado em outros relatórios).
+- Blob Git do relatório original, anterior a este adendo: `3350536aa3cb30127bcfea27c8498fb5f297fa71`; o histórico do Git preserva essa versão, sem apagar as métricas originais.
 - Relatório de auditoria e métricas acima permanecem inalterados quanto aos valores originais; esta seção acrescenta a política operacional e o bloqueio.
 - Os 1.200 diálogos e a autorização existente não foram editados nem reemitidos com permissões ampliadas.
 - Nenhum treinamento, exportação de pesos, liberação de geração ou deploy foi executado por esta alteração.
