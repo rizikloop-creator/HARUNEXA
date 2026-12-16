@@ -11,7 +11,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-DEFAULT_URL = "https://api.github.com/repos/rizikloop-creator/HARUNEXA/releases/assets/883398327"
+DEFAULT_URL = "https://github.com/rizikloop-creator/HARUNEXA/releases/download/harunexa-synthetic-smoke/harunexa-synthetic-smoke.pt"
 CHECKPOINT_MEMBER = "outputs/harunexa-synthetic-smoke.pt"
 MAX_CHECKPOINT_BYTES = 10 * 1024 * 1024
 
@@ -45,7 +45,7 @@ def extract_checkpoint(archive_bytes: bytes, expected_sha256: str) -> bytes:
 
 def fetch_checkpoint(url: str, expected_sha256: str, output: Path) -> dict:
     if url != DEFAULT_URL:
-        raise ValueError("checkpoint URL must be the pinned HARUNEXA release asset API endpoint")
+        raise ValueError("checkpoint URL must be the pinned HARUNEXA public release asset URL")
     token = os.environ.get("HARUNEXA_GITHUB_TOKEN", "").strip()
     headers = {
         "User-Agent": "HARUNEXA-experimental-deployer",
@@ -74,7 +74,7 @@ def fetch_checkpoint(url: str, expected_sha256: str, output: Path) -> dict:
     temporary.write_bytes(payload)
     temporary.replace(output)
     return {"checkpoint_path": str(output), "checkpoint_bytes": len(payload),
-            "checkpoint_sha256": actual, "source": "github_release_asset", "release_asset_id": 883398327}
+            "checkpoint_sha256": actual, "source": "github_browser_release_asset", "release_asset_id": 883398327}
 
 
 def main() -> None:
