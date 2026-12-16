@@ -17,6 +17,7 @@ from training.chat_format import encode_bounded_prompt
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint
 from training.tokenizer import load_tokenizer
+from training.language_quality import analyze_portuguese_sanity
 
 
 def sha256_file(path: Path) -> str:
@@ -137,6 +138,7 @@ def evaluate_tasks(
             "prompt": task["prompt"],
             "reference_answer": task.get("reference_answer"),
             "response": response,
+            "language_sanity": analyze_portuguese_sanity(response),
             "review_criteria": task["review_criteria"],
             "generation_seconds": round(elapsed, 6),
             "manual_score": None,
@@ -163,6 +165,12 @@ def evaluate_tasks(
             "seed": seed,
         },
         "task_count": len(results),
+        "language_sanity_summary": {
+            "likely_corrupt": sum(x["language_sanity"]["status"] == "likely_corrupt" for x in results),
+            "human_review_required": sum(x["language_sanity"]["status"] == "human_review_required" for x in results),
+            "no_obvious_corruption": sum(x["language_sanity"]["status"] == "no_obvious_corruption" for x in results),
+            "is_quality_approval": False,
+        },
         "results": results,
         "evaluation_policy": (
             "Outputs are unscored. A human reviewer must score each task against review_criteria. "
