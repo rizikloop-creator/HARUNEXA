@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${HARUNEXA_CHECKPOINT_URL:=https://api.github.com/repos/rizikloop-creator/HARUNEXA/releases/assets/883398327}"
+: "${HARUNEXA_CHECKPOINT_URL:=https://github.com/rizikloop-creator/HARUNEXA/releases/download/harunexa-synthetic-smoke/harunexa-synthetic-smoke.pt}"
 : "${HARUNEXA_EXPECTED_SHA256:=ce5fbf8f29a6176235c063f0586ac43cb078d412d6321cbe656a1a7ee8150cd0}"
 : "${HARUNEXA_ALLOWED_ORIGINS:=https://rizikloop-creator.github.io}"
 : "${HARUNEXA_REQUIRE_ORIGIN:=true}"
