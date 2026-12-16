@@ -201,5 +201,67 @@ class TrainingAuthorizationTests(unittest.TestCase):
             validate_training_authorization(self.manifest, self.train, self.valid)
 
 
+    def test_common_voice_local_owner_review_manifest_authorizes_train_split_only(self):
+        import hashlib
+
+        rows = {
+            "candidate_train.jsonl": {
+                "text": "Uma frase válida para treinamento experimental em português brasileiro.",
+                "split": "train", "document_id": "commonvoice26-ptbr:train-1",
+                "dataset_id": "cmruxo9ew00d3md07veethj6k", "language": "pt-BR",
+                "source": "https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k",
+                "license": "CC0-1.0",
+            },
+            "candidate_validation.jsonl": {
+                "text": "Outra frase reservada exclusivamente para validação do modelo.",
+                "split": "validation", "document_id": "commonvoice26-ptbr:valid-1",
+                "dataset_id": "cmruxo9ew00d3md07veethj6k", "language": "pt-BR",
+                "source": "https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k",
+                "license": "CC0-1.0",
+            },
+            "candidate_test.jsonl": {
+                "text": "Uma terceira frase fica isolada para a avaliação final.",
+                "split": "test", "document_id": "commonvoice26-ptbr:test-1",
+                "dataset_id": "cmruxo9ew00d3md07veethj6k", "language": "pt-BR",
+                "source": "https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k",
+                "license": "CC0-1.0",
+            },
+        }
+        splits = {}
+        for filename, row in rows.items():
+            payload = json.dumps(row, ensure_ascii=False) + "\\n"
+            (self.root / filename).write_text(payload, encoding="utf-8")
+            split = "validation" if "validation" in filename else ("test" if "test" in filename else "train")
+            splits[split] = {
+                "records": 1,
+                "file_sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+            }
+        self.write_manifest({
+            "manifest_type": "HARUNEXA_COMMON_VOICE_26_PTBR_RIGHTS_AND_QUALITY_MANIFEST",
+            "dataset_id": "cmruxo9ew00d3md07veethj6k",
+            "source_url": "https://mozilladatacollective.com/datasets/cmruxo9ew00d3md07veethj6k",
+            "archive_sha256": "a" * 64,
+            "license": "CC0-1.0",
+            "human_content_review": "APPROVED_BY_PROJECT_OWNER",
+            "training_release": "AUTHORIZED_FOR_EXPERIMENTAL_PRETRAINING_TRAIN_SPLIT_ONLY",
+            "splits": splits,
+            "training_scope": {
+                "input": "candidate_train.jsonl", "records": 1,
+                "no_split_merging": True,
+                "original_bpe2048_checkpoint": "PRESERVE_UNCHANGED",
+                "checkpoint_distribution": "NOT_AUTHORIZED",
+            },
+        })
+        result = validate_training_authorization(
+            self.manifest,
+            self.root / "candidate_train.jsonl",
+            self.root / "candidate_validation.jsonl",
+            self.root / "candidate_test.jsonl",
+        )
+        self.assertEqual(result["authorization_type"], "common_voice_dataset_level_experimental_pretraining")
+        self.assertFalse(result["checkpoint_distribution_authorized"])
+        self.assertFalse(result["original_checkpoints_modified"])
+
+
 if __name__ == "__main__":
     unittest.main()
