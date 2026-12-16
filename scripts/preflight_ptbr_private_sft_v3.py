@@ -66,22 +66,23 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 def audit_duplicate_conversations(rows: list[dict[str, Any]]) -> dict[str, Any]:
     exact, normalized, groups = defaultdict(list), defaultdict(list), defaultdict(set)
     for row in rows:
-        exact_key = json.dumps(row['messages'], ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        exact_key = json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         parts = []
-        for message in row['messages']:
-            value = unicodedata.normalize('NFKC', message['content']).casefold()
-            value = re.sub(r'[^\\w]+', ' ', value, flags=re.UNICODE)
-            parts.append(message['role'] + ':' + ' '.join(value.split()))
-        exact[exact_key].append(row['id'])
-        normalized['\\n'.join(parts)].append(row['id'])
-        groups[row['group_id']].add(row['category'])
+        for message in row["messages"]:
+            value = unicodedata.normalize("NFKC", message["content"]).casefold()
+            value = re.sub(r"[^\w]+", " ", value, flags=re.UNICODE)
+            parts.append(message["role"] + ":" + " ".join(value.split()))
+        exact[exact_key].append(row["id"])
+        normalized["\n".join(parts)].append(row["id"])
+        groups[row["group_id"]].add(row["category"])
     if any(len(categories) > 1 for categories in groups.values()):
-        raise ValueError('group_id reused across categories')
+        raise ValueError("group_id reused across categories")
     if any(len(ids) > 1 for ids in exact.values()):
-        raise ValueError('exact duplicate conversations detected in full v3 dataset')
+        raise ValueError("exact duplicate conversations detected in full v3 dataset")
     if any(len(ids) > 1 for ids in normalized.values()):
-        raise ValueError('normalized duplicate conversations detected in full v3 dataset')
-    return {'exact_duplicate_groups': 0, 'normalized_duplicate_groups': 0, 'unique_groups': len(groups)}
+        raise ValueError("normalized duplicate conversations detected in full v3 dataset")
+    return {"exact_duplicate_groups": 0, "normalized_duplicate_groups": 0, "unique_groups": len(groups)}
+
 
 def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, Any], dataset_sha256: str) -> None:
     if authorization.get("authorization_id") != AUTHORIZATION_ID:
