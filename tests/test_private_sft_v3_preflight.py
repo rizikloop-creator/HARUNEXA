@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.preflight_ptbr_private_sft_v3 import split_by_category, prepare_lossless_windows
+from scripts.preflight_ptbr_private_sft_v3 import audit_duplicate_conversations, split_by_category, prepare_lossless_windows
 
 
 class PrivateSFTv3PreflightTests(unittest.TestCase):
@@ -31,6 +31,26 @@ class PrivateSFTv3PreflightTests(unittest.TestCase):
         self.assertFalse({row["group_id"] for row in train_a} & {row["group_id"] for row in valid_a})
         self.assertEqual({row["category"] for row in valid_a}, {"lingua", "matematica", "raciocinio"})
 
+    def test_duplicate_audit_rejects_exact_and_normalized_duplicates(self):
+        rows = self.make_rows()
+        self.assertEqual(audit_duplicate_conversations(rows)['normalized_duplicate_groups'], 0)
+        exact = [dict(rows[0]), {**rows[0], 'id': 'duplicate-exact'}]
+        with self.assertRaisesRegex(ValueError, 'exact duplicate'):
+            audit_duplicate_conversations(exact)
+        normalized = [dict(rows[0]), {**rows[1], 'messages': [
+            {'role': 'user', 'content': ' EXPLIQUE O CONCEITO DE LINGUA!!! '},
+            {'role': 'assistant', 'content': rows[0]['messages'][1]['content'].upper()},
+            {'role': 'user', 'content': rows[0]['messages'][2]['content']},
+            {'role': 'assistant', 'content': rows[0]['messages'][3]['content']},
+        ]}]
+        with self.assertRaisesRegex(ValueError, 'normalized duplicate'):
+            audit_duplicate_conversations(normalized)
+
+    def test_group_ids_cannot_cross_categories(self):
+        rows = self.make_rows()
+        rows[4]['group_id'] = rows[0]['group_id']
+        with self.assertRaisesRegex(ValueError, 'group_id reused across categories'):
+            audit_duplicate_conversations(rows)
     def test_all_assistant_answers_are_covered_losslessly_in_long_windows(self):
         rows = self.make_rows()[:1]
         windows, coverage = prepare_lossless_windows(rows, tokenizer=None, block_size=64, split_name="test")
