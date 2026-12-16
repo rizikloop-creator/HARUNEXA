@@ -14,7 +14,7 @@ class PortugueseSanityTests(unittest.TestCase):
 
     def test_pseudo_language_is_flagged_for_human_review(self):
         result = analyze_portuguese_sanity(
-            "Zrakt blenx trask vlorp qzenn drakst frlomp. "
+            "Zrqkstr blenx trask vlorp qzenn drakst frlomp. "
             "Qzenn vlorp blenx trask zrakt frlomp drakst. "
             "Vlorp qzenn zrakt blenx trask frlomp drakst."
         )
