@@ -166,6 +166,14 @@ jobs:
             --top-k 40 \
             --seed 42
 
+      - name: Create blinded human-review packet without answer key
+        if: success()
+        run: |
+          python -m training.create_blind_review \
+            --report outputs/experimental/harunexa-gutenberg-bpe2048-ptbr-evaluation.json \
+            --output outputs/experimental/harunexa-gutenberg-bpe2048-blind-review.jsonl \
+            --seed 20261215
+
       - name: Write candidate summary without approving or deploying it
         if: success()
         run: |
@@ -224,6 +232,7 @@ jobs:
             outputs/experimental/harunexa-gutenberg-bpe2048-validation-bpb.json
             outputs/experimental/harunexa-gutenberg-bpe2048-test-bpb.json
             outputs/experimental/harunexa-gutenberg-bpe2048-ptbr-evaluation.json
+            outputs/experimental/harunexa-gutenberg-bpe2048-blind-review.jsonl
             outputs/experimental/harunexa-gutenberg-bpe2048-summary.json
             /tmp/harunexa-gutenberg/manifest.json
             /tmp/harunexa-gutenberg/preparation-report.json
