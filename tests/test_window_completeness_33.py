@@ -7,7 +7,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from sft_fixtures import make_sft_test_conversations, write_sft_test_jsonl
+try:
+    from .sft_fixtures import make_sft_test_conversations, write_sft_test_jsonl
+except ImportError:  # unittest discovery with tests/ as the top-level directory
+    from sft_fixtures import make_sft_test_conversations, write_sft_test_jsonl
 
 from training.train_sft import (
     encode_no_eos,
