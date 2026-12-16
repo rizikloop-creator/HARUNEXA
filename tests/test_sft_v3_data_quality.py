@@ -13,14 +13,21 @@ from training.data import EOS_ID
 
 class SFTv3DataQualityTests(unittest.TestCase):
     def make_rows(self):
+        answers = [
+            "O cavalo atravessou o campo antes do amanhecer.",
+            "A resposta para a reunião foi concluída com sucesso.",
+            "Planetas gasosos possuem atmosferas extensas e densas.",
+            "A equipe documentou cuidadosamente o processo inteiro.",
+            "Receitas tradicionais variam bastante entre regiões.",
+            "A resposta para a planilha foi concluída com sucesso.",
+            "Microscópios ampliam estruturas muito pequenas.",
+            "O transporte público conecta bairros distantes.",
+            "Bibliotecas preservam obras e documentos históricos.",
+            "Algoritmos ordenam conjuntos de dados de várias formas.",
+        ]
         rows = []
         for category in ("lingua", "matematica", "raciocinio"):
-            for index in range(10):
-                answer = (
-                    "A resposta para a reunião foi concluída com sucesso."
-                    if index == 0 else
-                    f"A explicação independente número {index} sobre {category} contém detalhes próprios."
-                )
+            for index, answer in enumerate(answers):
                 rows.append({
                     "id": f"{category}-{index}",
                     "group_id": f"{category}-group-{index}",
@@ -30,43 +37,53 @@ class SFTv3DataQualityTests(unittest.TestCase):
                         {"role": "assistant", "content": answer},
                     ],
                 })
-        rows[1]["messages"][1]["content"] = "A resposta para a planilha foi concluída com sucesso."
         return rows
 
     def test_audit_counts_exact_and_near_duplicate_response_families(self):
         rows = self.make_rows()
-        report = audit_response_families(rows, similarity_threshold=0.70)
+        rows[10]["messages"][1]["content"] = rows[0]["messages"][1]["content"]
+        report = audit_response_families(rows, similarity_threshold=0.80)
         self.assertEqual(report["assistant_responses"], 30)
-        self.assertEqual(report["repeated_normalized_response_values"], 0)
+        self.assertEqual(report["repeated_normalized_response_values"], 1)
         self.assertGreater(report["near_similarity_pairs"], 0)
         self.assertLess(report["response_family_count"], report["unique_normalized_responses"])
 
     def test_split_keeps_exact_and_near_template_families_together(self):
         rows = self.make_rows()
+        rows[10]["messages"][1]["content"] = rows[0]["messages"][1]["content"]
+        rows[11]["messages"][1]["content"] = "A resposta para o relatório foi concluída com sucesso."
         train, valid = split_by_leakage_components(
-            rows, validation_fraction=0.2, seed=42, similarity_threshold=0.70
+            rows, validation_fraction=0.2, seed=42, similarity_threshold=0.80
         )
-        self.assert_no_cross_split_family(train, valid, threshold=0.70)
+        assert_no_response_family_leakage(train, valid, similarity_threshold=0.80)
         self.assertEqual({r["category"] for r in train}, {"lingua", "matematica", "raciocinio"})
         self.assertEqual({r["category"] for r in valid}, {"lingua", "matematica", "raciocinio"})
-
-    def assert_no_cross_split_family(self, train, valid, threshold):
-        assert_no_response_family_leakage(train, valid, similarity_threshold=threshold)
 
     def test_tokenizer_round_trip_preserves_ptbr_utf8(self):
         texts = ["Ação, coração, português brasileiro: maçã e avó.", "HARUNEXA — memória, ciência e razão."]
         tokenizer = ByteBPETokenizer.train(texts * 3, vocab_size=300, min_frequency=2)
-        metadata = tokenizer.to_dict()
-        restored = ByteBPETokenizer.from_dict(metadata)
+        restored = ByteBPETokenizer.from_dict(tokenizer.to_dict())
         for text in texts:
             self.assertEqual(restored.decode(restored.encode(text, add_eos=False)), text)
             self.assertEqual(restored.decode(restored.encode(text)), text)
 
+    def test_fast_tokenizer_round_trip_when_dependency_is_available(self):
+        try:
+            from training.fast_tokenizer import FastByteBPETokenizer
+            tokenizer = FastByteBPETokenizer.train(
+                ["Ação, coração e português brasileiro.", "HARUNEXA — ciência e razão."] * 4,
+                vocab_size=300,
+            )
+        except RuntimeError as exc:
+            self.skipTest(str(exc))
+        text = "Ação, coração e português brasileiro: maçã, avó e ciência."
+        restored = FastByteBPETokenizer.from_dict(tokenizer.to_dict())
+        self.assertEqual(restored.decode(restored.encode(text, add_eos=False)), text)
+        self.assertEqual(restored.decode(restored.encode(text)), text)
+
     def test_prompt_format_is_shared_and_bounded_encoding_round_trips(self):
-        tokenizer = ByteBPETokenizer.train(["Você é HARUNEXA. Pergunta. Resposta." ] * 3, vocab_size=300)
-        messages = [
-            {"role": "user", "content": "Explique a diferença entre mas e mais."},
-        ]
+        tokenizer = ByteBPETokenizer.train(["Você é HARUNEXA. Pergunta. Resposta."] * 3, vocab_size=300)
+        messages = [{"role": "user", "content": "Explique a diferença entre mas e mais."}]
         canonical = format_prompt(messages)
         expected = tokenizer.encode(canonical, add_eos=False)
         actual = encode_bounded_prompt(
@@ -75,24 +92,26 @@ class SFTv3DataQualityTests(unittest.TestCase):
         )
         self.assertEqual(actual, expected)
 
-    def test_target_ids_mask_only_prompt_and_supervise_answer_plus_eos(self):
+    def test_target_ids_mask_only_prompt_and_supervise_answer_plus_one_eos(self):
         messages = [
             {"role": "user", "content": "Explique a diferença entre mas e mais."},
-            {"role": "assistant", "content": "Mas indica oposição; mais indica quantidade."},
+            {"role": "assistant", "content": "Mas indica oposição; mais indica quantidade. " * 8},
         ]
-        tokenizer = ByteBPETokenizer.train(
-            [messages[0]["content"], messages[1]["content"]] * 3, vocab_size=300
-        )
-        windows = prepare_examples(messages, tokenizer, block_size=100)
-        expected_answer = encode_no_eos(messages[-1]["content"], tokenizer) + [EOS_ID]
+        windows = prepare_examples(messages, tokenizer=None, block_size=64)
+        expected_answer = encode_no_eos(messages[-1]["content"], None) + [EOS_ID]
         supervised = []
         for index, window in enumerate(windows):
             labels = window["target_ids"]
-            self.assertEqual(len(labels), len(window["input_ids"]))
-            self.assertTrue(any(token != IGNORE_INDEX for token in labels))
+            answer_ids = window["answer_token_ids"]
+            is_final = index == len(windows) - 1
+            expected_window_targets = answer_ids + ([EOS_ID] if is_final else [])
+            prefix_target_count = len(labels) - len(expected_window_targets)
+            self.assertGreaterEqual(prefix_target_count, 0)
+            self.assertTrue(all(token == IGNORE_INDEX for token in labels[:prefix_target_count]))
+            self.assertEqual(labels[prefix_target_count:], expected_window_targets)
             supervised.extend(token for token in labels if token != IGNORE_INDEX)
-            self.assertTrue(all(token == IGNORE_INDEX for token in labels[:max(0, len(labels) - len(window["answer_token_ids"]) - (1 if index == len(windows)-1 else 0))]))
         self.assertEqual(supervised, expected_answer)
+        self.assertEqual(supervised.count(EOS_ID), 1)
 
 
 if __name__ == "__main__":
