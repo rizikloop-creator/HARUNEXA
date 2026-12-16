@@ -6,6 +6,8 @@ import unicodedata
 
 _WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
 _VOWELS = set("aeiou")
+_ARCHAIC_LITERARY_MARKERS = {"elle", "ella", "flor", "pode", "pae", "annos", "cousa"}
+_SPEAKER_LABEL_RE = re.compile(r"(?m)^\\s*(?:CLEON|LYSIAS|MYSIAS|MYRTO|LYRTO)\\.?\\s*$", re.IGNORECASE)
 _FUNCTION_WORDS = {
     "a", "à", "ao", "aos", "as", "às", "com", "como", "da", "das", "de",
     "do", "dos", "e", "é", "em", "entre", "era", "essa", "esse", "esta",
@@ -49,6 +51,9 @@ def analyze_portuguese_sanity(text: str) -> dict:
     function_word_count = sum(word in _FUNCTION_WORDS for word in normalized_words)
     function_word_ratio = function_word_count / word_count if word_count else 0.0
     unique_word_ratio = len(set(normalized_words)) / word_count if word_count else 0.0
+    archaic_marker_count = sum(word in _ARCHAIC_LITERARY_MARKERS for word in normalized_words)
+    dialogue_line_count = len(re.findall(r"(?m)^\\s*--", text))
+    has_speaker_labels = bool(_SPEAKER_LABEL_RE.search(text))
 
     max_consonant_run = 0
     for word in normalized_words:
@@ -70,10 +75,14 @@ def analyze_portuguese_sanity(text: str) -> dict:
         flags.append("extreme_word_repetition")
     if max_consonant_run >= 6:
         flags.append("long_consonant_run")
+    # Modern instruction tasks should not be answered with copied 19th-century play/dialogue style.
+    # This contextual signal is not a general Portuguese grammar test.
+    if (("«" in text or "»" in text) and archaic_marker_count >= 1) or (has_speaker_labels and (archaic_marker_count >= 1 or dialogue_line_count >= 2)):
+        flags.append("literary_corpus_style_intrusion")
 
     severe = {
         "empty_response", "unicode_replacement_character", "low_letter_ratio",
-        "low_vowel_word_ratio", "few_portuguese_function_words", "long_consonant_run",
+        "low_vowel_word_ratio", "few_portuguese_function_words", "long_consonant_run", "literary_corpus_style_intrusion",
     }
     severe_count = sum(flag in severe for flag in flags)
     status = "likely_corrupt" if "empty_response" in flags or severe_count >= 2 else (
