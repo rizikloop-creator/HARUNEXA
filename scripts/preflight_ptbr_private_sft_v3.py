@@ -120,7 +120,7 @@ def split_by_category(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Split whole connected response/template families, not only group IDs."""
     train_rows, valid_rows = split_by_leakage_components(
-        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=0.82
+        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=0.75
     )
     assert_disjoint_splits(train_rows, valid_rows)
     assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=0.82)
