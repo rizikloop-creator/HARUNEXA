@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out the exact source commit that produced the artifact
+      - name: Check out the reviewed postprocessing tools
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: training/common-voice-local-manifest-2026-12-16
 
       - name: Set up Python
         uses: actions/setup-python@v5
