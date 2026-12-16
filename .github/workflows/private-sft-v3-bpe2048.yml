@@ -82,6 +82,8 @@ jobs:
           report=json.loads(Path("/tmp/harunexa-v3-preflight/preflight-report.json").read_text(encoding="utf-8"))
           assert report["status"] == "PREFLIGHT_PASSED_NO_TRAINING_PERFORMED", report
           assert report["training_started"] is False
+          assert report["base_checkpoint_step"] == 14750
+          assert report["pretraining_run_steps"] == 15000
           assert report["train_conversations"] == 1080
           assert report["validation_conversations"] == 120
           assert report["train_answer_coverage"]["assistant_responses"] == 3240
