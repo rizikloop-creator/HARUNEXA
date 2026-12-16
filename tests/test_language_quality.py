@@ -22,6 +22,16 @@ class PortugueseSanityTests(unittest.TestCase):
         self.assertIn("few_portuguese_function_words", result["flags"])
         self.assertIn("long_consonant_run", result["flags"])
 
+    def test_modern_task_output_with_archaic_play_dialogue_is_flagged(self):
+        result = analyze_portuguese_sanity(
+            "«Tu, Coroni, 20.--«Ah!»\\n\\nCLEON.\\n\\n"
+            "--Não é que me lembra, disse elle.\\n"
+            "--Vou-me o meu amigo, disse ella.\\n"
+            "--Para que eu não é?"
+        )
+        self.assertEqual(result["status"], "likely_corrupt")
+        self.assertIn("literary_corpus_style_intrusion", result["flags"])
+
     def test_unicode_replacement_is_never_silently_accepted(self):
         result = analyze_portuguese_sanity("Resposta com caractere \ufffd inválido.")
         self.assertIn("unicode_replacement_character", result["flags"])
