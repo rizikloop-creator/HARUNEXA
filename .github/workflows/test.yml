@@ -29,36 +29,12 @@ jobs:
       - run: python -m compileall -q scripts training tests
       - run: python scripts/validate_legal_device_registry.py
       - run: python -m unittest discover -s tests -v
-      - name: Pre-audit original pt-BR instruction candidates (never auto-approve)
+      - name: Confirm private conversation corpora are not present in the public checkout
         run: |
-          python scripts/audit_ptbr_instruction_candidates.py \
-            --input data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl \
-            --output reports/ptbr-instruction-candidates-preaudit.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("reports/ptbr-instruction-candidates-preaudit.json").read_text(encoding="utf-8"))
-          assert report["records"] == 33, report
-          assert report["private_use_authorized"] == 33, report
-          assert report["human_quality_review_approved"] == 33, report
-          assert report["training_ready"] == 33, report
-          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED", report
-          PY
-      - name: Pre-audit pt-BR instruction candidates v3 (private batch, not item-by-item)
-        run: |
-          python scripts/audit_ptbr_instruction_candidates.py \
-            --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl \
-            --output reports/ptbr-instruction-candidates-v3-preaudit.json
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("reports/ptbr-instruction-candidates-v3-preaudit.json").read_text(encoding="utf-8"))
-          assert report["records"] == 1200, report
-          assert report["private_use_authorized"] == 1200, report
-          assert report["human_quality_review_approved"] == 1200, report
-          assert report["training_ready"] == 1200, report
-          assert report["status"] == "PRIVATE_USE_AUTHORIZED_HUMAN_QUALITY_REVIEW_APPROVED", report
-          PY
+          test ! -e data/conversations/review_queue/ptbr_instruction_candidates_v2.jsonl
+          test ! -e data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl
+          test ! -e data/conversations/approved_private/ptbr_train.jsonl
+          test ! -e data/conversations/approved_private/ptbr_valid.jsonl
       - name: Build BC-TEXTO per-file review queue
         run: |
           python scripts/build_bc_texto_review_queue.py \
