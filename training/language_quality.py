@@ -77,7 +77,7 @@ def analyze_portuguese_sanity(text: str) -> dict:
         "low_vowel_word_ratio", "few_portuguese_function_words", "long_consonant_run",
     }
     severe_count = sum(flag in severe for flag in flags)
-    status = "likely_corrupt" if severe_count >= 2 else (
+    status = "likely_corrupt" if "empty_response" in flags or severe_count >= 2 else (
         "human_review_required" if flags else "no_obvious_corruption"
     )
     return {
