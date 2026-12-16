@@ -16,6 +16,8 @@ case "$MODEL_KIND" in
     python scripts/fetch_actions_checkpoint.py --model synthetic-smoke --url "$HARUNEXA_CHECKPOINT_URL" --sha256 "$HARUNEXA_EXPECTED_SHA256" --output "$MODEL_PATH"
     ;;
   bpe2048)
+    HARUNEXA_EXPECTED_SHA256=165829c625946c446e42ad46f2fa9fa5c75ba7d8e49d3aea772dc2e88c802bae
+    export HARUNEXA_EXPECTED_SHA256
     # BPE-2048 is opt-in and remains evaluation-only in the private service.
     python scripts/fetch_actions_checkpoint.py --model bpe2048 --output "$MODEL_PATH" --tokenizer-output "$TOKENIZER_PATH"
     ;;
