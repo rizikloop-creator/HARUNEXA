@@ -169,7 +169,8 @@ def assert_no_response_family_leakage(
     train: list[dict[str, Any]], valid: list[dict[str, Any]], *, similarity_threshold: float = 0.82
 ) -> None:
     combined = train + valid
-    split_by_id = {row["id"]: ("train" if row in train else "validation") for row in combined}
+    split_by_id = {row["id"]: "train" for row in train}
+    split_by_id.update({row["id"]: "validation" for row in valid})
     components = _leakage_components(combined, similarity_threshold)
     for component in components:
         splits = {split_by_id[combined[index]["id"]] for index in component}
@@ -191,8 +192,7 @@ def split_by_leakage_components(
         components,
         key=lambda component: (
             hashlib.sha256(
-                f"{seed}:" + ":".join(sorted(rows[index]["id"] for index in component))
-                .encode("utf-8")
+                (f"{seed}:" + ":".join(sorted(rows[index]["id"] for index in component))).encode("utf-8")
             ).hexdigest(),
             min(rows[index]["id"] for index in component),
         ),
