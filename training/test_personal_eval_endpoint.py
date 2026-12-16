@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from training.serve import make_handler
+from training.serve import EngineConfigurationError, make_handler
 
 
 class FakeEngine:
@@ -18,7 +18,7 @@ class FakeEngine:
 
     def generate(self, messages, options=None, *, allow_unvalidated_for_evaluation=False):
         if not allow_unvalidated_for_evaluation:
-            raise RuntimeError("public generation must not bypass the release gate")
+            raise EngineConfigurationError("public generation must not bypass the release gate")
         return {"response": "resposta de teste", "quality_status": self.quality_status}
 
 
