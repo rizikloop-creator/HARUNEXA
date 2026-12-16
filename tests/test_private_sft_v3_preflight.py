@@ -13,10 +13,10 @@ class PrivateSFTv3PreflightTests(unittest.TestCase):
                     "group_id": f"{category}-group-{index}",
                     "category": category,
                     "messages": [
-                        {"role": "user", "content": "Explique o conceito."},
-                        {"role": "assistant", "content": ("Esta é uma resposta completa em português. " * 5) + str(index)},
-                        {"role": "user", "content": "Resuma de outro modo."},
-                        {"role": "assistant", "content": ("A segunda resposta também precisa ser preservada. " * 6) + str(index)},
+                        {"role": "user", "content": f"Explique o conceito de {category}."},
+                        {"role": "assistant", "content": (f"Esta é uma resposta completa sobre {category}. " * 5) + str(index)},
+                        {"role": "user", "content": f"Resuma {category} de outro modo."},
+                        {"role": "assistant", "content": (f"A segunda resposta sobre {category} também precisa ser preservada. " * 6) + str(index)},
                     ],
                 })
         return rows
