@@ -271,9 +271,9 @@ def main() -> None:
     step = checkpoint.get("step")
     config = ModelConfig(**checkpoint["model_config"])
     config.validate()
-    if step != 15000 or config.vocab_size != 2048 or config.block_size != 220:
+    if step != 14750 or config.vocab_size != 2048 or config.block_size != 220:
         raise ValueError(
-            f"expected BPE-2048 15k base; got step={step}, vocab={config.vocab_size}, context={config.block_size}"
+            f"expected best-validation BPE-2048 checkpoint saved at step 14750 from the 15,000-step run; got step={step}, vocab={config.vocab_size}, context={config.block_size}"
         )
     tokenizer_meta = checkpoint.get("tokenizer", {})
     tokenizer = load_tokenizer(tokenizer_meta)
@@ -329,6 +329,8 @@ def main() -> None:
         "benchmark_used_for_training": False,
         "base_checkpoint_sha256": base_sha,
         "base_checkpoint_step": step,
+        "pretraining_run_steps": 15000,
+        "base_checkpoint_selection": "best validation snapshot saved at step 14750 from the 15000-step pretraining run",
         "model_architecture": architecture,
         "model_config": config.to_dict(),
         "tokenizer_type": tokenizer_meta.get("type", "unknown"),
