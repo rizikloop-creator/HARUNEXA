@@ -184,13 +184,14 @@ jobs:
           test=json.loads((root/"harunexa-gutenberg-bpe2048-test-bpb.json").read_text(encoding="utf-8"))
           generation=json.loads((root/"harunexa-gutenberg-bpe2048-ptbr-evaluation.json").read_text(encoding="utf-8"))
           checkpoint=root/"harunexa-gutenberg-bpe2048.pt"
+          checkpoint_payload=__import__("torch").load(checkpoint,map_location="cpu",weights_only=True)
           tokenizer=root/"harunexa-gutenberg-bpe2048.tokenizer.json"
           summary={
               "candidate":"HARUNEXA Gutenberg BPE-2048 pretraining",
               "status":"EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION",
               "checkpoint_sha256":sha(checkpoint),
               "tokenizer_sha256":sha(tokenizer),
-              "checkpoint_step":metrics[-1]["step"] if metrics else None,
+              "checkpoint_step":checkpoint_payload.get("step"),
               "best_validation_loss":min(x["validation_loss"] for x in metrics) if metrics else None,
               "model_config":validation["model_config"],
               "tokenizer_type":validation["tokenizer_type"],
@@ -199,6 +200,7 @@ jobs:
               "test_bits_per_byte":test["bits_per_byte"],
               "test_token_perplexity":test["token_perplexity"],
               "ptbr_tasks":generation["task_count"],
+              "language_sanity_summary":generation.get("language_sanity_summary"),
               "ptbr_manual_scores":"NOT_REVIEWED",
               "training_metrics":metrics,
               "rights_and_split_manifest_sha256":validation["manifest_sha256"],
