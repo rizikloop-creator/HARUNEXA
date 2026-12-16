@@ -443,7 +443,7 @@ def make_handler(
             if urlsplit(self.path).path != "/health":
                 self._send(404, {"error": "not_found"})
                 return
-            self._send(200, engine.health())
+            self._send(200, engine.health(), {"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache", "Expires": "0"})
 
         def do_POST(self) -> None:
             if urlsplit(self.path).path != "/generate":

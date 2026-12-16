@@ -1,13 +1,12 @@
 import {
-  checkEngine, generateReply, ModelNotConfiguredError, EngineUnavailableError,
+  checkEngine, generateReply, isGenerationAllowed, ModelNotConfiguredError, EngineUnavailableError,
 } from "./core/engine.js";
 import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
 import { KnowledgeStore } from "./core/knowledge.js";
 import { respondWithCognition } from "./core/orchestrator.js";
-import { isIllegible } from "./core/legibility.js";
+import { isIllegible, createAssistantHistoryEntry, ILLEGIBLE_NOTICE } from "./core/legibility.js";
 
-const ILLEGIBLE_NOTICE = "Saída experimental (baixa qualidade): o checkpoint ainda não forma frases coerentes. O modelo próprio precisa de mais treino em dados reais antes de conversar.";
 
 const $ = selector => document.querySelector(selector);
 const form = $("#chat"), input = $("#prompt"), messages = $("#messages");
@@ -106,14 +105,16 @@ function render({forceBottom=false}={}){
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
  for(const item of history){
-  const junk=item.role==="assistant"&&isIllegible(item.content);
-  const article=document.createElement("article");article.className="message "+item.role+(junk?" illegible":"");
+  const legacyJunk=item.role==="assistant"&&isIllegible(item.content);
+  const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
+  const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
+  const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
   const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
-  const body=document.createElement("div");body.textContent=junk?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
-  if(junk){
+  const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
+  if(diagnostic){
    const details=document.createElement("details");
-   const summary=document.createElement("summary");summary.textContent="Ver a saída bruta";
-   const pre=document.createElement("pre");pre.textContent=item.content;
+   const summary=document.createElement("summary");summary.textContent="Ver a saída bruta (diagnóstico)";
+   const pre=document.createElement("pre");pre.textContent=rawOutput;
    details.append(summary,pre);article.append(details);
   }
   messages.append(article);
@@ -123,6 +124,7 @@ function render({forceBottom=false}={}){
  hasRenderedMessages=true;
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function addAssistantResult(content){history.push(createAssistantHistoryEntry(content));history=history.slice(-100);saveHistory();render({forceBottom:true})}
 function showPending(text){
   let article=document.getElementById("pending-reply");
   if(!article){
@@ -140,28 +142,27 @@ function pinComposer(){
   document.querySelector(".main").style.paddingBottom=overlap>8?Math.round(overlap)+"px":"";
 }
 function showStatus(status){
- const serviceBlocked = status.ready === true && status.generation_enabled !== true;
- engineCanGenerate = status.configured === true && !serviceBlocked;
+ engineCanGenerate = isGenerationAllowed(status);
  send.disabled = sending || !engineCanGenerate;
- const experimental = status.experimental === true || (status.ready === true && status.quality_status !== "conversation_validated");
  const welcomeNote=$("#welcome-note");
  const step = status.checkpoint_step ?? "—";
- if(status.ready && engineCanGenerate && experimental){
-  $("#status").textContent="● Cérebro conectado · EXPERIMENTAL";
-  if(!sending) $("#hint").textContent="Modelo próprio · passo "+step+". Toque na seta para enviar.";
-  if(welcomeNote)welcomeNote.textContent="Checkpoint experimental conectado. Ainda não gera frases coerentes — precisa de mais treino.";
- } else if(status.ready && engineCanGenerate){
+ if(engineCanGenerate){
   $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
   if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
   if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
  } else if(status.ready){
   $("#status").textContent="● GERAÇÃO BLOQUEADA";
-  $("#hint").textContent="Checkpoint experimental sem autorização de geração · passo "+step;
-  if(welcomeNote)welcomeNote.textContent="A API está no ar, mas o serviço recusou gerar com este checkpoint.";
+  const synthetic=status.data_authorization_type==="internal_synthetic_smoke";
+  $("#hint").textContent=synthetic
+   ?"Checkpoint sintético de diagnóstico · passo 120 · vocabulário "+(status.vocab_size??"—")+". Não é o candidato BPE-2048 de 15 mil passos. Geração bloqueada."
+   :"Checkpoint sem validação conversacional · passo "+step+". Geração bloqueada.";
+  if(welcomeNote)welcomeNote.textContent=synthetic
+   ?"A API está no ar, mas serve apenas um checkpoint sintético de 120 passos (vocabulário 257, contexto curto). Ele não é o candidato Gutenberg BPE-2048 de 15 mil passos. A geração está bloqueada."
+   :"A API está no ar, mas este checkpoint ainda não passou pela validação conversacional. A geração está bloqueada.";
  } else if(status.configured){
   $("#status").textContent="● Núcleo próprio indisponível";
-  if(!sending) $("#hint").textContent="Não consegui o teste de saúde. Toque na seta para tentar mesmo assim.";
-  if(welcomeNote)welcomeNote.textContent="O endereço da API está configurado, mas o modelo não respondeu ao teste de saúde. O envio continua liberado para uma nova tentativa.";
+  if(!sending) $("#hint").textContent="A API não confirmou a saúde do modelo. O envio permanece bloqueado.";
+  if(welcomeNote)welcomeNote.textContent="O endpoint está configurado, mas a API não confirmou o estado do modelo. O envio permanece bloqueado.";
  } else {
   $("#status").textContent="● Núcleo próprio ainda não conectado";
   $("#hint").textContent="Configure o endpoint em harunexa-config.js";
@@ -215,13 +216,13 @@ form.addEventListener("submit",async event=>{
   }
   const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
   const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
-  add("assistant",result.answer);
-  $("#hint").textContent="Resposta do modelo próprio (experimental).";
+  addAssistantResult(result.answer);
+  $("#hint").textContent="Resposta do modelo próprio validado.";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
   } else if(error instanceof EngineUnavailableError){
-   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message+" Toque na seta para tentar de novo.");
+   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message+" O envio permanece bloqueado até a API confirmar o estado.");
   } else {
    add("assistant","Falha na geração. "+error.message);
    console.error(error);
