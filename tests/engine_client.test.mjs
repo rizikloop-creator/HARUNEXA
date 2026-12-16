@@ -50,32 +50,30 @@ test("experimental checkpoint is visible but browser generation is blocked", asy
   }
 });
 
-test("live experimental health without generation_enabled still calls the own model", async () => {
+test("live experimental health without generation_enabled stays fail-closed", async () => {
   const oldConfig = globalThis.HARUNEXA_CONFIG;
   const oldFetch = globalThis.fetch;
   const calls = [];
   globalThis.HARUNEXA_CONFIG = { apiBaseUrl: "https://harunexa.example/api/" };
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
-    if (String(url).endsWith("/health")) {
-      return { ok: true, json: async () => ({
-        ready: true, provider: "own-model", quality_status: "not_conversation_validated",
-        experimental: true, checkpoint_step: 120, model_id: "harunexa-gpt-vocab257-ctx64-step120",
-      }) };
-    }
     return { ok: true, json: async () => ({
-      response: "texto", model_id: "harunexa-gpt-vocab257-ctx64-step120", checkpoint_step: 120,
-      quality_status: "not_conversation_validated",
+      ready: true, provider: "own-model", quality_status: "not_conversation_validated",
+      experimental: true, checkpoint_step: 120, model_id: "harunexa-gpt-vocab257-ctx64-step120",
     }) };
   };
   try {
     const status = await checkEngine();
     assert.equal(status.ready, true);
     assert.equal(status.experimental, true);
-    assert.equal(status.generation_enabled, true);
-    const answer = await generateReply([{ role: "user", content: "Ola" }]);
-    assert.equal(answer, "texto");
-    assert.equal(calls.at(-1).url, "https://harunexa.example/api/generate");
+    assert.equal(status.generation_enabled, false);
+    await assert.rejects(
+      generateReply([{ role: "user", content: "Ola" }]),
+      /modo experimental/,
+    );
+    assert.equal(calls.length, 2, "only the two /health checks are allowed");
+    assert.ok(calls.every(call => call.url.endsWith("/health")));
+    assert.ok(calls.every(call => call.options.cache === "no-store"));
   } finally {
     globalThis.fetch = oldFetch;
     if (oldConfig === undefined) delete globalThis.HARUNEXA_CONFIG;
