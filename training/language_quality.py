@@ -7,7 +7,7 @@ import unicodedata
 _WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
 _VOWELS = set("aeiou")
 _ARCHAIC_LITERARY_MARKERS = {"elle", "ella", "flor", "pode", "pae", "annos", "cousa"}
-_SPEAKER_LABEL_RE = re.compile(r"(?m)^\\s*(?:CLEON|LYSIAS|MYSIAS|MYRTO|LYRTO)\\.?\\s*$", re.IGNORECASE)
+_SPEAKER_LABEL_RE = re.compile(r"(?m)^\s*(?:CLEON|LYSIAS|MYSIAS|MYRTO|LYRTO)\\.?\s*$", re.IGNORECASE)
 _FUNCTION_WORDS = {
     "a", "à", "ao", "aos", "as", "às", "com", "como", "da", "das", "de",
     "do", "dos", "e", "é", "em", "entre", "era", "essa", "esse", "esta",
@@ -52,7 +52,7 @@ def analyze_portuguese_sanity(text: str) -> dict:
     function_word_ratio = function_word_count / word_count if word_count else 0.0
     unique_word_ratio = len(set(normalized_words)) / word_count if word_count else 0.0
     archaic_marker_count = sum(word in _ARCHAIC_LITERARY_MARKERS for word in normalized_words)
-    dialogue_line_count = len(re.findall(r"(?m)^\\s*--", text))
+    dialogue_line_count = len(re.findall(r"(?m)^\s*--", text))
     has_speaker_labels = bool(_SPEAKER_LABEL_RE.search(text))
 
     max_consonant_run = 0
