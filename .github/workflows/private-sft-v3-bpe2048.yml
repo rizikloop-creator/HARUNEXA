@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - train/private-sft-v3-bpe2048-2026-12-16
+      - fix/private-sft-v3-integrity-gates-2026-12-16
     paths:
       - "scripts/preflight_ptbr_private_sft_v3.py"
       - "tests/test_private_sft_v3_preflight.py"
