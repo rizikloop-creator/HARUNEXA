@@ -229,7 +229,7 @@ class TrainingAuthorizationTests(unittest.TestCase):
         }
         splits = {}
         for filename, row in rows.items():
-            payload = json.dumps(row, ensure_ascii=False) + "\\n"
+            payload = json.dumps(row, ensure_ascii=False) + "\n"
             (self.root / filename).write_text(payload, encoding="utf-8")
             split = "validation" if "validation" in filename else ("test" if "test" in filename else "train")
             splits[split] = {
