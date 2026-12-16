@@ -217,7 +217,7 @@ form.addEventListener("submit",async event=>{
   const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
   const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
   addAssistantResult(result.answer);
-  $("#hint").textContent="Resposta do modelo próprio (experimental).";
+  $("#hint").textContent="Resposta do modelo próprio validado.";
  } catch(error){
   if(error instanceof ModelNotConfiguredError){
    add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
