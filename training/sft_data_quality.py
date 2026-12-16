@@ -13,6 +13,11 @@ from collections import Counter, defaultdict
 from typing import Any
 
 
+# Canonical leakage threshold used by audit, split, and preflight.
+# 0.75 is retained because the V3 audit evidence was computed at this value.
+RESPONSE_SIMILARITY_THRESHOLD = 0.75
+
+
 def normalize_text(value: str) -> str:
     value = unicodedata.normalize("NFKC", value).casefold()
     value = unicodedata.normalize("NFD", value)
@@ -60,7 +65,7 @@ class _UnionFind:
 
 
 def audit_response_families(
-    rows: list[dict[str, Any]], *, similarity_threshold: float = 0.82
+    rows: list[dict[str, Any]], *, similarity_threshold: float = RESPONSE_SIMILARITY_THRESHOLD
 ) -> dict[str, Any]:
     if not 0.5 <= similarity_threshold <= 1.0:
         raise ValueError("similarity_threshold must be between 0.5 and 1.0")
@@ -122,7 +127,7 @@ def audit_response_families(
     }
 
 
-def _leakage_components(rows: list[dict[str, Any]], similarity_threshold: float = 0.82) -> list[list[int]]:
+def _leakage_components(rows: list[dict[str, Any]], similarity_threshold: float = RESPONSE_SIMILARITY_THRESHOLD) -> list[list[int]]:
     uf = _UnionFind(len(rows))
     group_owner: dict[str, int] = {}
     response_occurrences: dict[str, list[int]] = defaultdict(list)
@@ -166,7 +171,7 @@ def _leakage_components(rows: list[dict[str, Any]], similarity_threshold: float 
 
 
 def assert_no_response_family_leakage(
-    train: list[dict[str, Any]], valid: list[dict[str, Any]], *, similarity_threshold: float = 0.82
+    train: list[dict[str, Any]], valid: list[dict[str, Any]], *, similarity_threshold: float = RESPONSE_SIMILARITY_THRESHOLD
 ) -> None:
     combined = train + valid
     split_by_id = {row["id"]: "train" for row in train}
@@ -180,7 +185,7 @@ def assert_no_response_family_leakage(
 
 def split_by_leakage_components(
     rows: list[dict[str, Any]], *, validation_fraction: float = 0.2, seed: int = 42,
-    similarity_threshold: float = 0.82,
+    similarity_threshold: float = RESPONSE_SIMILARITY_THRESHOLD,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if not 0.05 <= validation_fraction <= 0.4:
         raise ValueError("validation_fraction must be between 0.05 and 0.4")
