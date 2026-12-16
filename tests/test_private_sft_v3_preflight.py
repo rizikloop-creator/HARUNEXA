@@ -56,6 +56,10 @@ class PrivateSFTv3PreflightTests(unittest.TestCase):
         windows, coverage = prepare_lossless_windows(rows, tokenizer=None, block_size=64, split_name="test")
         self.assertEqual(len(coverage), 2)
         self.assertTrue(all(row["lossless"] for row in coverage))
+        from training.data import EOS_ID
+        from training.train_sft import IGNORE_INDEX, encode_no_eos
+        supervised = [token for window in windows for token in window['target_ids'] if token != IGNORE_INDEX]
+        self.assertEqual(supervised, encode_no_eos(rows[0]['messages'][1]['content'], None) + [EOS_ID])
         self.assertEqual(len(windows), sum(row["windows"] for row in coverage))
         self.assertTrue(all(len(window["input_ids"]) <= 64 for window in windows))
         self.assertTrue(all(row["windows"] > 1 for row in coverage))
