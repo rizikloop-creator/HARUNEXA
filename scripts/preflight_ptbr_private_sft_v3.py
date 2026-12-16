@@ -129,7 +129,7 @@ def split_by_category(
         rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=0.75
     )
     assert_disjoint_splits(train_rows, valid_rows)
-    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=0.82)
+    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=0.75)
     return train_rows, valid_rows
 
 
