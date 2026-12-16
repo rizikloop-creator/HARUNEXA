@@ -38,6 +38,8 @@ permissions:
 
 jobs:
   pretrain:
+    # Pull requests validate code in the general CI workflow; never start a costly training run from a PR.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
