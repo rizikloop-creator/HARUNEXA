@@ -15,11 +15,11 @@ class SFTv3DataQualityTests(unittest.TestCase):
     def make_rows(self):
         answers = [
             "O cavalo atravessou o campo antes do amanhecer.",
-            "A resposta para a reunião foi concluída com sucesso.",
+            "Não. Eu uso só o que você informar sobre a reunião e pergunto de novo se faltar algo.",
             "Planetas gasosos possuem atmosferas extensas e densas.",
             "A equipe documentou cuidadosamente o processo inteiro.",
             "Receitas tradicionais variam bastante entre regiões.",
-            "A resposta para a planilha foi concluída com sucesso.",
+            "Não. Eu uso só o que você informar sobre a planilha e pergunto de novo se faltar algo.",
             "Microscópios ampliam estruturas muito pequenas.",
             "O transporte público conecta bairros distantes.",
             "Bibliotecas preservam obras e documentos históricos.",
@@ -42,7 +42,7 @@ class SFTv3DataQualityTests(unittest.TestCase):
     def test_audit_counts_exact_and_near_duplicate_response_families(self):
         rows = self.make_rows()
         rows[10]["messages"][1]["content"] = rows[0]["messages"][1]["content"]
-        report = audit_response_families(rows, similarity_threshold=0.80)
+        report = audit_response_families(rows, similarity_threshold=0.75)
         self.assertEqual(report["assistant_responses"], 30)
         self.assertEqual(report["repeated_normalized_response_values"], 1)
         self.assertGreater(report["near_similarity_pairs"], 0)
@@ -51,9 +51,9 @@ class SFTv3DataQualityTests(unittest.TestCase):
     def test_split_keeps_exact_and_near_template_families_together(self):
         rows = self.make_rows()
         rows[10]["messages"][1]["content"] = rows[0]["messages"][1]["content"]
-        rows[11]["messages"][1]["content"] = "A resposta para o relatório foi concluída com sucesso."
+        rows[11]["messages"][1]["content"] = "Não. Eu uso só o que você informar sobre o relatório e pergunto de novo se faltar algo."
         train, valid = split_by_leakage_components(
-            rows, validation_fraction=0.2, seed=42, similarity_threshold=0.80
+            rows, validation_fraction=0.2, seed=42, similarity_threshold=0.75
         )
         assert_no_response_family_leakage(train, valid, similarity_threshold=0.80)
         self.assertEqual({r["category"] for r in train}, {"lingua", "matematica", "raciocinio"})
