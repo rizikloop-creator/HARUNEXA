@@ -125,6 +125,19 @@ jobs:
             --output /tmp/harunexa-v3-sft-evaluation.json \
             --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
 
+      - name: Require identical reserved 30-task benchmark for base and SFT
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          base = json.loads(Path('/tmp/harunexa-v3-base-evaluation.json').read_text(encoding='utf-8'))
+          sft = json.loads(Path('/tmp/harunexa-v3-sft-evaluation.json').read_text(encoding='utf-8'))
+          assert base['task_count'] == 30 and sft['task_count'] == 30
+          assert base['tasks_sha256'] == sft['tasks_sha256']
+          assert [r['id'] for r in base['results']] == [r['id'] for r in sft['results']]
+          print('PASS: base and SFT used the exact same 30 reserved tasks')
+          PY
+
       - name: Create metrics-only private report; never export weights or source data
         run: |
           python - <<'PY'
