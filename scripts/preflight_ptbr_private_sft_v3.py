@@ -33,7 +33,8 @@ from training.sft_data_quality import (
     audit_response_families,
     assert_no_response_family_leakage,
     split_by_leakage_components,
-)\nfrom training.train_sft import (
+)
+from training.train_sft import (
     IGNORE_INDEX,
     assert_disjoint_splits,
     collate_examples,
