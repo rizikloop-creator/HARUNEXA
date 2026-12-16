@@ -30,6 +30,7 @@ from training.model import ModelConfig
 from training.tokenizer import load_tokenizer
 from training.data import EOS_ID
 from training.sft_data_quality import (
+    RESPONSE_SIMILARITY_THRESHOLD,
     audit_response_families,
     assert_no_response_family_leakage,
     split_by_leakage_components,
@@ -126,11 +127,23 @@ def split_by_category(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Split whole connected response/template families, not only group IDs."""
     train_rows, valid_rows = split_by_leakage_components(
-        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=0.75
+        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD
     )
     assert_disjoint_splits(train_rows, valid_rows)
-    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=0.75)
+    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD)
     return train_rows, valid_rows
+
+
+
+def preflight_split_gate(
+    rows: list[dict[str, Any]], output_dir: Path, *, validation_fraction: float = 0.2, seed: int = 42
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fail closed before any output is created or any prior output is reused."""
+    if output_dir.exists():
+        raise FileExistsError(
+            f"preflight output directory already exists; refusing to reuse or overwrite: {output_dir}"
+        )
+    return split_by_category(rows, validation_fraction=validation_fraction, seed=seed)
 
 
 def prepare_lossless_windows(
@@ -211,12 +224,15 @@ def main() -> None:
         validated.append(item)
 
     duplicate_audit = audit_duplicate_conversations(validated)
+    response_diversity_audit = audit_response_families(
+        validated, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD
+    )
     category_counts = Counter(row["category"] for row in validated)
     if set(category_counts) != EXPECTED_CATEGORIES or any(count != 100 for count in category_counts.values()):
         raise ValueError(f"v3 category balance differs from the approved 12 x 100 design: {dict(category_counts)}")
 
-    train_rows, valid_rows = split_by_category(
-        validated, validation_fraction=args.validation_fraction, seed=args.seed
+    train_rows, valid_rows = preflight_split_gate(
+        validated, args.output_dir, validation_fraction=args.validation_fraction, seed=args.seed
     )
     with args.checkpoint.open("rb") as stream:
         checkpoint = torch.load(stream, map_location="cpu", weights_only=True)
@@ -277,6 +293,7 @@ def main() -> None:
         "dataset_sha256": dataset_sha256,
         "category_counts": dict(sorted(category_counts.items())),
         "duplicate_audit": duplicate_audit,
+        "response_similarity_threshold": RESPONSE_SIMILARITY_THRESHOLD,
         "response_diversity_audit": response_diversity_audit,
         "split_policy": "connected components of group_id plus exact/near-duplicate assistant response families",
         "train_conversations": len(train_rows),
