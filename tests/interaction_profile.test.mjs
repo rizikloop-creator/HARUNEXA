@@ -6,6 +6,7 @@ test("profiles are allowlisted and deterministic", () => {
   assert.deepEqual(listInteractionProfiles(), ["balanced", "direct", "detailed"]);
   assert.match(buildInteractionGuidance("direct"), /objetivo/);
   assert.match(buildInteractionGuidance("unknown"), /amigável/);
+  assert.equal(buildInteractionGuidance(), buildInteractionGuidance("balanced"));
   assert.equal(buildInteractionGuidance("balanced"), buildInteractionGuidance("balanced"));
 });
 test("BACH-inspired guidance reaches the own-model system prompt", () => {
