@@ -7,7 +7,7 @@ import unicodedata
 _WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
 _VOWELS = set("aeiou")
 _ARCHAIC_LITERARY_MARKERS = {"elle", "ella", "flor", "pode", "pae", "annos", "cousa"}
-_SPEAKER_LABEL_RE = re.compile(r"(?m)^\s*(?:CLEON|LYSIAS|MYSIAS|MYRTO|LYRTO)\\.?\s*$", re.IGNORECASE)
+_SPEAKER_LABEL_RE = re.compile(r"(?m)^\s*(?:CLEON|LYSIAS|MYSIAS|MYRTO|LYRTO)\.?\s*$", re.IGNORECASE)
 _FUNCTION_WORDS = {
     "a", "à", "ao", "aos", "as", "às", "com", "como", "da", "das", "de",
     "do", "dos", "e", "é", "em", "entre", "era", "essa", "esse", "esta",
