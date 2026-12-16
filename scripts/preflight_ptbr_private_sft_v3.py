@@ -75,12 +75,12 @@ def audit_duplicate_conversations(rows: list[dict[str, Any]]) -> dict[str, Any]:
         exact[exact_key].append(row['id'])
         normalized['\\n'.join(parts)].append(row['id'])
         groups[row['group_id']].add(row['category'])
+    if any(len(categories) > 1 for categories in groups.values()):
+        raise ValueError('group_id reused across categories')
     if any(len(ids) > 1 for ids in exact.values()):
         raise ValueError('exact duplicate conversations detected in full v3 dataset')
     if any(len(ids) > 1 for ids in normalized.values()):
         raise ValueError('normalized duplicate conversations detected in full v3 dataset')
-    if any(len(categories) > 1 for categories in groups.values()):
-        raise ValueError('group_id reused across categories')
     return {'exact_duplicate_groups': 0, 'normalized_duplicate_groups': 0, 'unique_groups': len(groups)}
 
 def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, Any], dataset_sha256: str) -> None:
