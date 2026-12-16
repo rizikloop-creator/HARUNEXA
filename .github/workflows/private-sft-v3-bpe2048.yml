@@ -1,0 +1,167 @@
+name: HARUNEXA private SFT v3 on Gutenberg BPE-2048
+
+on:
+  push:
+    branches:
+      - train/private-sft-v3-bpe2048-2026-12-15
+    paths:
+      - "scripts/preflight_ptbr_private_sft_v3.py"
+      - "training/train_sft.py"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv"
+      - "data/authorizations/ptbr_instruction_candidates_v3.authorization.json"
+      - "data/evaluation/ptbr_capabilities_v2.jsonl"
+      - ".github/workflows/private-sft-v3-bpe2048.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  private-sft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - name: Checkout exact v3 experiment branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-training.txt
+            requirements-training-fast.txt
+
+      - name: Install CPU PyTorch and tokenizer dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+
+      - name: Run repository regressions and v3 preflight tests
+        run: |
+          npm test
+          python -m compileall -q scripts training tests
+          python -m unittest discover -s tests -v
+
+      - name: Download the immutable BPE-2048 15k candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-gutenberg-bpe2048-experimental-candidate
+          repository: ${{ github.repository }}
+          run-id: 49656358483
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/harunexa-bpe2048-artifact
+
+      - name: Locate candidate and verify immutable source hash
+        id: base
+        run: |
+          CHECKPOINT="$(find /tmp/harunexa-bpe2048-artifact -type f -name 'harunexa-gutenberg-bpe2048.pt' -print -quit)"
+          test -n "$CHECKPOINT"
+          SHA="$(sha256sum "$CHECKPOINT" | cut -d' ' -f1)"
+          test "$SHA" = "f641a68aa1bd1ca8c7d6b74b07e90771e8e1deb19057188b5485696b80e53d25"
+          echo "checkpoint=$CHECKPOINT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Immutable BPE-2048 candidate SHA-256: $SHA"
+
+      - name: Verify v3 rights, splits, full answer coverage and model compatibility
+        run: |
+          python -m scripts.preflight_ptbr_private_sft_v3 --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl --review-tsv data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv --authorization data/authorizations/ptbr_instruction_candidates_v3.authorization.json --checkpoint "${{ steps.base.outputs.checkpoint }}" --benchmark data/evaluation/ptbr_capabilities_v2.jsonl --output-dir /tmp/harunexa-v3-preflight --expected-checkpoint-sha256 "${{ steps.base.outputs.sha256 }}"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("/tmp/harunexa-v3-preflight/preflight-report.json").read_text(encoding="utf-8"))
+          assert report["status"] == "PREFLIGHT_PASSED_NO_TRAINING_PERFORMED", report
+          assert report["training_started"] is False
+          assert report["train_conversations"] == 1080
+          assert report["validation_conversations"] == 120
+          assert report["train_answer_coverage"]["assistant_responses"] == 3240
+          assert report["validation_answer_coverage"]["assistant_responses"] == 360
+          assert report["answer_truncations"] == []
+          assert report["exact_benchmark_prompt_overlap"] == 0
+          assert report["weights_distribution"] is False
+          assert "not independent item-by-item human review" in report["review_mode"]
+          PY
+
+      - name: Run private 500-step SFT on the BPE-2048 candidate
+        run: |
+          python -m training.train_sft --checkpoint "${{ steps.base.outputs.checkpoint }}" --train /tmp/harunexa-v3-preflight/ptbr_v3_train.jsonl --valid /tmp/harunexa-v3-preflight/ptbr_v3_valid.jsonl --output /tmp/harunexa-private-v3-sft.pt --steps 500 --batch-size 4 --learning-rate 0.00001 --weight-decay 0.01 --eval-interval 25 --seed 42 --device cpu
+
+      - name: Verify base checkpoint is unchanged and evaluate identical reserved benchmark
+        run: |
+          BASE="${{ steps.base.outputs.checkpoint }}"
+          test "$(sha256sum "$BASE" | cut -d' ' -f1)" = "${{ steps.base.outputs.sha256 }}"
+          python -m training.evaluate_tasks --checkpoint "$BASE" --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/harunexa-v3-base-30-task-evaluation.json --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
+          python -m training.evaluate_tasks --checkpoint /tmp/harunexa-private-v3-sft.pt --tasks data/evaluation/ptbr_capabilities_v2.jsonl --output /tmp/harunexa-v3-sft-30-task-evaluation.json --device cpu --max-new-tokens 160 --temperature 0.2 --top-k 40 --seed 42
+
+      - name: Produce metrics-only report; keep all model weights and private data out of artifacts
+        if: success()
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def sha(path):
+              h=hashlib.sha256()
+              with Path(path).open("rb") as stream:
+                  for chunk in iter(lambda:stream.read(1024*1024),b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          root=Path("/tmp")
+          preflight=json.loads((root/"harunexa-v3-preflight/preflight-report.json").read_text(encoding="utf-8"))
+          base_eval=json.loads((root/"harunexa-v3-base-30-task-evaluation.json").read_text(encoding="utf-8"))
+          sft_eval=json.loads((root/"harunexa-v3-sft-30-task-evaluation.json").read_text(encoding="utf-8"))
+          metrics=[json.loads(line) for line in (root/"harunexa-private-v3-sft.metrics.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          base_path=Path("${{ steps.base.outputs.checkpoint }}")
+          sft_path=root/"harunexa-private-v3-sft.pt"
+          report={
+            "experiment":"HARUNEXA private pt-BR v3 SFT on Gutenberg BPE-2048 15k",
+            "status":"EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION",
+            "base_checkpoint_sha256":sha(base_path),
+            "sft_checkpoint_sha256":sha(sft_path),
+            "base_checkpoint_unchanged":True,
+            "dataset_records":preflight["dataset_records"],
+            "train_conversations":preflight["train_conversations"],
+            "validation_conversations":preflight["validation_conversations"],
+            "train_assistant_responses":preflight["train_answer_coverage"]["assistant_responses"],
+            "validation_assistant_responses":preflight["validation_answer_coverage"]["assistant_responses"],
+            "train_answer_tokens":preflight["train_answer_coverage"]["assistant_answer_tokens"],
+            "validation_answer_tokens":preflight["validation_answer_coverage"]["assistant_answer_tokens"],
+            "answer_truncations":preflight["answer_truncations"],
+            "review_mode":preflight["review_mode"],
+            "authorization_id":preflight["authorization_id"],
+            "commercial_use":False,
+            "checkpoint_distribution":False,
+            "public_release_of_derived_weights":False,
+            "sft_metrics":metrics,
+            "base_evaluation":base_eval,
+            "sft_evaluation":sft_eval,
+            "manual_scores":"NOT_REVIEWED",
+            "checkpoint_exported":False,
+            "deployment_enabled":False,
+            "decision":"Keep private. Human-score both 30-task outputs and evaluate real multi-turn dialogues before any conversational release."
+          }
+          (root/"harunexa-private-v3-sft-metrics-only.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps({k:report[k] for k in ("status","train_assistant_responses","validation_assistant_responses","answer_truncations","manual_scores","checkpoint_exported","deployment_enabled")},ensure_ascii=False))
+          PY
+
+      - name: Upload metrics and unscored outputs only — no checkpoints or private source data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-private-v3-sft-bpe2048-metrics-only
+          path: |
+            /tmp/harunexa-v3-preflight/preflight-report.json
+            /tmp/harunexa-private-v3-sft.metrics.jsonl
+            /tmp/harunexa-v3-base-30-task-evaluation.json
+            /tmp/harunexa-v3-sft-30-task-evaluation.json
+            /tmp/harunexa-private-v3-sft-metrics-only.json
+          if-no-files-found: warn
+          retention-days: 14
