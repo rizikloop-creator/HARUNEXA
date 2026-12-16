@@ -45,6 +45,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -r requirements-training.txt
           python -m pip install -r requirements-training-fast.txt
+          python -m pip install pypdf
 
       - name: Run repository regressions and v3 preflight tests
         run: |
