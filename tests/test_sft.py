@@ -70,10 +70,21 @@ class SFTPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(SFTDataError, "approval/provenance"):
                 load_approved_examples(path, tokenizer=None, block_size=128)
 
-    def test_ai_assisted_ptbr_instruction_queue_remains_blocked(self):
-        queue = Path(__file__).resolve().parents[1] / "data" / "instructions" / "ptbr_sft_review_queue.jsonl"
-        with self.assertRaisesRegex(SFTDataError, "unapproved"):
-            load_approved_examples(queue, tokenizer=None, block_size=128)
+    def test_ai_assisted_ptbr_instruction_draft_remains_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            queue = Path(tmp) / "ai-assisted-draft.jsonl"
+            row = approved_row("draft-1")
+            row.update({
+                "source": "HARUNEXA internal AI-assisted draft; requires human review",
+                "license": "PENDING_REVIEW",
+                "rights_status": "pending",
+                "review_status": "pending",
+                "reviewer": "PENDING_HUMAN_REVIEW",
+                "reviewed_at": "PENDING",
+            })
+            write_jsonl(queue, [row])
+            with self.assertRaisesRegex(SFTDataError, "unapproved"):
+                load_approved_examples(queue, tokenizer=None, block_size=128)
 
     def test_base_checkpoint_requires_approved_rights_review_and_matching_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
