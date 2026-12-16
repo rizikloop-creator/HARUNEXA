@@ -29,6 +29,12 @@ from training.checkpoint_compat import build_model_for_checkpoint
 from training.model import ModelConfig
 from training.tokenizer import load_tokenizer
 from training.data import EOS_ID
+from training.sft_data_quality import (
+    RESPONSE_SIMILARITY_THRESHOLD,
+    audit_response_families,
+    assert_no_response_family_leakage,
+    split_by_leakage_components,
+)
 from training.train_sft import (
     IGNORE_INDEX,
     assert_disjoint_splits,
@@ -66,22 +72,23 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 def audit_duplicate_conversations(rows: list[dict[str, Any]]) -> dict[str, Any]:
     exact, normalized, groups = defaultdict(list), defaultdict(list), defaultdict(set)
     for row in rows:
-        exact_key = json.dumps(row['messages'], ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        exact_key = json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         parts = []
-        for message in row['messages']:
-            value = unicodedata.normalize('NFKC', message['content']).casefold()
-            value = re.sub(r'[^\\w]+', ' ', value, flags=re.UNICODE)
-            parts.append(message['role'] + ':' + ' '.join(value.split()))
-        exact[exact_key].append(row['id'])
-        normalized['\\n'.join(parts)].append(row['id'])
-        groups[row['group_id']].add(row['category'])
+        for message in row["messages"]:
+            value = unicodedata.normalize("NFKC", message["content"]).casefold()
+            value = re.sub(r"[^\w]+", " ", value, flags=re.UNICODE)
+            parts.append(message["role"] + ":" + " ".join(value.split()))
+        exact[exact_key].append(row["id"])
+        normalized["\n".join(parts)].append(row["id"])
+        groups[row["group_id"]].add(row["category"])
     if any(len(categories) > 1 for categories in groups.values()):
-        raise ValueError('group_id reused across categories')
+        raise ValueError("group_id reused across categories")
     if any(len(ids) > 1 for ids in exact.values()):
-        raise ValueError('exact duplicate conversations detected in full v3 dataset')
+        raise ValueError("exact duplicate conversations detected in full v3 dataset")
     if any(len(ids) > 1 for ids in normalized.values()):
-        raise ValueError('normalized duplicate conversations detected in full v3 dataset')
-    return {'exact_duplicate_groups': 0, 'normalized_duplicate_groups': 0, 'unique_groups': len(groups)}
+        raise ValueError("normalized duplicate conversations detected in full v3 dataset")
+    return {"exact_duplicate_groups": 0, "normalized_duplicate_groups": 0, "unique_groups": len(groups)}
+
 
 def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, Any], dataset_sha256: str) -> None:
     if authorization.get("authorization_id") != AUTHORIZATION_ID:
@@ -118,39 +125,25 @@ def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, 
 def split_by_category(
     rows: list[dict[str, Any]], *, validation_fraction: float = 0.2, seed: int = 42
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Split by whole conversation group, retaining every category in both splits."""
-    if not 0.05 <= validation_fraction <= 0.4:
-        raise ValueError("validation_fraction must be between 0.05 and 0.4")
-    grouped: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
-    for row in rows:
-        category = row.get("category")
-        group_id = row.get("group_id")
-        if not isinstance(category, str) or not category or not isinstance(group_id, str) or not group_id:
-            raise ValueError("each record must have a non-empty category and group_id")
-        grouped[category][group_id].append(row)
-
-    validation_groups: set[str] = set()
-    category_counts: dict[str, int] = {}
-    for category, groups in grouped.items():
-        group_ids = sorted(groups)
-        if len(group_ids) < 2:
-            raise ValueError(f"category {category!r} needs at least two distinct groups")
-        validation_count = max(1, min(len(group_ids) - 1, round(len(group_ids) * validation_fraction)))
-        ranked = sorted(
-            group_ids,
-            key=lambda group_id: hashlib.sha256(f"{seed}:{category}:{group_id}".encode("utf-8")).hexdigest(),
-        )
-        validation_groups.update(ranked[:validation_count])
-        category_counts[category] = len(group_ids)
-
-    train_rows = [row for row in rows if row["group_id"] not in validation_groups]
-    valid_rows = [row for row in rows if row["group_id"] in validation_groups]
+    """Split whole connected response/template families, not only group IDs."""
+    train_rows, valid_rows = split_by_leakage_components(
+        rows, validation_fraction=validation_fraction, seed=seed, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD
+    )
     assert_disjoint_splits(train_rows, valid_rows)
-    if set(row["category"] for row in train_rows) != set(grouped):
-        raise AssertionError("a category disappeared from the training split")
-    if set(row["category"] for row in valid_rows) != set(grouped):
-        raise AssertionError("a category disappeared from the validation split")
+    assert_no_response_family_leakage(train_rows, valid_rows, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD)
     return train_rows, valid_rows
+
+
+
+def preflight_split_gate(
+    rows: list[dict[str, Any]], output_dir: Path, *, validation_fraction: float = 0.2, seed: int = 42
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fail closed before any output is created or any prior output is reused."""
+    if output_dir.exists():
+        raise FileExistsError(
+            f"preflight output directory already exists; refusing to reuse or overwrite: {output_dir}"
+        )
+    return split_by_category(rows, validation_fraction=validation_fraction, seed=seed)
 
 
 def prepare_lossless_windows(
@@ -231,12 +224,15 @@ def main() -> None:
         validated.append(item)
 
     duplicate_audit = audit_duplicate_conversations(validated)
+    response_diversity_audit = audit_response_families(
+        validated, similarity_threshold=RESPONSE_SIMILARITY_THRESHOLD
+    )
     category_counts = Counter(row["category"] for row in validated)
     if set(category_counts) != EXPECTED_CATEGORIES or any(count != 100 for count in category_counts.values()):
         raise ValueError(f"v3 category balance differs from the approved 12 x 100 design: {dict(category_counts)}")
 
-    train_rows, valid_rows = split_by_category(
-        validated, validation_fraction=args.validation_fraction, seed=args.seed
+    train_rows, valid_rows = preflight_split_gate(
+        validated, args.output_dir, validation_fraction=args.validation_fraction, seed=args.seed
     )
     with args.checkpoint.open("rb") as stream:
         checkpoint = torch.load(stream, map_location="cpu", weights_only=True)
@@ -273,7 +269,7 @@ def main() -> None:
     if not torch.isfinite(logits).all():
         raise RuntimeError("base model produced non-finite logits during SFT preflight")
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    args.output_dir.mkdir(parents=True, exist_ok=False)
     train_path = args.output_dir / "ptbr_v3_train.jsonl"
     valid_path = args.output_dir / "ptbr_v3_valid.jsonl"
     train_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows), encoding="utf-8")
@@ -297,6 +293,9 @@ def main() -> None:
         "dataset_sha256": dataset_sha256,
         "category_counts": dict(sorted(category_counts.items())),
         "duplicate_audit": duplicate_audit,
+        "response_similarity_threshold": RESPONSE_SIMILARITY_THRESHOLD,
+        "response_diversity_audit": response_diversity_audit,
+        "split_policy": "connected components of group_id plus exact/near-duplicate assistant response families",
         "train_conversations": len(train_rows),
         "validation_conversations": len(valid_rows),
         "train_assistant_responses": train_responses,
