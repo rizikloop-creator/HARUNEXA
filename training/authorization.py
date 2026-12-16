@@ -117,9 +117,23 @@ def validate_training_authorization(
         raise ValueError(f"cannot read authorization manifest: {exc}") from exc
     if not isinstance(manifest, dict):
         raise ValueError("authorization manifest must be a JSON object")
-    files = manifest.get("files")
-    if not isinstance(files, dict):
-        raise ValueError("authorization manifest has no files map")
+    common_voice = manifest.get("manifest_type") == "HARUNEXA_COMMON_VOICE_26_PTBR_RIGHTS_AND_QUALITY_MANIFEST"
+    if common_voice:
+        splits = manifest.get("splits")
+        if not isinstance(splits, dict):
+            raise ValueError("Common Voice manifest has no split map")
+        files = {}
+        for split_name, entry in splits.items():
+            if split_name not in {"train", "validation", "test"} or not isinstance(entry, dict):
+                raise ValueError("Common Voice manifest contains an invalid split entry")
+            files[f"candidate_{'validation' if split_name == 'validation' else split_name}.jsonl"] = {
+                "sha256": entry.get("file_sha256"),
+                "documents": entry.get("records"),
+            }
+    else:
+        files = manifest.get("files")
+        if not isinstance(files, dict):
+            raise ValueError("authorization manifest has no files map")
 
     train_rows = _read_split(train_path, "train", root, files)
     valid_rows = _read_split(valid_path, "validation", root, files)
@@ -151,6 +165,43 @@ def validate_training_authorization(
                     f"cross-split normalized-text leakage between {previous_text_split} and {split_name}"
                 )
             seen_texts[text_digest] = split_name
+
+    if common_voice:
+        if manifest.get("dataset_id") != "cmruxo9ew00d3md07veethj6k":
+            raise PermissionError("unrecognized Common Voice dataset; expected the reviewed pt-BR 26.0 release")
+        if manifest.get("license") != "CC0-1.0" or not isinstance(manifest.get("archive_sha256"), str) or len(manifest["archive_sha256"]) != 64:
+            raise PermissionError("Common Voice source/license provenance is incomplete")
+        if manifest.get("human_content_review") != "APPROVED_BY_PROJECT_OWNER":
+            raise PermissionError("Common Voice content review is not approved by the project owner")
+        if manifest.get("training_release") != "AUTHORIZED_FOR_EXPERIMENTAL_PRETRAINING_TRAIN_SPLIT_ONLY":
+            raise PermissionError("Common Voice is not authorized for experimental train-split-only pretraining")
+        scope = manifest.get("training_scope")
+        if not isinstance(scope, dict) or scope.get("input") != "candidate_train.jsonl" or scope.get("records") != len(train_rows):
+            raise PermissionError("Common Voice training scope does not match the approved train file")
+        if scope.get("no_split_merging") is not True or scope.get("checkpoint_distribution") != "NOT_AUTHORIZED":
+            raise PermissionError("Common Voice split or checkpoint-distribution restrictions are missing")
+        if scope.get("original_bpe2048_checkpoint") != "PRESERVE_UNCHANGED":
+            raise PermissionError("the original BPE-2048 checkpoint must remain unchanged")
+        if test_path is None:
+            raise PermissionError("Common Voice validation and test files are required to enforce held-out splits")
+        if set(splits) != {"train", "validation", "test"}:
+            raise PermissionError("all three Common Voice source splits must be present")
+        for split_name, rows in split_rows:
+            for index, row in enumerate(rows, start=1):
+                if row.get("dataset_id") != manifest["dataset_id"] or row.get("license") != "CC0-1.0":
+                    raise PermissionError(f"{split_name} record {index} does not match the approved Common Voice dataset")
+                if row.get("language") != "pt-BR" or row.get("source") != manifest.get("source_url"):
+                    raise PermissionError(f"{split_name} record {index} has mismatched language or source provenance")
+        return {
+            "authorization_type": "common_voice_dataset_level_experimental_pretraining",
+            "manifest_sha256": _sha256(manifest_path),
+            "dataset_id": manifest["dataset_id"],
+            "train_documents": len(train_rows),
+            "validation_documents": len(valid_rows),
+            "test_documents": len(test_rows),
+            "checkpoint_distribution_authorized": False,
+            "original_checkpoints_modified": False,
+        }
 
     if manifest.get("corpus_type") == "internal_synthetic_smoke":
         if manifest.get("third_party_sources") != [] or manifest.get("not_a_legal_approval") is not True:
