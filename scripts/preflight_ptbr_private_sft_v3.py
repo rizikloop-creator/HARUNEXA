@@ -269,7 +269,7 @@ def main() -> None:
     if not torch.isfinite(logits).all():
         raise RuntimeError("base model produced non-finite logits during SFT preflight")
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    args.output_dir.mkdir(parents=True, exist_ok=False)
     train_path = args.output_dir / "ptbr_v3_train.jsonl"
     valid_path = args.output_dir / "ptbr_v3_valid.jsonl"
     train_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows), encoding="utf-8")
