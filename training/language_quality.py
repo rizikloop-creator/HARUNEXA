@@ -10,11 +10,11 @@ _VOWELS = set("aeiou")
 _FUNCTION_WORDS = {
     "a", "à", "ao", "aos", "as", "às", "com", "como", "da", "das", "de",
     "do", "dos", "e", "é", "em", "entre", "era", "essa", "esse", "esta",
-    "este", "eu", "foi", "for", "há", "isso", "isto", "já", "lhe", "mais",
-    "mas", "me", "mesmo", "na", "nas", "não", "nem", "no", "nos", "o",
+    "este", "eu", "foi", "for", "ha", "isso", "isto", "ja", "lhe", "mais",
+    "mas", "me", "mesmo", "na", "nas", "nao", "nem", "no", "nos", "o",
     "os", "ou", "para", "pela", "pelas", "pelo", "pelos", "por", "que",
     "se", "sem", "ser", "seu", "sua", "suas", "seus", "também", "te",
-    "tem", "um", "uma", "umas", "uns", "você", "vocês",
+    "tem", "um", "uma", "umas", "uns", "voce", "voces",
 }
 
 
