@@ -1,0 +1,59 @@
+name: HARUNEXA Gutenberg candidate postprocessing
+
+on:
+  workflow_run:
+    workflows:
+      - "HARUNEXA approved Gutenberg pretraining — BPE 2048"
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: harunexa-gutenberg-postprocess-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  postprocess:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact source commit that produced the artifact
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download the experimental candidate artifact from the completed run
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-gutenberg-bpe2048-experimental-candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: artifacts
+
+      - name: Verify checkpoint and tokenizer hashes, analyze generations, create blind packet
+        run: |
+          python -m training.postprocess_candidate \
+            --artifact-dir artifacts \
+            --output-dir outputs/postprocessed \
+            --expected-tasks 30
+
+      - name: Upload blinded human review and diagnostics only
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-gutenberg-blind-human-review
+          path: |
+            outputs/postprocessed/blind-human-review.jsonl
+            outputs/postprocessed/language-diagnostics.json
+            outputs/postprocessed/postprocess-summary.json
+          if-no-files-found: error
+          retention-days: 14
