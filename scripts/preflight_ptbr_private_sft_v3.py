@@ -29,7 +29,11 @@ from training.checkpoint_compat import build_model_for_checkpoint
 from training.model import ModelConfig
 from training.tokenizer import load_tokenizer
 from training.data import EOS_ID
-from training.sft_data_quality import (\n    audit_response_families,\n    assert_no_response_family_leakage,\n    split_by_leakage_components,\n)\nfrom training.train_sft import (
+from training.sft_data_quality import (
+    audit_response_families,
+    assert_no_response_family_leakage,
+    split_by_leakage_components,
+)\nfrom training.train_sft import (
     IGNORE_INDEX,
     assert_disjoint_splits,
     collate_examples,
