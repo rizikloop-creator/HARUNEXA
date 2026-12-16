@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections import Counter
 
-_WORD_RE = re.compile(r"[^\\W\\d_]+(?:['’][^\\W\\d_]+)*", re.UNICODE)
+_WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
 _VOWELS = set("aeiou")
 _FUNCTION_WORDS = {
     "a", "à", "ao", "aos", "as", "às", "com", "como", "da", "das", "de",
