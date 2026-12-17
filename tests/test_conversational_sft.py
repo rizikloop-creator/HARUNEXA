@@ -82,6 +82,28 @@ class SFTDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "group leakage"):
             assert_disjoint_splits(train, valid)
 
+    def test_missing_family_metadata_blocks_before_loading_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkpoint_path = root / "base.pt"
+            checkpoint_path.write_bytes(b"placeholder; the integrity gate must stop before torch.load")
+            train_path = root / "train.jsonl"
+            valid_path = root / "valid.jsonl"
+            train_row = approved_row("train-1", user="Explique a formação dos ventos.")
+            train_row.pop("families")
+            valid_row = approved_row("valid-1", user="Como funciona o ciclo das rochas?")
+            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            arguments = [
+                "train_sft", "--checkpoint", str(checkpoint_path),
+                "--train", str(train_path), "--valid", str(valid_path),
+                "--output", str(root / "must-not-exist.pt"),
+            ]
+            with patch.object(sys, "argv", arguments), patch("training.train_sft.torch.load") as load_checkpoint:
+                with self.assertRaisesRegex(ValueError, "families object is required"):
+                    train_sft_main()
+                load_checkpoint.assert_not_called()
+
     def test_masks_prompt_and_keeps_assistant_targets(self):
         row = approved_row("one")
         example = prepare_example(row["messages"], tokenizer=None, block_size=220)
