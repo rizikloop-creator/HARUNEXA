@@ -26,6 +26,7 @@ from training.data import BYTE_OFFSET, EOS_ID
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
 from training.tokenizer import load_tokenizer
+from training.sft_integrity import validate_train_validation_splits
 
 IGNORE_INDEX = -100
 ALLOWED_LICENSES = {"CC0-1.0", "Public-Domain", "INTERNAL-PRIVATE-TRAINING"}
@@ -139,19 +140,9 @@ def load_sft_examples(path: Path) -> list[dict[str, Any]]:
     return examples
 
 
-def assert_disjoint_splits(train: list[dict[str, Any]], valid: list[dict[str, Any]]) -> None:
-    train_ids = {row["id"] for row in train}
-    valid_ids = {row["id"] for row in valid}
-    if train_ids & valid_ids:
-        raise ValueError("train/validation ID leakage detected")
-    train_groups = {row["group_id"] for row in train}
-    valid_groups = {row["group_id"] for row in valid}
-    if train_groups & valid_groups:
-        raise ValueError("conversation group leakage between train and validation")
-    train_text = {json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":")) for row in train}
-    valid_text = {json.dumps(row["messages"], ensure_ascii=False, sort_keys=True, separators=(",", ":")) for row in valid}
-    if train_text & valid_text:
-        raise ValueError("exact conversation leakage between train and validation")
+def assert_disjoint_splits(train: list[dict[str, Any]], valid: list[dict[str, Any]]) -> dict[str, Any]:
+    """Run the full fail-closed SFT integrity gate before reading model weights."""
+    return validate_train_validation_splits(train, valid)
 
 
 def encode_no_eos(text: str, tokenizer: Any) -> list[int]:
@@ -317,7 +308,9 @@ def main() -> None:
         parser.error(f"checkpoint not found: {args.checkpoint}")
 
     train_rows, valid_rows = load_sft_examples(args.train), load_sft_examples(args.valid)
-    assert_disjoint_splits(train_rows, valid_rows)
+    # This gate runs before torch.load: missing family metadata, duplicate/near-
+    # duplicate questions across splits, leakage or weak category diversity blocks SFT.
+    integrity_report = assert_disjoint_splits(train_rows, valid_rows)
     device_name = args.device
     if device_name == "auto":
         device_name = "cuda" if torch.cuda.is_available() else ("mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu")
@@ -407,6 +400,7 @@ def main() -> None:
                             "train_examples": len(train_rows), "validation_examples": len(valid_rows),
                             "train_responses": train_responses, "validation_responses": valid_responses,
                             "train_windows": len(train_examples), "validation_windows": len(valid_examples),
+                            "integrity_report": integrity_report,
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
