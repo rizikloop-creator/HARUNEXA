@@ -7,9 +7,11 @@ on:
     paths:
       - "scripts/audit_sft_corpus.py"
       - "scripts/audit_carolina_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
       - "training/evaluate_tasks.py"
       - "tests/test_audit_sft_corpus.py"
       - "tests/test_audit_carolina_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
       - "tests/test_evaluation_generation_diagnostics.py"
       - ".github/workflows/root-cause-audit.yml"
       - "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
@@ -19,9 +21,11 @@ on:
     paths:
       - "scripts/audit_sft_corpus.py"
       - "scripts/audit_carolina_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
       - "training/evaluate_tasks.py"
       - "tests/test_audit_sft_corpus.py"
       - "tests/test_audit_carolina_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
       - "tests/test_evaluation_generation_diagnostics.py"
       - ".github/workflows/root-cause-audit.yml"
       - "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
