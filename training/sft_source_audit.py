@@ -127,32 +127,33 @@ def audit_source_templates(
                     break
                 item["families"][dimension].add(value.strip())
 
-        first_question = next(
-            (message["content"] for message in messages if message["role"] == "user"),
-            "",
-        )
-        canonical_question = canonical_text(first_question)
-        signature = template_signature(first_question)
-        opening = " ".join(canonical_question.split()[:5])
-        item["first_questions"][canonical_question] += 1
-        item["prompt_templates"][signature] += 1
-        item["prompt_openings"][opening] += 1
-        item["question_items"].append({
-            "record_id": record_id,
-            "record_ids": [record_id],
-            "canonical": canonical_question,
-            "sha256": _hash(canonical_question),
-            "tokens": set(canonical_question.split()),
-        })
-
+        first_user_question = True
         for message in messages:
-            if message["role"] != "assistant":
-                continue
-            answer = canonical_text(message["content"])
-            if not answer:
-                raise ValueError(f"record {record_id}: assistant response normalizes to empty text")
-            item["answers"][answer] += 1
-            item["answer_openings"][" ".join(answer.split()[:8])] += 1
+            if message["role"] == "user":
+                question = message["content"]
+                canonical_question = canonical_text(question)
+                if not canonical_question:
+                    raise ValueError(f"record {record_id}: user question normalizes to empty text")
+                signature = template_signature(question)
+                opening = " ".join(canonical_question.split()[:5])
+                if first_user_question:
+                    item["first_questions"][canonical_question] += 1
+                    first_user_question = False
+                item["prompt_templates"][signature] += 1
+                item["prompt_openings"][opening] += 1
+                item["question_items"].append({
+                    "record_id": record_id,
+                    "record_ids": [record_id],
+                    "canonical": canonical_question,
+                    "sha256": _hash(canonical_question),
+                    "tokens": set(canonical_question.split()),
+                })
+            elif message["role"] == "assistant":
+                answer = canonical_text(message["content"])
+                if not answer:
+                    raise ValueError(f"record {record_id}: assistant response normalizes to empty text")
+                item["answers"][answer] += 1
+                item["answer_openings"][" ".join(answer.split()[:8])] += 1
 
     failures: list[dict[str, Any]] = []
     report: dict[str, Any] = {}
@@ -202,8 +203,9 @@ def audit_source_templates(
         for question, count in question_counts.items():
             question_family_counts[find_question(question)] += count
         unique_question_families = len(question_family_counts)
+        question_occurrences = sum(question_counts.values())
         max_question_family_share = (
-            max(question_family_counts.values(), default=0) / max(1, record_count)
+            max(question_family_counts.values(), default=0) / max(1, question_occurrences)
         )
         max_prompt_opening_count = max(prompt_openings.values(), default=0)
         max_template_count = max(templates.values(), default=0)
@@ -217,12 +219,14 @@ def audit_source_templates(
             "records": record_count,
             "first_question_occurrences": sum(item["first_questions"].values()),
             "unique_first_questions": len(item["first_questions"]),
+            "user_question_occurrences": question_occurrences,
+            "unique_user_questions": len(question_counts),
             "unique_prompt_templates": len(templates),
             "unique_question_families": unique_question_families,
             "max_question_family_share": round(max_question_family_share, 4),
-            "max_prompt_template_share": round(max_template_count / max(1, record_count), 4),
+            "max_prompt_template_share": round(max_template_count / max(1, question_occurrences), 4),
             "max_five_word_prompt_opening_share": round(
-                max_prompt_opening_count / max(1, record_count), 4
+                max_prompt_opening_count / max(1, question_occurrences), 4
             ),
             "near_duplicate_first_question_pairs": len(near_prompt_pairs),
             "near_duplicate_first_question_pair_hashes": [
@@ -278,9 +282,9 @@ def audit_source_templates(
                 metrics["max_question_family_share"],
                 max_question_family_share_limit,
             )
-        if max_template_count / max(1, record_count) > max_template_share:
+        if max_template_count / max(1, question_occurrences) > max_template_share:
             fail("prompt_template_concentration", metrics["max_prompt_template_share"], max_template_share)
-        if max_prompt_opening_count / max(1, record_count) > max_template_share:
+        if max_prompt_opening_count / max(1, question_occurrences) > max_template_share:
             fail(
                 "prompt_opening_concentration",
                 metrics["max_five_word_prompt_opening_share"],
