@@ -106,3 +106,50 @@ Esta seção registra somente o que foi conferido no código da branch main, nã
 6. **Formato de conversa:** o serviço usa template de papéis e prompt de sistema definido em `training/chat_format.py`; o pré-treinamento causal usa fluxos de texto. É necessário auditar se as tarefas/diálogos aprovados de SFT fornecem cobertura e volume suficientes para ensinar esse formato, preservando a separação por famílias e os direitos.
 
 **Conclusão:** nenhuma dessas inspeções isoladas explica por completo as saídas ilegíveis do candidato. Não começar outro treino até executar o protocolo completo, terminar o rastreamento de decodificação e validar os artefatos reais de dados/tokenizer/checkpoint. A PR #33 corrige somente a validação de dimensão RoPE; não aprova o modelo nem resolve a qualidade conversacional.
+
+
+## Resultados executados — 17/12/2026
+
+Esta seção registra os artefatos e execuções efetivamente inspecionados. Ela não altera o estado de aprovação do modelo.
+
+### Artefato Gutenberg BPE-2048/15k
+
+O artifact Actions `16962276592` (run `49712772585`) foi baixado e sua integridade foi verificada:
+
+- ZIP SHA-256: `5788893860e01e3eaaa6ab9208f3e2073c5642964c9c93ae64cdea1c1a92fd3b`.
+- Checkpoint SHA-256: `165829c625946c446e42ad46f2fa9fa5c75ba7d8e49d3aea772dc2e88c802bae`.
+- Tokenizer externo SHA-256: `42cb1a8afbda12079d2006d6d0969b96a1e6a657d87cb404ae81d991728ac5d5`.
+- Checkpoint: 15.000 passos; configuração vocab 2048, contexto 220, 4 camadas, 4 cabeças, largura 128; arquitetura declarada `rope-rmsnorm-v2`; tokenizer `fast-byte-bpe` com vocabulário 2048.
+- Tensores do checkpoint são finitos e as formas das matrizes principais correspondem à configuração. O checkpoint incorpora o metadata JSON do tokenizer; a exportação externa possui hash próprio e deve continuar pareada ao mesmo artefato.
+- Manifesto da preparação: 12 obras verificadas no registro de direitos, 10 treino / 1 validação / 1 teste; 1.969 / 162 / 159 janelas, respectivamente. Todas as obras registraram preservação da sequência de palavras. Isso é a aprovação documental do lote específico no projeto, não uma liberação geral de outras fontes.
+
+### Resultado de geração
+
+O relatório do mesmo candidato contém 30 tarefas, todas sem nota humana (`manual_score=null`). As amostras inspecionadas não respondem aos pedidos: geram fragmentos literários, repetições e nomes/personagens; portanto, o candidato falha em qualidade conversacional. Métricas de linguagem foram: 1,9634209601 bits/byte na validação e 2,0487421807 bits/byte no teste. Esses valores não anulam a falha no benchmark.
+
+### Rastreamento UTF-8
+
+- `training/data.py::decode_tokens` usava `errors="replace"`.
+- Call sites encontrados: diagnóstico de amostras em `training/train.py` e avaliação offline em `training/evaluate_tasks.py`, no caminho de tokenizer byte legado.
+- `training/serve.py` já possui decodificação estrita para saída do servidor.
+- PR #34 altera o helper legado para UTF-8 estrito e faz o avaliador registrar `invalid_utf8`, offset, motivo e bytes em hexadecimal, sem gerar texto substituto. A PR precisa passar CI antes de ser integrada.
+
+### Arquitetura e treinamento
+
+- Os testes existentes no repositório cobrem causalidade (tokens futuros não alteram logits anteriores), RoPE, RMSNorm, comparação de logits/geração com KV-cache e rollover do contexto.
+- PR #33 acrescenta rejeição antecipada de dimensão ímpar por cabeça para RoPE; CI passou, mas a PR permanece separada e não integrada.
+- PR #30 passou nos testes CPU de retomada, acumulação e salvamento. O caminho AMP/CUDA ainda não foi executado. A execução Gutenberg deste candidato ocorreu em CPU com configuração de pré-treino documentada; não se deve inferir que AMP foi validado.
+
+### SFT v3 anterior
+
+A execução privada da PR #18 (run `49681087145`) terminou com sucesso técnico: 1.200 conversas, 960 treino / 240 validação e cobertura sem perdas das 3.600 respostas do assistente; o SFT de 600 passos foi executado em uma cópia do checkpoint-base. O relatório permaneceu `EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION`, sem revisão humana independente item a item, sem notas humanas, sem exportação de pesos e sem deploy. As saídas base/SFT inspecionadas continuaram fracas; não há aprovação para repetir esse lote ou promover esse SFT.
+
+### Decisão atual
+
+- Auditoria de hashes/configuração do artefato BPE-2048: **concluída**.
+- Registro de direitos e isolamento por obra para o lote Gutenberg desta execução: **conferidos**.
+- Arquitetura causal/RoPE/RMSNorm/KV-cache: **testes automatizados aprovados**, com correção preventiva de dimensão par aguardando integração.
+- UTF-8 no caminho legado offline: **correção preparada na PR #34; aguarda CI**.
+- Qualidade conversacional: **reprovada** para o candidato BPE-2048/15k e para o SFT v3 avaliado.
+- Comparação cega HARUNEXA × Qwen3 no mesmo dispositivo/parâmetros: **não executada**; o modelo PocketPal do iPhone não está acessível como endpoint de teste nesta execução.
+- Novo treinamento e promoção: **bloqueados**. O candidato existente falhou; uma nova rodada sem um conjunto conversacional independente, revisado e autorizado repetiria o problema. Manter o serviço público desativado e os artefatos originais intactos.
