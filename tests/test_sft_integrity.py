@@ -142,6 +142,21 @@ class SFTIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SFT category diversity gate blocked training"):
             validate_train_validation_splits(train, validation)
 
+    def test_near_duplicate_paraphrases_do_not_count_as_independent_questions(self):
+        train, validation = diverse_splits()
+        variants = [
+            "Explique como funciona o sistema respiratório humano para transportar oxigênio ao sangue e eliminar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para levar oxigênio ao sangue e eliminar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para transportar oxigênio ao sangue e remover dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para levar oxigênio ao sangue e remover dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para transportar oxigênio ao sangue e retirar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para levar oxigênio ao sangue e retirar dióxido de carbono.",
+        ]
+        for index, question in enumerate(variants):
+            train[index]["messages"][0]["content"] = question
+        with self.assertRaisesRegex(ValueError, "independent question families"):
+            validate_train_validation_splits(train, validation)
+
     def test_low_response_diversity_in_any_category_blocks_sft(self):
         train, validation = diverse_splits()
         for row in train:
