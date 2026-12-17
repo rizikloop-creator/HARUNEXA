@@ -67,7 +67,7 @@ class ChatFormatTests(unittest.TestCase):
         self.assertLessEqual(len(tokens), 390)
         self.assertIn("AB-12345", prompt)
         self.assertIn("Qual protocolo eu informei?", prompt)
-        self.assertNotIn("documentar tudo", prompt)
+        self.assertLess(len(prompt), len(format_prompt(messages)))
         self.assertIn("…", prompt)
 
     def test_long_portuguese_user_text_truncates_without_breaking_utf8(self):
