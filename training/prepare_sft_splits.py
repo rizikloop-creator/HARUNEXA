@@ -266,6 +266,33 @@ def _cross_split_family_check(
                     )
 
 
+def _cross_split_question_check(
+    rows_by_split: dict[str, list[dict[str, Any]]]
+) -> None:
+    """Independently verify no exact or near-question variant crosses any split."""
+    split_names = list(rows_by_split)
+    question_sets = {
+        split: _unique_questions(_questions(rows, split))
+        for split, rows in rows_by_split.items()
+    }
+    for index, left in enumerate(split_names):
+        for right in split_names[index + 1:]:
+            left_map = {item["canonical"]: item for item in question_sets[left]}
+            right_map = {item["canonical"]: item for item in question_sets[right]}
+            exact = set(left_map) & set(right_map)
+            if exact:
+                raise ValueError(
+                    f"exact normalized question leakage between {left} and {right}: "
+                    f"{len(exact)} question families"
+                )
+            near = _near_duplicate_pairs(question_sets[left], question_sets[right])
+            if near:
+                raise ValueError(
+                    f"near-duplicate question leakage between {left} and {right}: "
+                    f"{len(near)} pairs"
+                )
+
+
 def prepare_sft_splits(
     input_path: Path,
     output_dir: Path,
@@ -290,6 +317,7 @@ def prepare_sft_splits(
         raise ValueError(f"family-level assignment produced empty splits: {empty_splits}")
 
     _cross_split_family_check(rows_by_split)
+    _cross_split_question_check(rows_by_split)
     # The same pairwise exact/near question checks used by the trainer are applied
     # before writing any data. The training and validation checks also enforce
     # category-level minima and concentration limits.
