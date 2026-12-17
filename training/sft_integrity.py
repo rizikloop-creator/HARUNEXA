@@ -290,8 +290,9 @@ def validate_train_validation_splits(
             group_id = row["group_id"].strip()
             if record_id in ids:
                 raise ValueError(f"{split}: duplicate id {record_id}")
-            if group_id in groups:
-                raise ValueError(f"{split}: duplicate group_id {group_id}")
+            # group_id is intentionally allowed to repeat within a split: it
+            # identifies related records that must remain together. Only
+            # cross-split group overlap is leakage.
             ids.add(record_id)
             groups.add(group_id)
             source_ids.add(row["source_id"].strip())
