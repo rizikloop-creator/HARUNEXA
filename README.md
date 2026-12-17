@@ -1,6 +1,6 @@
 # HARUNEXA
 
-**Modelo operacional atual:** Qwen3-0.6B hospedado no Render e conectado ao chat principal da HARUNEXA; a primeira implantação usa GGUF Q2_K, contexto configurado de 1.024 tokens e permanece experimental até passar pelo benchmark de qualidade. A interface preserva histórico e memória explícita no navegador. A HARUNEXA permanece em laboratório até passar por avaliação independente. Consulte o [plano gradual de evolução](docs/GRADUAL_CAPABILITY_ROADMAP_2026-12-17.md) e a [documentação do servidor Qwen3](qwen3_server/README.md).
+**Modelo operacional atual:** Qwen3-0.6B em servidor próprio no Render, variante GGUF Q4_K_M, contexto configurado de 1.024 tokens, CPU gratuita compartilhada. O chat principal do site chama esse serviço. O teste real confirmou geração de texto visível, mas a avaliação de qualidade permanece experimental: o modelo respondeu incorretamente à conta 12 + 13 no teste bruto. A página usa uma calculadora determinística separada apenas para expressões aritméticas simples e explícitas; isso não significa que o Qwen3 tenha aprendido matemática. Histórico, sessões e memória explícita continuam no armazenamento local do navegador. A HARUNEXA permanece em laboratório até passar por avaliação independente. Consulte o [plano gradual de evolução](docs/GRADUAL_CAPABILITY_ROADMAP_2026-12-17.md) e a [documentação do servidor Qwen3](qwen3_server/README.md).
 
 ## Plano mestre de engenharia
 
