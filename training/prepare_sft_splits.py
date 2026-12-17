@@ -328,6 +328,23 @@ def prepare_sft_splits(
     if empty_splits:
         raise ValueError(f"family-level assignment produced empty splits: {empty_splits}")
 
+    source_categories = {
+        row["category"].strip()
+        for row in rows
+        if isinstance(row.get("category"), str) and row["category"].strip()
+    }
+    for split, split_rows in rows_by_split.items():
+        split_categories = {
+            row["category"].strip()
+            for row in split_rows
+            if isinstance(row.get("category"), str) and row["category"].strip()
+        }
+        missing_categories = sorted(source_categories - split_categories)
+        if missing_categories:
+            raise ValueError(
+                f"{split} split is missing source categories: {missing_categories}"
+            )
+
     _cross_split_family_check(rows_by_split)
     _cross_split_question_check(rows_by_split)
     # The same pairwise exact/near question checks used by the trainer are applied
