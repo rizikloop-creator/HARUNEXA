@@ -12,6 +12,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from typing import Any
 
+from training.sft_integrity import _near_duplicate_pairs
+
 FAMILY_DIMENSIONS = ("origin", "authorship", "task", "structure")
 
 
@@ -87,6 +89,7 @@ def audit_source_templates(
             "first_questions": Counter(),
             "prompt_templates": Counter(),
             "prompt_openings": Counter(),
+            "question_items": [],
             "answers": Counter(),
             "answer_openings": Counter(),
             "families": {dimension: set() for dimension in FAMILY_DIMENSIONS},
@@ -132,6 +135,13 @@ def audit_source_templates(
         item["first_questions"][canonical_question] += 1
         item["prompt_templates"][signature] += 1
         item["prompt_openings"][opening] += 1
+        item["question_items"].append({
+            "record_id": record_id,
+            "record_ids": [record_id],
+            "canonical": canonical_question,
+            "sha256": _hash(canonical_question),
+            "tokens": set(canonical_question.split()),
+        })
 
         for message in messages:
             if message["role"] != "assistant":
@@ -149,6 +159,11 @@ def audit_source_templates(
         answers: Counter[str] = item["answers"]
         templates: Counter[str] = item["prompt_templates"]
         openings: Counter[str] = item["answer_openings"]
+        prompt_openings: Counter[str] = item["prompt_openings"]
+        near_prompt_pairs = _near_duplicate_pairs(
+            item["question_items"], item["question_items"]
+        )
+        max_prompt_opening_count = max(prompt_openings.values(), default=0)
         max_template_count = max(templates.values(), default=0)
         max_answer_count = max(answers.values(), default=0)
         max_answer_opening_count = max(openings.values(), default=0)
@@ -162,6 +177,19 @@ def audit_source_templates(
             "unique_first_questions": len(item["first_questions"]),
             "unique_prompt_templates": len(templates),
             "max_prompt_template_share": round(max_template_count / max(1, record_count), 4),
+            "max_five_word_prompt_opening_share": round(
+                max_prompt_opening_count / max(1, record_count), 4
+            ),
+            "near_duplicate_first_question_pairs": len(near_prompt_pairs),
+            "near_duplicate_first_question_pair_hashes": [
+                {
+                    "left_question_sha256": pair["left_question_sha256"],
+                    "right_question_sha256": pair["right_question_sha256"],
+                    "left_record_ids": pair["left_record_ids"],
+                    "right_record_ids": pair["right_record_ids"],
+                }
+                for pair in near_prompt_pairs[:30]
+            ],
             "assistant_responses": sum(answers.values()),
             "unique_assistant_answers": len(answers),
             "max_exact_answer_share": round(max_answer_count / max(1, sum(answers.values())), 4),
@@ -196,6 +224,12 @@ def audit_source_templates(
             fail("too_few_unique_assistant_answers", metrics["unique_assistant_answers"], min_unique_answers)
         if metrics["max_prompt_template_share"] > max_template_share:
             fail("prompt_template_concentration", metrics["max_prompt_template_share"], max_template_share)
+        if metrics["max_five_word_prompt_opening_share"] > max_template_share:
+            fail(
+                "prompt_opening_concentration",
+                metrics["max_five_word_prompt_opening_share"],
+                max_template_share,
+            )
         if metrics["max_exact_answer_share"] > max_exact_answer_share:
             fail("exact_answer_concentration", metrics["max_exact_answer_share"], max_exact_answer_share)
         if metrics["max_eight_word_answer_opening_share"] > max_answer_opening_share:
