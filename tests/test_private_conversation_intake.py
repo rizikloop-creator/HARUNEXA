@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from scripts.audit_private_conversation_intake import validate_record
+from scripts.audit_private_conversation_intake import audit_private_corpus, validate_record
 from training.prepare_sft_splits import build_leakage_components
 
 
@@ -79,6 +81,15 @@ class PrivateConversationIntakeTests(unittest.TestCase):
         row["commercial_use_permission"] = "yes"
         with self.assertRaisesRegex(ValueError, "commercial use"):
             validate_record(row)
+
+    def test_intake_auditor_never_authorizes_sft(self):
+        row = make_row(6)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "private-candidate.jsonl"
+            path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            report = audit_private_corpus(path)
+        self.assertFalse(report["sft_authorized"])
+        self.assertEqual(report["split_status"], "BLOCKED_TOO_FEW_INDEPENDENT_COMPONENTS")
 
 
 if __name__ == "__main__":
