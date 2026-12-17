@@ -70,17 +70,17 @@ class LocalModelComparisonTests(unittest.TestCase):
                 "reasoning_content": "Internal reasoning that is not a final answer.",
             }}]
         }
-        with self.assertRaisesRegex(RuntimeError, "empty public assistant content"):
+        with self.assertRaisesRegex(RuntimeError, "empty after removing think tags"):
             extract_qwen_content(result)
 
     def test_whitespace_only_qwen_content_fails(self):
         result = {"choices": [{"message": {"content": "   "}}]}
-        with self.assertRaisesRegex(RuntimeError, "empty public assistant content"):
+        with self.assertRaisesRegex(RuntimeError, "empty after removing think tags"):
             extract_qwen_content(result)
 
     def test_qwen_final_content_strips_empty_think_wrapper(self):
         result = {"choices": [{"finish_reason": "stop", "message": {
-            "content": "<think>\\n\\n</think>\\n\\nResposta final em português."
+            "content": "<think>\n\n</think>\n\nResposta final em português."
         }}]}
         self.assertEqual(extract_qwen_content(result), "Resposta final em português.")
 
