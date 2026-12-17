@@ -54,6 +54,7 @@ class SFTSourceAuditTests(unittest.TestCase):
         report = audit_source_templates(
             rows,
             min_unique_prompt_templates=6,
+            min_unique_question_families=6,
             min_unique_answers=6,
             min_families_per_dimension=3,
             max_template_share=0.25,
