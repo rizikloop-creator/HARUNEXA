@@ -98,12 +98,12 @@ def encode_bounded_prompt(
     *,
     byte_level: bool = False,
 ) -> list[int]:
-    """Encode a chat prompt, dropping oldest complete turns before truncating text.
+    """Fit a conversation without discarding useful context prematurely.
 
-    The newest user request is always prioritized. Recent prior turns are retained
-    when they fit; older turns are removed as complete user/assistant pairs.
-    Truncation operates on Unicode character boundaries, so UTF-8 text is never
-    sliced in the middle of a multibyte character.
+    Old exchanges are shortened first, then removed as complete user/assistant
+    pairs only when necessary. The current user request is kept whole whenever
+    possible; if the total prompt still cannot fit, the system text is shortened
+    explicitly before the current request itself is truncated.
     """
     if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens < 1:
         raise ValueError("max_tokens must be a positive integer")
@@ -117,88 +117,112 @@ def encode_bounded_prompt(
         history_items: list[dict[str, str]],
         user_item: dict[str, str] | None,
         was_omitted: bool,
+        selected_system: str = system_text,
     ) -> str:
         visible = list(history_items)
         if user_item is not None:
             visible.append(user_item)
         return _render_prompt(
-            system_text,
+            selected_system,
             visible,
             explicit_system=explicit_system,
             omitted_history=was_omitted,
         )
 
-    # Retain the latest prior exchange whenever possible. Older exchanges are
-    # removed first; never preserve only the beginning of a long conversation.
-    while len(history) > 2:
-        candidate = render(history, current_user, omitted)
-        if len(encode(candidate)) <= max_tokens:
-            return encode(candidate)
-        history = history[2:]
-        omitted = True
-
-    candidate = render(history, current_user, omitted)
-    encoded = encode(candidate)
-    if len(encoded) <= max_tokens:
-        return encoded
-
     if current_user is None:
-        return encoded[-max_tokens:]
+        encoded = encode(render(history, None, omitted))
+        return encoded if len(encoded) <= max_tokens else encoded[-max_tokens:]
 
-    content = current_user["content"]
+    def shrink_history(items: list[dict[str, str]], char_limit: int) -> list[dict[str, str]]:
+        shortened = []
+        for item in items:
+            text = item["content"]
+            if len(text) > char_limit:
+                prefix = text[:char_limit].rstrip()
+                text = (prefix + TRUNCATED_MESSAGE_MARKER) if prefix else "[trecho anterior omitido]"
+            shortened.append({"role": item["role"], "content": text})
+        return shortened
 
-    def fits_user(candidate_content: str, was_omitted: bool, keep_history: bool) -> bool:
-        candidate_user = {"role": "user", "content": candidate_content}
-        visible_history = history if keep_history else []
-        return len(encode(render(visible_history, candidate_user, was_omitted))) <= max_tokens
+    # Preserve every available exchange while possible, shortening only old
+    # message text. This retains facts from older turns that may answer the
+    # current question instead of dropping them merely because the prompt is long.
+    while history:
+        full = encode(render(history, current_user, omitted))
+        if len(full) <= max_tokens:
+            return full
 
-    # First try to keep the latest previous exchange while shortening only the
-    # newest user message. If that is impossible, retry with the history omitted.
-    def fit_latest_user(keep_history: bool) -> list[int] | None:
-        marker = TRUNCATED_MESSAGE_MARKER
-        history_omitted = omitted or (not keep_history and bool(history))
-        if not fits_user(marker.lstrip(), history_omitted, keep_history):
-            marker = ""
-        low, high = 0, len(content)
-        while low < high:
-            middle = (low + high + 1) // 2
-            candidate_content = content[:middle].rstrip() + marker
-            if fits_user(candidate_content, history_omitted, keep_history):
-                low = middle
+        largest_message = max((len(item["content"]) for item in history), default=0)
+        low, high = 1, largest_message
+        best_tokens: list[int] | None = None
+        while low <= high:
+            middle = (low + high) // 2
+            candidate_history = shrink_history(history, middle)
+            candidate = encode(render(candidate_history, current_user, omitted))
+            if len(candidate) <= max_tokens:
+                best_tokens = candidate
+                low = middle + 1
             else:
                 high = middle - 1
-        fitted_content = content[:low].rstrip() + marker
-        while low > 0 and not fits_user(fitted_content, history_omitted, keep_history):
-            low -= 1
-            fitted_content = content[:low].rstrip() + marker
-        if fits_user(fitted_content, history_omitted, keep_history):
-            return encode(render(
-                history if keep_history else [],
-                {"role": "user", "content": fitted_content},
-                history_omitted,
-            ))
-        return None
+        if best_tokens is not None:
+            return best_tokens
 
-    with_history = fit_latest_user(keep_history=True)
-    if with_history is not None:
-        return with_history
-    without_history = fit_latest_user(keep_history=False)
-    if without_history is not None:
-        return without_history
+        if len(history) >= 2:
+            history = history[2:]
+            omitted = True
+        else:
+            history = []
+            omitted = True
 
-    # Compatibility for tiny smoke-test checkpoints that cannot fit the system
-    # prompt and role markers. Such checkpoints remain ineligible for release.
-    low, high = 0, len(content)
+    # Keep the current question whole whenever possible. Shorten system text
+    # only as much as needed to make room, and mark that reduction explicitly.
+    full_prompt = encode(render([], current_user, omitted))
+    if len(full_prompt) <= max_tokens:
+        return full_prompt
+
+    def system_variant(char_limit: int) -> str:
+        if char_limit >= len(system_text):
+            return system_text
+        if char_limit <= 0:
+            return "HARUNEXA"
+        prefix = system_text[:char_limit].rstrip()
+        return prefix + " …[instruções reduzidas]"
+
+    low, high = 0, len(system_text)
+    best_tokens: list[int] | None = None
+    while low <= high:
+        middle = (low + high) // 2
+        candidate = encode(render([], current_user, omitted, system_variant(middle)))
+        if len(candidate) <= max_tokens:
+            best_tokens = candidate
+            low = middle + 1
+        else:
+            high = middle - 1
+    if best_tokens is not None:
+        return best_tokens
+
+    # Tiny experimental windows may not fit the whole user message even after
+    # system reduction. Preserve the role envelope and end-of-prompt marker,
+    # truncating only at Unicode character boundaries.
+    min_system = system_text[:min(16, len(system_text))].rstrip()
+    user_text = current_user["content"]
+    marker = TRUNCATED_MESSAGE_MARKER
+
+    def candidate_prompt(prefix: str, with_marker: bool) -> str:
+        text = prefix.rstrip() + (marker if with_marker else "")
+        return render([], {"role": "user", "content": text}, omitted, min_system)
+
+    with_marker = len(encode(candidate_prompt("", True))) <= max_tokens
+    low, high = 0, len(user_text)
     while low < high:
         middle = (low + high + 1) // 2
-        if len(encode(content[:middle])) <= max_tokens:
+        if len(encode(candidate_prompt(user_text[:middle], with_marker))) <= max_tokens:
             low = middle
         else:
             high = middle - 1
-    fallback = encode(content[:low])
-    while len(fallback) > max_tokens and low > 0:
-        low -= 1
-        fallback = encode(content[:low])
-    if len(fallback) > max_tokens:
-        raise ValueError("could not fit the latest user message into the context window")
-    return fallback
+    fitted = encode(candidate_prompt(user_text[:low], with_marker))
+    if fitted and len(fitted) <= max_tokens:
+        return fitted
+
+    # Last-resort compatibility for diagnostic checkpoints too small for the
+    # ordinary chat envelope. These checkpoints are not eligible for release.
+    return encode(user_text[:max_tokens])[:max_tokens]
