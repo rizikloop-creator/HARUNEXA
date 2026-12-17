@@ -87,3 +87,32 @@ test("multi-turn cognition forwards explicit memory, active plan and approved ev
     globalThis.fetch = previousFetch;
   }
 });
+
+test("simple arithmetic is resolved by the deterministic calculator without calling Qwen3", async () => {
+  let generatorCalled = false;
+  const history = [{ role: "user", content: "Quanto é 12 + 13? Responda apenas com o número." }];
+  const result = await respondWithCognition(
+    history, null, null, {}, null,
+    async () => { generatorCalled = true; return "15"; },
+  );
+  assert.equal(result.answer, "25");
+  assert.equal(result.toolUsed, "calculator");
+  assert.equal(result.modelMessages, 0);
+  assert.equal(generatorCalled, false);
+});
+
+test("broader arithmetic explanations remain with Qwen3", async () => {
+  let generatorCalled = false;
+  const history = [{ role: "user", content: "Explique como calcular 12 + 13." }];
+  const result = await respondWithCognition(
+    history, null, null, {}, null,
+    async messages => {
+      generatorCalled = true;
+      assert.equal(messages.at(-1).content, history[0].content);
+      return "Some 12 com 13: o resultado é 25.";
+    },
+  );
+  assert.equal(generatorCalled, true);
+  assert.equal(result.answer, "Some 12 com 13: o resultado é 25.");
+  assert.equal(result.toolUsed, "qwen3");
+});
