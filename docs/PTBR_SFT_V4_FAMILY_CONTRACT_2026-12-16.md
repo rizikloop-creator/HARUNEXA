@@ -63,6 +63,14 @@ python -m training.validate_sft_families \
 
 O validador gera hashes SHA-256, contagens por família, duplicação Q/A e estatísticas de comprimento. Qualquer vazamento, duplicata em excesso ou metadado ausente interrompe o processo.
 
+## Registro formal das fontes candidatas
+
+O inventário versionado está em `data/rights_reviews/v4_candidate_sources.json`. Todas as fontes começam com `training_eligible=false` e `commercial_training_eligible=false`; o inventário não alimenta o loader de treino.
+
+O Project Gutenberg avisa que o status de domínio público nos EUA não garante o status fora dos EUA e pede que não se faça download automatizado em massa pelo site principal; para lotes, deve-se usar um mirror oficial e seguir as regras do projeto. Portanto, para cada obra candidata, registrar URL de catálogo, mirror utilizado, edição, credits, arquivo exato, SHA-256 e atribuição. Baixar somente texto simples; excluir imagens e elementos editoriais sem direitos identificados.
+
+O OPUS declara CC-BY 4.0 para CAPES v1, mas também informa que não detém os direitos dos textos subjacentes. O pacote permanece bloqueado até verificar o escopo dessa licença, os direitos das fontes CAPES, PII, atribuição e o arquivo exato.
+
 ## Fontes para expansão do pré-treino — candidatas, ainda não liberadas
 
 O checkpoint Gutenberg de 15.000 passos usou 12 obras em português, com 10 no treino, 1 na validação e 1 no teste; a maior parte do material é de Machado de Assis. O modelo-base tem aproximadamente 1,31 milhão de parâmetros. É uma base pequena e estilisticamente estreita.
