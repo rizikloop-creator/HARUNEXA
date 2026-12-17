@@ -18,6 +18,7 @@ import time
 from datetime import date
 from pathlib import Path
 from typing import Any
+import unicodedata
 
 import torch
 import torch.nn.functional as F
@@ -247,90 +248,167 @@ def prepare_conversation_examples(
 
 
 
-def prepare_balanced_training_windows(
+MIN_UNIQUE_ASSISTANT_ANSWERS_PER_CATEGORY = 20
+MAX_DOMINANT_ANSWER_SHARE_PER_CATEGORY = 0.25
+MAX_DOMINANT_OPENING_SHARE_PER_CATEGORY = 0.25
+
+
+def normalize_answer_family(text: str) -> str:
+    value = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", text).casefold())
+    value = "".join(char for char in value if unicodedata.category(char) != "Mn")
+    return " ".join("".join(char if char.isalnum() else " " for char in value).split())
+
+
+def audit_response_diversity(
+    rows: list[dict[str, Any]],
+    *,
+    min_unique_answers_per_category: int = MIN_UNIQUE_ASSISTANT_ANSWERS_PER_CATEGORY,
+    max_dominant_answer_share: float = MAX_DOMINANT_ANSWER_SHARE_PER_CATEGORY,
+    max_dominant_opening_share: float = MAX_DOMINANT_OPENING_SHARE_PER_CATEGORY,
+) -> dict[str, Any]:
+    """Fail closed when any training category lacks useful answer diversity."""
+    if not rows:
+        raise ValueError("diversity audit requires non-empty training rows")
+    if min_unique_answers_per_category < 2:
+        raise ValueError("minimum unique answers per category must be at least 2")
+    if not 0.0 < max_dominant_answer_share <= 1.0:
+        raise ValueError("maximum dominant answer share must be in (0, 1]")
+    if not 0.0 < max_dominant_opening_share <= 1.0:
+        raise ValueError("maximum dominant opening share must be in (0, 1]")
+
+    answers_by_category: dict[str, Counter[str]] = defaultdict(Counter)
+    openings_by_category: dict[str, Counter[str]] = defaultdict(Counter)
+    response_counts: Counter[str] = Counter()
+    for row in rows:
+        category = row.get("category")
+        if not isinstance(category, str) or not category.strip():
+            category = "__uncategorized__"
+        for message in row.get("messages", []):
+            if message.get("role") != "assistant":
+                continue
+            normalized = normalize_answer_family(message.get("content", ""))
+            if not normalized:
+                raise ValueError(f"empty normalized assistant answer in category {category!r}")
+            opening = " ".join(normalized.split()[:8])
+            answers_by_category[category][normalized] += 1
+            openings_by_category[category][opening] += 1
+            response_counts[category] += 1
+
+    categories: dict[str, Any] = {}
+    blocked: list[dict[str, Any]] = []
+    for category in sorted(response_counts):
+        answer_counts = answers_by_category[category]
+        opening_counts = openings_by_category[category]
+        total = response_counts[category]
+        unique_count = len(answer_counts)
+        dominant_answer_count = max(answer_counts.values())
+        dominant_opening_count = max(opening_counts.values())
+        answer_share = dominant_answer_count / total
+        opening_share = dominant_opening_count / total
+        reasons = []
+        if unique_count < min_unique_answers_per_category:
+            reasons.append(f"unique_answers={unique_count} < minimum={min_unique_answers_per_category}")
+        if answer_share > max_dominant_answer_share:
+            reasons.append(f"dominant_exact_answer_share={answer_share:.3f} > maximum={max_dominant_answer_share:.3f}")
+        if opening_share > max_dominant_opening_share:
+            reasons.append(f"dominant_8_token_opening_share={opening_share:.3f} > maximum={max_dominant_opening_share:.3f}")
+        categories[category] = {
+            "assistant_responses": total,
+            "unique_normalized_answers": unique_count,
+            "dominant_exact_answer_count": dominant_answer_count,
+            "dominant_exact_answer_share": round(answer_share, 4),
+            "unique_8_token_openings": len(opening_counts),
+            "dominant_8_token_opening_count": dominant_opening_count,
+            "dominant_8_token_opening_share": round(opening_share, 4),
+            "status": "passed" if not reasons else "blocked",
+            "reasons": reasons,
+        }
+        if reasons:
+            blocked.append({"category": category, "reasons": reasons})
+    return {
+        "status": "passed" if not blocked else "blocked",
+        "training_allowed": not blocked,
+        "minimum_unique_answers_per_category": min_unique_answers_per_category,
+        "maximum_dominant_exact_answer_share": max_dominant_answer_share,
+        "maximum_dominant_8_token_opening_share": max_dominant_opening_share,
+        "total_assistant_responses": sum(response_counts.values()),
+        "category_count": len(categories),
+        "categories": categories,
+        "blocked_categories": blocked,
+        "policy": "No response is discarded; every category must meet diversity thresholds before SFT.",
+    }
+
+
+def prepare_training_windows(
     rows: list[dict[str, Any]],
     tokenizer: Any,
     block_size: int,
-    *,
-    max_identical_answer_per_category: int = 5,
-    seed: int = 42,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Down-weight exact repeated labels per category without modifying source data.
+) -> tuple[list[dict[str, Any]], dict[str, list[list[dict[str, Any]]]], dict[str, Any]]:
+    """Prepare all assistant targets losslessly and retain every training window."""
+    diversity = audit_response_diversity(rows)
+    if diversity["status"] != "passed":
+        failed = ", ".join(
+            f"{item['category']} ({'; '.join(item['reasons'])})"
+            for item in diversity["blocked_categories"]
+        )
+        raise ValueError(f"SFT diversity gate blocked training: {failed}")
 
-    Whole response windows are kept or dropped together, so long answers remain
-    lossless. Selection is deterministic and category-local. Validation is not
-    passed through this function and is never down-sampled.
-    """
-    if max_identical_answer_per_category < 1:
-        raise ValueError("max_identical_answer_per_category must be positive")
-
-    units: dict[tuple[str, str], list[tuple[str, list[dict[str, Any]]]]] = defaultdict(list)
-    category_before: Counter[str] = Counter()
-    response_occurrences = 0
-    windows_before = 0
-
+    all_windows: list[dict[str, Any]] = []
+    response_groups: dict[str, list[list[dict[str, Any]]]] = defaultdict(list)
+    category_response_counts: Counter[str] = Counter()
+    category_window_counts: Counter[str] = Counter()
+    response_count = 0
     for row in rows:
         category = row.get("category")
-        identifier = row.get("id")
         if not isinstance(category, str) or not category.strip():
-            # Older approved fixtures may not carry a category; keep them
-            # compatible by balancing them in one explicit fallback bucket.
             category = "__uncategorized__"
-        if not isinstance(identifier, str) or not identifier:
-            raise ValueError("every training conversation needs an id")
-        windows = prepare_conversation_examples(row["messages"], tokenizer, block_size)
         grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
-        for window in windows:
-            grouped[int(window["response_index"])].append(window)
-        for response_index, response_windows in grouped.items():
+        for window in prepare_conversation_examples(row["messages"], tokenizer, block_size):
+            grouped[int(window["response_index"])].append({**window, "category": category})
+        for response_index in sorted(grouped):
+            response_windows = grouped[response_index]
             digest = response_windows[0].get("response_sha256")
-            if not isinstance(digest, str) or any(
-                item.get("response_sha256") != digest for item in response_windows
-            ):
+            if not isinstance(digest, str) or any(item.get("response_sha256") != digest for item in response_windows):
                 raise AssertionError("response windows have inconsistent answer hashes")
-            key = (category, digest)
-            units[key].append((identifier + ":" + str(response_index), response_windows))
-            category_before[category] += 1
-            response_occurrences += 1
-            windows_before += len(response_windows)
+            response_groups[category].append(response_windows)
+            all_windows.extend(response_windows)
+            category_response_counts[category] += 1
+            category_window_counts[category] += len(response_windows)
+            response_count += 1
 
-    selected: list[dict[str, Any]] = []
-    category_after: Counter[str] = Counter()
-    category_dropped: Counter[str] = Counter()
-    windows_after = 0
-    unique_answer_families = len(units)
-
-    for (category, digest), candidates in sorted(units.items()):
-        ranked = sorted(
-            candidates,
-            key=lambda item: hashlib.sha256(
-                f"{seed}:{category}:{digest}:{item[0]}".encode("utf-8")
-            ).hexdigest(),
-        )
-        kept = ranked[:max_identical_answer_per_category]
-        dropped = ranked[max_identical_answer_per_category:]
-        category_after[category] += len(kept)
-        category_dropped[category] += len(dropped)
-        for _, response_windows in kept:
-            selected.extend(response_windows)
-            windows_after += len(response_windows)
-
-    if not selected:
-        raise ValueError("answer-frequency balancing removed every training window")
-
+    if not all_windows:
+        raise ValueError("training preparation produced no windows")
     report = {
-        "max_identical_answer_per_category": max_identical_answer_per_category,
-        "train_response_occurrences_before_balance": response_occurrences,
-        "train_response_occurrences_after_balance": sum(category_after.values()),
-        "train_response_occurrences_dropped": sum(category_dropped.values()),
-        "unique_category_answer_families": unique_answer_families,
-        "train_windows_before_balance": windows_before,
-        "train_windows_after_balance": windows_after,
-        "category_response_counts_before": dict(sorted(category_before.items())),
-        "category_response_counts_after": dict(sorted(category_after.items())),
-        "category_response_counts_dropped": dict(sorted(category_dropped.items())),
+        "source_training_responses": response_count,
+        "retained_training_responses": response_count,
+        "discarded_training_responses": 0,
+        "source_training_windows": len(all_windows),
+        "retained_training_windows": len(all_windows),
+        "discarded_training_windows": 0,
+        "category_response_counts": dict(sorted(category_response_counts.items())),
+        "category_window_counts": dict(sorted(category_window_counts.items())),
+        "diversity_audit": diversity,
     }
-    return selected, report
+    return all_windows, dict(response_groups), report
+
+
+def sample_balanced_training_batch(
+    response_groups: dict[str, list[list[dict[str, Any]]]],
+    batch_size: int,
+    rng: random.Random,
+) -> list[dict[str, Any]]:
+    """Sample categories and complete assistant-response groups uniformly."""
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    categories = sorted(category for category, groups in response_groups.items() if groups)
+    if len(categories) < 2:
+        raise ValueError("balanced SFT needs at least two non-empty categories")
+    batch = []
+    for _ in range(batch_size):
+        category = rng.choice(categories)
+        response_windows = rng.choice(response_groups[category])
+        batch.append(rng.choice(response_windows))
+    return batch
 
 
 def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
@@ -393,15 +471,19 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--max-identical-answer-per-category", type=int, default=5)
+    parser.add_argument("--min-unique-answers-per-category", type=int, default=MIN_UNIQUE_ASSISTANT_ANSWERS_PER_CATEGORY)
+    parser.add_argument("--max-dominant-answer-share", type=float, default=MAX_DOMINANT_ANSWER_SHARE_PER_CATEGORY)
+    parser.add_argument("--max-dominant-opening-share", type=float, default=MAX_DOMINANT_OPENING_SHARE_PER_CATEGORY)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
     if args.output.resolve() == args.checkpoint.resolve():
         parser.error("output must be a separate path; the source checkpoint is immutable")
-    if args.max_identical_answer_per_category < 1:
-        parser.error("--max-identical-answer-per-category must be positive")
+    if args.min_unique_answers_per_category < 2:
+        parser.error("--min-unique-answers-per-category must be at least 2")
+    if not 0.0 < args.max_dominant_answer_share <= 1.0 or not 0.0 < args.max_dominant_opening_share <= 1.0:
+        parser.error("diversity share thresholds must be in (0, 1]")
     if min(args.steps, args.batch_size, args.eval_interval) < 1 or args.learning_rate <= 0:
         parser.error("steps, batch-size and eval-interval must be positive; learning-rate must be positive")
     if not args.checkpoint.is_file():
@@ -409,6 +491,18 @@ def main() -> None:
 
     train_rows, valid_rows = load_sft_examples(args.train), load_sft_examples(args.valid)
     assert_disjoint_splits(train_rows, valid_rows)
+    diversity_report = audit_response_diversity(
+        train_rows,
+        min_unique_answers_per_category=args.min_unique_answers_per_category,
+        max_dominant_answer_share=args.max_dominant_answer_share,
+        max_dominant_opening_share=args.max_dominant_opening_share,
+    )
+    if diversity_report["status"] != "passed":
+        categories = ", ".join(
+            f"{item['category']} ({'; '.join(item['reasons'])})"
+            for item in diversity_report["blocked_categories"]
+        )
+        parser.error(f"SFT diversity gate blocked training: {categories}")
     device_name = args.device
     if device_name == "auto":
         device_name = "cuda" if torch.cuda.is_available() else ("mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu")
@@ -432,16 +526,12 @@ def main() -> None:
     if tokenizer_vocab != config.vocab_size:
         parser.error("checkpoint tokenizer vocabulary does not match model config")
 
-    train_examples, balance_report = prepare_balanced_training_windows(
-        train_rows,
-        tokenizer,
-        config.block_size,
-        max_identical_answer_per_category=args.max_identical_answer_per_category,
-        seed=args.seed,
+    train_examples, response_groups, training_balance_report = prepare_training_windows(
+        train_rows, tokenizer, config.block_size
     )
+    training_balance_report["diversity_audit"] = diversity_report
     valid_examples = [window for row in valid_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
-    train_responses = balance_report["train_response_occurrences_after_balance"]
-    train_responses_before_balance = balance_report["train_response_occurrences_before_balance"]
+    train_responses = training_balance_report["source_training_responses"]
     valid_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in valid_rows)
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
@@ -463,7 +553,7 @@ def main() -> None:
     with metrics_path.open("w", encoding="utf-8") as metrics_file:
         for step in range(1, args.steps + 1):
             model.train()
-            x, y = collate_examples(random.choices(train_examples, k=args.batch_size), device)
+            x, y = collate_examples(sample_balanced_training_batch(response_groups, args.batch_size, random), device)
             logits, _, _ = forward_with_optional_cache(model, x)
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=IGNORE_INDEX)
             if not torch.isfinite(loss):
@@ -480,6 +570,7 @@ def main() -> None:
                     "validation_response_loss": validation_loss,
                     "validation_response_tokens": sum(sum(t != IGNORE_INDEX for t in row["target_ids"]) for row in valid_examples),
                     "train_responses": train_responses,
+                    "diversity_gate": diversity_report["status"],
                     "validation_responses": valid_responses,
                     "train_windows": len(train_examples),
                     "validation_windows": len(valid_examples),
@@ -503,15 +594,17 @@ def main() -> None:
                         "sft_data": {
                             "train_sha256": train_sha, "validation_sha256": valid_sha,
                             "train_examples": len(train_rows), "validation_examples": len(valid_rows),
-                            "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
+                            "train_responses": train_responses,
                             "validation_responses": valid_responses,
                             "train_windows": len(train_examples), "validation_windows": len(valid_examples),
-                            "answer_balance": balance_report,
+                            "training_balance": training_balance_report,
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
                             "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
-                            "max_identical_answer_per_category": args.max_identical_answer_per_category,
+                            "min_unique_answers_per_category": args.min_unique_answers_per_category,
+                            "max_dominant_answer_share": args.max_dominant_answer_share,
+                            "max_dominant_opening_share": args.max_dominant_opening_share,
                             "eval_interval": args.eval_interval, "seed": args.seed, "device": str(device),
                         },
                     })
@@ -522,10 +615,10 @@ def main() -> None:
         "event": "sft_finished", "output_checkpoint": str(args.output),
         "base_checkpoint_sha256": base_sha, "best_validation_response_loss": best_validation,
         "train_examples": len(train_rows), "validation_examples": len(valid_rows),
-        "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
+        "train_responses": train_responses,
         "validation_responses": valid_responses,
         "train_windows": len(train_examples), "validation_windows": len(valid_examples),
-        "answer_balance": balance_report,
+        "training_balance": training_balance_report,
         "original_checkpoint_unchanged": True,
         "note": "SFT loss is only an optimization metric; human conversation evaluation remains required.",
     }, ensure_ascii=False, indent=2), flush=True)
