@@ -5,6 +5,23 @@ TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
 
 @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is an optional dependency in lightweight CI")
 class CausalModelTests(unittest.TestCase):
+    def test_model_config_rejects_odd_rope_head_dimension(self):
+        from training.model import ModelConfig
+
+        with self.assertRaisesRegex(ValueError, "per-head dimension must be even"):
+            ModelConfig(block_size=16, n_layer=1, n_head=1, n_embd=9).validate()
+
+    def test_cached_forward_rejects_context_overflow(self):
+        import torch
+        from training.model import HarunexaGPT, ModelConfig
+
+        config = ModelConfig(block_size=16, n_layer=1, n_head=2, n_embd=32, dropout=0.0)
+        model = HarunexaGPT(config).eval()
+        with torch.no_grad():
+            _, _, cache = model(torch.randint(0, config.vocab_size, (1, 12)))
+            with self.assertRaisesRegex(ValueError, "exceeds configured block_size"):
+                model(torch.randint(0, config.vocab_size, (1, 5)), kv_caches=cache)
+
     def test_forward_and_loss(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
