@@ -69,7 +69,7 @@ class ChatFormatTests(unittest.TestCase):
         self.assertIn("AB-12345", prompt)
         self.assertIn("Qual protocolo eu informei?", prompt)
         self.assertNotIn("documentar tudo", prompt)
-        self.assertIn(OMITTED_HISTORY_MARKER, prompt)
+        self.assertIn(TRUNCATED_MESSAGE_MARKER, prompt)
 
     def test_long_portuguese_user_text_truncates_without_breaking_utf8(self):
         messages = [{"role": "user", "content": "Árvore de ação: " + "ação " * 200}]
