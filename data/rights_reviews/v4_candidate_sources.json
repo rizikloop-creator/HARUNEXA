@@ -1,0 +1,237 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-17",
+  "purpose": "Registrar candidatos de expansão para o corpus experimental pt-BR. Nenhuma entrada está autorizada para treinamento por este arquivo.",
+  "policy": {
+    "default_status": "candidate_pending_item_level_review",
+    "training_eligible_by_default": false,
+    "commercial_training_requires_verified_rights": true,
+    "require_exact_file_sha256": true,
+    "require_source_and_edition_provenance": true,
+    "exclude_images_and_unverified_editorial_material": true,
+    "exclude_personal_or_sensitive_data": true,
+    "preserve_attribution": true
+  },
+  "legal_basis": {
+    "jurisdiction": "Brazil",
+    "law": "Lei 9.610/1998",
+    "article_41": "Direitos patrimoniais do autor duram 70 anos contados de 1º de janeiro do ano subsequente ao falecimento.",
+    "status": "preliminary_candidate_screen_only",
+    "note": "O prazo aparentemente expirado do autor principal não libera automaticamente prefácios, traduções, notas, ilustrações, adaptações ou demais contribuições de terceiros. A análise jurídica/edition-level permanece obrigatória."
+  },
+  "sources": [
+    {
+      "source_id": "PG-69187-O-CORTICO",
+      "title": "O Cortiço",
+      "author": "Aluísio Azevedo",
+      "author_death_year": 1913,
+      "preliminary_brazil_pd_year": 1984,
+      "ebook_id": 69187,
+      "landing_page": "https://www.gutenberg.org/ebooks/69187",
+      "language": "pt",
+      "work_family_id": "ALUISIO-O-CORTICO",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens",
+        "capa",
+        "material editorial de terceiros sem direitos verificados"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-67724-O-GUARANY-V1",
+      "title": "O Guarany: romance brazileiro, volume 1",
+      "author": "José Martiniano de Alencar",
+      "author_death_year": 1877,
+      "preliminary_brazil_pd_year": 1948,
+      "ebook_id": 67724,
+      "landing_page": "https://www.gutenberg.org/ebooks/67724",
+      "language": "pt",
+      "work_family_id": "JOSE-ALENCAR-O-GUARANY",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens Hathi Trust",
+        "prefácios/notas de terceiros não verificados"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-67725-O-GUARANY-V2",
+      "title": "O Guarany: romance brazileiro, volume 2",
+      "author": "José Martiniano de Alencar",
+      "author_death_year": 1877,
+      "preliminary_brazil_pd_year": 1948,
+      "ebook_id": 67725,
+      "landing_page": "https://www.gutenberg.org/ebooks/67725",
+      "language": "pt",
+      "work_family_id": "JOSE-ALENCAR-O-GUARANY",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens",
+        "prefácios/notas de terceiros não verificados"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-67740-IRACEMA",
+      "title": "Iracema",
+      "author": "José Martiniano de Alencar",
+      "author_death_year": 1877,
+      "preliminary_brazil_pd_year": 1948,
+      "ebook_id": 67740,
+      "landing_page": "https://www.gutenberg.org/ebooks/67740",
+      "language": "pt",
+      "work_family_id": "JOSE-ALENCAR-IRACEMA",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "biografia editorial e notas sem autoria/direitos verificados",
+        "imagens"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-74475-A-ESCRAVA-ISAURA",
+      "title": "A Escrava Isaura",
+      "author": "Bernardo Guimarães",
+      "author_death_year": 1884,
+      "preliminary_brazil_pd_year": 1955,
+      "ebook_id": 74475,
+      "landing_page": "https://www.gutenberg.org/ebooks/74475",
+      "language": "pt",
+      "work_family_id": "BERNARDO-GUIMARAES-ESCRAVA-ISAURA",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens Brasiliana Digital",
+        "elementos editoriais de terceiros"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-67594-A-INTRUSA",
+      "title": "A Intrusa",
+      "author": "Júlia Lopes de Almeida",
+      "author_death_year": 1934,
+      "preliminary_brazil_pd_year": 2005,
+      "ebook_id": 67594,
+      "landing_page": "https://www.gutenberg.org/ebooks/67594",
+      "language": "pt",
+      "work_family_id": "JULIA-LOPES-A-INTRUSA",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens",
+        "elementos editoriais de terceiros"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "PG-69239-ERA-UMA-VEZ",
+      "title": "Era uma vez...",
+      "author": "Júlia Lopes de Almeida",
+      "author_death_year": 1934,
+      "preliminary_brazil_pd_year": 2005,
+      "ebook_id": 69239,
+      "landing_page": "https://www.gutenberg.org/ebooks/69239",
+      "language": "pt",
+      "work_family_id": "JULIA-LOPES-ERA-UMA-VEZ",
+      "format_policy": "plain_text_only",
+      "rights_status": "candidate_public_domain_author_term_expired_pending_edition_review",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "imagens",
+        "elementos editoriais de terceiros"
+      ],
+      "required_before_training": [
+        "arquivo exato",
+        "SHA-256",
+        "espelho de download registrado",
+        "edição e créditos",
+        "revisão de atribuição"
+      ]
+    },
+    {
+      "source_id": "OPUS-CAPES-V1-PT",
+      "title": "OPUS CAPES v1 — abstracts PT/EN, faixa em português",
+      "author": "Múltiplos autores das teses/dissertações de origem",
+      "source_license": "CC-BY-4.0 (declaração do pacote OPUS)",
+      "landing_page": "https://opus.nlpl.eu/datasets/CAPES",
+      "language": "pt",
+      "reported_portuguese_tokens": 39147747,
+      "reported_parallel_documents": 240000,
+      "rights_status": "candidate_package_license_declared_underlying_document_rights_pending",
+      "training_eligible": false,
+      "commercial_training_eligible": false,
+      "exclusions": [
+        "registros sem proveniência verificável",
+        "PII",
+        "conteúdo de terceiros não coberto pela licença declarada",
+        "duplicatas e alinhamentos corrompidos"
+      ],
+      "required_before_training": [
+        "versão e pacote exatos",
+        "hashes dos arquivos",
+        "escopo CC-BY confirmado",
+        "origem e direitos dos documentos",
+        "atribuição",
+        "filtro PII",
+        "deduplicação",
+        "revisão de amostra"
+      ]
+    }
+  ],
+  "explicit_decision": "Nenhum registro deste arquivo pode ser enviado a treinamento. Somente após revisão por item, arquivo, direitos e autoria, a aprovação deve ser registrada no rights registry oficial e na allowlist; não inferir aprovação deste catálogo."
+}
