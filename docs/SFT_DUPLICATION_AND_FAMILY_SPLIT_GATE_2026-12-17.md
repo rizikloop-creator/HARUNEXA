@@ -44,7 +44,7 @@ O manifesto guarda hashes SHA-256, contagens, grupos de perguntas duplicadas por
 
 ## Portões obrigatórios
 
-O comando `training.train_sft` executa novamente o gate antes de carregar o checkpoint. São bloqueios:
+Os dois comandos, `training.train_sft` e o treinador legado `training.sft`, executam o mesmo gate antes de carregar os pesos do checkpoint. O formato antigo prompt/resposta é convertido para a mesma representação de mensagens antes da verificação. São bloqueios:
 - ID duplicado, conversa exata ou grupo atravessando treino/validação;
 - origem, autoria, tarefa ou estrutura compartilhada entre os conjuntos;
 - pergunta idêntica ou quase duplicada atravessando treino/validação;
