@@ -26,10 +26,10 @@
   "license_marker": "INTERNAL-PRIVATE-TRAINING",
   "rights_status": "user_authorized_synthetic",
   "quality_review": {
-    "status": "batch_approved_by_project_owner_request",
+    "status": "owner_confirmed_manual_review_complete",
     "reviewer": "project_owner_confirmed",
-    "reviewed_at": "2026-12-15",
-    "note": "O responsável pediu centenas ou milhares de diálogos nesta conversa. A ficha marca o lote como aprovado para treino privado, com a limitação de que não houve leitura humana independente item a item. Respostas numéricas e de código foram calculadas no gerador."
+    "reviewed_at": "2026-12-17",
+    "note": "O responsável pelo projeto confirmou explicitamente em 17/12/2026 que concluiu a revisão humana manual do lote inteiro. Esta confirmação não altera o escopo: uso somente para treinamento e validação internos privados; sem uso comercial, distribuição de pesos ou publicação pública."
   },
   "scope_limits": [
     "Cobre só este arquivo v3.",
