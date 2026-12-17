@@ -65,6 +65,60 @@ class SFTSourceAuditTests(unittest.TestCase):
         self.assertEqual(report["records_preserved"], 6)
         self.assertEqual(rows, before)
 
+    def test_near_duplicate_questions_do_not_count_as_distinct_source_families(self):
+        variants = [
+            "Explique como funciona o sistema respiratório humano para transportar oxigênio ao sangue e eliminar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para levar oxigênio ao sangue e eliminar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para conduzir oxigênio ao sangue e eliminar dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para transportar oxigênio ao sangue e remover dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para levar oxigênio ao sangue e remover dióxido de carbono.",
+            "Explique como funciona o sistema respiratório humano para conduzir oxigênio ao sangue e remover dióxido de carbono.",
+        ]
+        distinct = [
+            "Como a energia geotérmica pode ser aproveitada em edifícios residenciais?",
+            "Quais fatores determinam a salinidade dos oceanos em diferentes regiões?",
+            "Descreva a função das mitocôndrias no metabolismo das células humanas.",
+            "Como calcular o consumo de energia de um equipamento doméstico?",
+            "Quais etapas compõem uma análise estatística de dados experimentais?",
+            "Por que a erosão do solo aumenta em áreas sem cobertura vegetal?",
+            "Explique como funciona a criptografia de chave pública na internet.",
+            "Como organizar um sistema de irrigação por gotejamento em pequenas hortas?",
+            "Quais processos geológicos participam da formação de rochas sedimentares?",
+            "De que maneira a biodiversidade contribui para a estabilidade dos ecossistemas?",
+            "Como testar a segurança de uma interface que recebe dados externos?",
+            "Quais evidências permitem reconstruir mudanças climáticas antigas?",
+            "Explique a diferença entre memória RAM e armazenamento permanente.",
+            "Como a pressão atmosférica influencia a formação de tempestades?",
+            "Quais cuidados reduzem perdas de alimentos durante o transporte?",
+            "Descreva o papel dos polinizadores na reprodução de plantas com flores.",
+            "Como comparar custos de diferentes fontes de energia em uma cidade?",
+            "Quais critérios ajudam a avaliar a acessibilidade de um site?",
+        ]
+        questions = variants + distinct
+        rows = []
+        for index, question in enumerate(questions):
+            rows.append({
+                "id": f"near-source-{index}",
+                "category": "general",
+                "families": {
+                    "origin": f"origin-{index % 5}",
+                    "authorship": f"author-{index % 5}",
+                    "task": f"task-{index % 5}",
+                    "structure": f"structure-{index % 5}",
+                },
+                "messages": [
+                    {"role": "user", "content": question},
+                    {"role": "assistant", "content": f"Conclusão {index}: análise original sobre o assunto."},
+                ],
+            })
+        report = audit_source_templates(rows)
+        self.assertEqual(report["status"], "BLOCKED")
+        gates = {failure["gate"] for failure in report["failures"]}
+        self.assertIn("too_few_independent_question_families", gates)
+        self.assertEqual(report["categories"]["general"]["unique_prompt_templates"], 24)
+        self.assertLess(report["categories"]["general"]["unique_question_families"], 20)
+        self.assertEqual(report["records_preserved"], 24)
+
     def test_repeated_template_variants_block_without_deleting_rows(self):
         rows = []
         for index in range(30):
