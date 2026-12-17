@@ -140,6 +140,7 @@ export async function generateReply(messages, options = {}) {
     top_p: Math.max(0.1, Math.min(1, Number(options.top_p ?? 0.8))),
     top_k: Math.max(1, Math.min(40, Math.floor(Number(options.top_k ?? 20)))),
     repeat_penalty: Math.max(1, Math.min(1.3, Number(options.repetition_penalty ?? 1.05))),
+    chat_template_kwargs: { enable_thinking: false },
     stream: false,
   };
 
