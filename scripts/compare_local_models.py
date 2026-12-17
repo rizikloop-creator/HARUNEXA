@@ -19,7 +19,7 @@ from typing import Any
 
 
 HARUNEXA_MAX_NEW_TOKENS = 128
-DEFAULT_QWEN_MODEL = "ggml-org/Qwen3-0.6B-GGUF:Q4_0"
+DEFAULT_QWEN_MODEL = "Qwen/Qwen3-0.6B-GGUF:Q8_0"
 
 
 def read_tasks(path: Path, limit: int | None = None) -> list[dict[str, str]]:
@@ -57,7 +57,15 @@ def read_tasks(path: Path, limit: int | None = None) -> list[dict[str, str]]:
 
 
 def build_messages(prompt: str) -> list[dict[str, str]]:
-    return [{"role": "user", "content": prompt}]
+    # Send the same explicit system instruction to both model backends.
+    system = (
+        "Responda em português brasileiro quando adequado. Seja útil, direto e honesto. "
+        "Não invente fatos nem fontes; admita quando não souber."
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": prompt},
+    ]
 
 
 def build_harunexa_payload(
