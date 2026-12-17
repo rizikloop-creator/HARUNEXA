@@ -41,6 +41,9 @@ class LocalModelComparisonTests(unittest.TestCase):
             top_k=40, top_p=0.95, repeat_penalty=1.08
         )
         self.assertEqual(harunexa["messages"], qwen["messages"])
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertEqual(messages[0]["content"], qwen["messages"][0]["content"])
+        self.assertEqual(messages[1]["content"], "Quanto é 2 + 2?")
         self.assertEqual(harunexa["options"]["max_new_tokens"], qwen["max_tokens"])
         self.assertEqual(harunexa["options"]["temperature"], qwen["temperature"])
         self.assertEqual(harunexa["options"]["top_k"], qwen["top_k"])
