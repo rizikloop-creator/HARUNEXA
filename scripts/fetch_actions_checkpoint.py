@@ -62,7 +62,7 @@ def extract_checkpoint(archive_bytes: bytes, expected_sha256: str) -> bytes:
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
             names = archive.namelist()
             if names.count(CHECKPOINT_MEMBER) != 1 or len(names) != 1:
-                raise ArtifactFetchError("Legacy archive must contain exactly its one expected checkpoint member.")
+                raise ArtifactFetchError("Legacy archive must contain exactly one expected checkpoint member.")
             info = archive.getinfo(CHECKPOINT_MEMBER)
             if info.file_size > MAX_CHECKPOINT_BYTES:
                 raise ArtifactFetchError("Checkpoint exceeds the allowed size.")
