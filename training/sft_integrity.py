@@ -79,9 +79,21 @@ def _questions(rows: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
             if not isinstance(prompt, str) or not prompt.strip():
                 raise ValueError(f"{split} record {row.get('id', 'unknown')}: user question must be non-empty text")
             canonical = normalize_question(prompt)
-            # Very short acknowledgements are context-dependent and are not
-            # treated as standalone question families.
-            if len(canonical.split()) < 3:
+            # Do not lose short but explicit questions such as "Quanto custa?"
+            # or "Por quê?". Only discard short conversational acknowledgements.
+            tokens = canonical.split()
+            is_explicit_question = "?" in prompt or canonical.startswith(
+                ("o que ", "quem ", "qual ", "quais ", "como ", "quando ",
+                 "onde ", "por que", "quanto ", "quantos ", "quantas ")
+            )
+            is_acknowledgement = canonical in {
+                "oi", "ola", "bom dia", "boa tarde", "boa noite", "ok",
+                "certo", "entendi", "sim", "nao", "obrigado", "obrigada",
+                "valeu", "blz", "tudo bem",
+            }
+            if len(tokens) < 3 and not is_explicit_question and is_acknowledgement:
+                continue
+            if not canonical:
                 continue
             result.append({
                 "record_id": row["id"],
