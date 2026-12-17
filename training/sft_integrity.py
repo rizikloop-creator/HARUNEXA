@@ -153,10 +153,12 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
     minimum_families = 5 if split == "train" else 2
     maximum_answer_share = 0.25 if split == "train" else 0.50
     maximum_prefix_share = 0.25 if split == "train" else 0.50
+    maximum_question_share = 0.25 if split == "train" else 0.50
     categories: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
             "answers": Counter(),
             "questions": set(),
+            "question_counts": Counter(),
             "families": {dimension: set() for dimension in FAMILY_DIMENSIONS},
             "assistant_responses": 0,
         }
@@ -178,6 +180,7 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             if message["role"] == "user":
                 if len(normalized.split()) >= 3:
                     item["questions"].add(normalized)
+                    item["question_counts"][normalized] += 1
             elif message["role"] == "assistant":
                 if not normalized:
                     raise ValueError(
@@ -196,6 +199,10 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
         for answer, count in answers.items():
             prefix_counts[" ".join(answer.split()[:8])] += count
         max_prefix_share = max(prefix_counts.values(), default=0) / max(1, total)
+        question_total = sum(item["question_counts"].values())
+        max_question_share = (
+            max(item["question_counts"].values(), default=0) / max(1, question_total)
+        )
         unique_answers = len(answers)
         unique_questions = len(item["questions"])
         family_counts = {
@@ -208,6 +215,8 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             "family_counts": family_counts,
             "max_exact_answer_share": round(max_answer_share, 4),
             "max_eight_word_prefix_share": round(max_prefix_share, 4),
+            "max_exact_question_share": round(max_question_share, 4),
+            "max_exact_question_repeats": max(item["question_counts"].values(), default=0),
         }
 
         if unique_answers < minimum_answers:
@@ -228,6 +237,11 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
                 f"{split}/{category}: eight-word-prefix concentration {max_prefix_share:.3f} "
                 f"> {maximum_prefix_share:.3f}"
             )
+        if max_question_share > maximum_question_share:
+            failures.append(
+                f"{split}/{category}: repeated-question concentration {max_question_share:.3f} "
+                f"> {maximum_question_share:.3f}"
+            )
         for dimension, count in family_counts.items():
             if count < minimum_families:
                 failures.append(
@@ -246,6 +260,7 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
         "minimum_families_per_dimension": minimum_families,
         "maximum_exact_answer_share": maximum_answer_share,
         "maximum_eight_word_prefix_share": maximum_prefix_share,
+        "maximum_exact_question_share": maximum_question_share,
     }
 
 def validate_train_validation_splits(
