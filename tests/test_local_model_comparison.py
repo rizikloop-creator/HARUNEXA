@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scripts.compare_local_models import (
     blind_pair,
+    extract_qwen_content,
     build_harunexa_payload,
     build_messages,
     build_qwen_payload,
@@ -49,6 +50,33 @@ class LocalModelComparisonTests(unittest.TestCase):
         self.assertEqual(harunexa["options"]["top_k"], qwen["top_k"])
         self.assertEqual(harunexa["options"]["top_p"], qwen["top_p"])
         self.assertEqual(harunexa["options"]["repetition_penalty"], qwen["repeat_penalty"])
+
+
+    def test_qwen_final_content_is_accepted(self):
+        result = {
+            "choices": [{"finish_reason": "stop", "message": {
+                "role": "assistant",
+                "content": "A resposta final é 4.",
+                "reasoning_content": "This channel must never be used as the final answer.",
+            }}]
+        }
+        self.assertEqual(extract_qwen_content(result), "A resposta final é 4.")
+
+    def test_empty_qwen_content_fails_even_when_reasoning_channel_has_text(self):
+        result = {
+            "choices": [{"finish_reason": "length", "message": {
+                "role": "assistant",
+                "content": "",
+                "reasoning_content": "Internal reasoning that is not a final answer.",
+            }}]
+        }
+        with self.assertRaisesRegex(RuntimeError, "empty public assistant content"):
+            extract_qwen_content(result)
+
+    def test_whitespace_only_qwen_content_fails(self):
+        result = {"choices": [{"message": {"content": "   "}}]}
+        with self.assertRaisesRegex(RuntimeError, "empty public assistant content"):
+            extract_qwen_content(result)
 
     def test_blind_pair_outputs_do_not_contain_model_identity(self):
         row, key = blind_pair(
