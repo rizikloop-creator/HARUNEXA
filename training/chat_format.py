@@ -156,25 +156,26 @@ def encode_bounded_prompt(
     # newest user message. If that is impossible, retry with the history omitted.
     def fit_latest_user(keep_history: bool) -> list[int] | None:
         marker = TRUNCATED_MESSAGE_MARKER
-        if not fits_user(marker.lstrip(), omitted, keep_history):
+        history_omitted = omitted or (not keep_history and bool(history))
+        if not fits_user(marker.lstrip(), history_omitted, keep_history):
             marker = ""
         low, high = 0, len(content)
         while low < high:
             middle = (low + high + 1) // 2
             candidate_content = content[:middle].rstrip() + marker
-            if fits_user(candidate_content, omitted, keep_history):
+            if fits_user(candidate_content, history_omitted, keep_history):
                 low = middle
             else:
                 high = middle - 1
         fitted_content = content[:low].rstrip() + marker
-        while low > 0 and not fits_user(fitted_content, omitted, keep_history):
+        while low > 0 and not fits_user(fitted_content, history_omitted, keep_history):
             low -= 1
             fitted_content = content[:low].rstrip() + marker
-        if fits_user(fitted_content, omitted, keep_history):
+        if fits_user(fitted_content, history_omitted, keep_history):
             return encode(render(
                 history if keep_history else [],
                 {"role": "user", "content": fitted_content},
-                omitted or (not keep_history and bool(history)),
+                history_omitted,
             ))
         return None
 
