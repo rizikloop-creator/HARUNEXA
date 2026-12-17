@@ -179,6 +179,14 @@ def generate_qwen(
         raise RuntimeError("Qwen response did not contain choices[0].message.content") from exc
     if not isinstance(content, str):
         raise RuntimeError("Qwen response content was not text")
+    if not content.strip():
+        choice = result.get("choices", [{}])[0]
+        finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+        raise RuntimeError(
+            "Qwen returned empty final content"
+            + (f" (finish_reason={finish_reason})" if finish_reason else "")
+            + "; confirm llama.cpp server was started with --reasoning off."
+        )
     return content
 
 
