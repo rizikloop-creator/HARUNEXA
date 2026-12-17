@@ -122,6 +122,12 @@ class SFTIntegrityTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, f"{dimension} family leakage"):
                     validate_train_validation_splits(train, validation)
 
+    def test_missing_category_in_validation_blocks_sft(self):
+        train, validation = diverse_splits()
+        train[0]["category"] = "science"
+        with self.assertRaisesRegex(ValueError, "SFT category coverage mismatch"):
+            validate_train_validation_splits(train, validation)
+
     def test_missing_family_dimension_is_blocked(self):
         train, validation = diverse_splits()
         del train[0]["families"]["structure"]
