@@ -1,0 +1,259 @@
+name: HARUNEXA balanced private SFT v4 and blind Qwen3 comparison
+
+on:
+  push:
+    branches:
+      - train/sft-v4-balanced-2026-12-17
+    paths:
+      - "training/train_sft.py"
+      - "training/serve.py"
+      - "training/evaluate_tasks.py"
+      - "training/data.py"
+      - "scripts/preflight_ptbr_private_sft_v3.py"
+      - "scripts/compare_local_models.py"
+      - "scripts/run_qwen3_local.sh"
+      - "tests/test_train_sft_balance.py"
+      - "tests/test_private_sft_v3_preflight.py"
+      - "tests/test_training_data.py"
+      - "tests/test_evaluate_tasks.py"
+      - "tests/test_local_model_comparison.py"
+      - "data/authorizations/ptbr_instruction_candidates_v3.authorization.json"
+      - ".github/workflows/private-sft-v4-balanced.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  balanced-sft-and-blind-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+      QWEN_MODEL: "Qwen/Qwen3-0.6B-GGUF:Q8_0"
+      QWEN_CONTEXT: "220"
+      QWEN_THREADS: "2"
+    steps:
+      - name: Checkout isolated private SFT experiment
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-training.txt
+            requirements-training-fast.txt
+
+      - name: Install CPU PyTorch and training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+          python -m pip install pypdf
+
+      - name: Run regression tests before training
+        run: |
+          npm test
+          python -m compileall -q scripts training tests
+          python -m unittest discover -s tests -v
+
+      - name: Download the exact 15,000-step BPE-2048 base artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: harunexa-gutenberg-bpe2048-experimental-candidate
+          path: /tmp/harunexa-gutenberg-artifact
+          run-id: "49712772585"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify checkpoint and tokenizer SHA-256 before training
+        id: base
+        run: |
+          CHECKPOINT="$(find /tmp/harunexa-gutenberg-artifact -type f -name 'harunexa-gutenberg-bpe2048.pt' -print -quit)"
+          TOKENIZER="$(find /tmp/harunexa-gutenberg-artifact -type f -name 'harunexa-gutenberg-bpe2048.tokenizer.json' -print -quit)"
+          test -n "$CHECKPOINT"
+          test -n "$TOKENIZER"
+          CHECKPOINT_SHA="$(sha256sum "$CHECKPOINT" | cut -d' ' -f1)"
+          TOKENIZER_SHA="$(sha256sum "$TOKENIZER" | cut -d' ' -f1)"
+          test "$CHECKPOINT_SHA" = "165829c625946c446e42ad46f2fa9fa5c75ba7d8e49d3aea772dc2e88c802bae"
+          test "$TOKENIZER_SHA" = "42cb1a8afbda12079d2006d6d0969b96a1e6a657d87cb404ae81d991728ac5d5"
+          echo "checkpoint=$CHECKPOINT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$CHECKPOINT_SHA" >> "$GITHUB_OUTPUT"
+          echo "tokenizer_sha256=$TOKENIZER_SHA" >> "$GITHUB_OUTPUT"
+          echo "Verified checkpoint and tokenizer."
+
+      - name: Verify manual-review confirmation, private rights and all 3,600 complete assistant answers
+        run: |
+          python scripts/preflight_ptbr_private_sft_v3.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl \
+            --authorization data/authorizations/ptbr_instruction_candidates_v3.authorization.json \
+            --checkpoint "${{ steps.base.outputs.checkpoint }}" \
+            --expected-checkpoint-sha256 "${{ steps.base.outputs.sha256 }}" \
+            --output-dir /tmp/harunexa-sft-v4-preflight \
+            --validation-fraction 0.2 --seed 42
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("/tmp/harunexa-sft-v4-preflight/preflight-report.json").read_text(encoding="utf-8"))
+          assert r["status"] == "PREFLIGHT_PASSED_NO_TRAINING_PERFORMED"
+          assert r["dataset_records"] == 1200
+          assert r["train_conversations"] == 960
+          assert r["validation_conversations"] == 240
+          assert r["all_assistant_responses"] == 3600
+          assert r["lossless_answer_count"] == 3600
+          assert r["answer_truncations"] == []
+          assert r["base_checkpoint_step"] == 15000
+          assert r["quality_review_status"] == "owner_confirmed_manual_review_complete"
+          print(json.dumps({k:r[k] for k in ("status","train_conversations","validation_conversations","all_assistant_responses","lossless_answer_count","base_checkpoint_sha256","base_checkpoint_step","quality_review_status")},ensure_ascii=False))
+          PY
+
+      - name: Run balanced private SFT with repeated-label cap and conservative learning rate
+        run: |
+          python -m training.train_sft \
+            --checkpoint "${{ steps.base.outputs.checkpoint }}" \
+            --train /tmp/harunexa-sft-v4-preflight/ptbr_v3_train.jsonl \
+            --valid /tmp/harunexa-sft-v4-preflight/ptbr_v3_valid.jsonl \
+            --output /tmp/harunexa-sft-v4-balanced.pt \
+            --steps 1000 --batch-size 8 --learning-rate 0.000003 \
+            --weight-decay 0.01 --max-identical-answer-per-category 5 \
+            --eval-interval 50 --seed 42 --device cpu
+
+      - name: Evaluate base and balanced SFT on the same 30 pt-BR capability prompts
+        run: |
+          test "$(sha256sum "${{ steps.base.outputs.checkpoint }}" | cut -d' ' -f1)" = "${{ steps.base.outputs.sha256 }}"
+          python -m training.evaluate_tasks \
+            --checkpoint "${{ steps.base.outputs.checkpoint }}" \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-v4-base-evaluation.json \
+            --device cpu --max-new-tokens 128 --temperature 0.2 --top-k 40 --seed 42
+          python -m training.evaluate_tasks \
+            --checkpoint /tmp/harunexa-sft-v4-balanced.pt \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-v4-sft-evaluation.json \
+            --device cpu --max-new-tokens 128 --temperature 0.2 --top-k 40 --seed 42
+
+      - name: Start Qwen3 Q8_0 and the isolated HARUNEXA private evaluation endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HARUNEXA_PERSONAL_TEST_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export HARUNEXA_PERSONAL_TEST_RATE_LIMIT_PER_MINUTE="120"
+          python -m training.serve \
+            --checkpoint /tmp/harunexa-sft-v4-balanced.pt \
+            --expected-sha256 "$(sha256sum /tmp/harunexa-sft-v4-balanced.pt | cut -d' ' -f1)" \
+            --host 127.0.0.1 --port 8765 --device cpu \
+            > /tmp/harunexa-private-eval.log 2>&1 &
+          HARUNEXA_PID=$!
+          QWEN_MODEL="$QWEN_MODEL" QWEN_CONTEXT="$QWEN_CONTEXT" QWEN_THREADS="$QWEN_THREADS" \
+            sh scripts/run_qwen3_local.sh > /tmp/qwen3-local.log 2>&1 &
+          QWEN_PID=$!
+          cleanup() {
+            kill "$HARUNEXA_PID" "$QWEN_PID" 2>/dev/null || true
+            docker rm -f harunexa-qwen3-local >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8765/health >/tmp/harunexa-health.json 2>/dev/null \
+              && curl -fsS http://127.0.0.1:8081/v1/models >/tmp/qwen-models.json 2>/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+          test -s /tmp/harunexa-health.json
+          test -s /tmp/qwen-models.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          h=json.loads(Path("/tmp/harunexa-health.json").read_text())
+          assert h["ready"] is True
+          assert h["provider"] == "own-model"
+          assert h["generation_enabled"] is False
+          assert h["context_tokens"] == 220
+          print(json.dumps({k:h[k] for k in ("model_id","checkpoint_sha256","checkpoint_step","tokenizer_type","context_tokens","generation_enabled")},ensure_ascii=False))
+          PY
+          python scripts/compare_local_models.py \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-v4-qwen3-blind-pairs.jsonl \
+            --harunexa-url http://127.0.0.1:8765 \
+            --qwen-url http://127.0.0.1:8081 \
+            --qwen-model "$QWEN_MODEL" \
+            --max-tokens 128 --temperature 0.2 --top-k 40 --top-p 0.95 \
+            --repeat-penalty 1.08 --timeout 300 --blind-seed 20261217
+          cp /tmp/harunexa-v4-qwen3-blind-pairs.jsonl.key.json /tmp/harunexa-v4-qwen3-blind-key.json
+
+      - name: Build a metrics-only report; preserve blind identity key separately
+        run: |
+          python - <<'PY'
+          import hashlib, json, re
+          from pathlib import Path
+          def read(path):
+              return json.loads(Path(path).read_text(encoding="utf-8"))
+          def quality(path):
+              report=read(path)
+              results=report["results"]
+              texts=[(x.get("response") or "") for x in results]
+              normal=[re.sub(r"\s+"," ",x.strip().lower()) for x in texts if x.strip()]
+              dec=[x.get("response_decode",{}).get("status","unknown") for x in results]
+              return {
+                  "task_count":len(results),
+                  "nonempty_responses":sum(bool(x.strip()) for x in texts),
+                  "invalid_utf8_responses":sum(x=="invalid_utf8" for x in dec),
+                  "unique_response_texts":len(set(normal)),
+                  "exact_response_diversity":round(len(set(normal))/max(1,len(normal)),4),
+                  "mean_response_characters":round(sum(len(x) for x in texts)/max(1,len(texts)),2),
+                  "checkpoint_sha256":report["checkpoint_sha256"],
+                  "generation":report["generation"],
+              }
+          pre=read("/tmp/harunexa-sft-v4-preflight/preflight-report.json")
+          sft_checkpoint=__import__("torch").load("/tmp/harunexa-sft-v4-balanced.pt",map_location="cpu",weights_only=True)
+          balance=sft_checkpoint["sft_data"]["answer_balance"]
+          base=quality("/tmp/harunexa-v4-base-evaluation.json")
+          sft=quality("/tmp/harunexa-v4-sft-evaluation.json")
+          report={
+            "experiment":"HARUNEXA balanced private pt-BR SFT v4",
+            "status":"EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION",
+            "base_checkpoint_sha256":base["checkpoint_sha256"],
+            "sft_checkpoint_sha256":sft["checkpoint_sha256"],
+            "base_evaluation":base,
+            "sft_evaluation":sft,
+            "answer_balance":balance,
+            "authorization_status":pre["quality_review_status"],
+            "training_metrics_path":"harunexa-sft-v4-balanced.metrics.jsonl",
+            "human_scores":"PENDING_BLIND_REVIEW",
+            "blind_comparison":{"model":"Qwen/Qwen3-0.6B-GGUF:Q8_0","tasks":30,"context_tokens":220,
+              "max_tokens":128,"temperature":0.2,"top_k":40,"top_p":0.95,"repeat_penalty":1.08,
+              "system_prompt_equal":True,"identity_key_separate":True},
+            "sft_checkpoint_exported":False,
+            "source_data_exported":False,
+            "public_generation_enabled":False,
+            "decision":"Hold promotion until blinded human scoring, quality gates and private-deployment permissions are satisfied."
+          }
+          Path("harunexa-sft-v4-balanced-metrics.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps({"status":report["status"],"base":base,"sft":sft,"answer_balance":balance},ensure_ascii=False))
+          PY
+
+      - name: Upload blind review pairs and private evaluation evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-sft-v4-balanced-blind-review
+          path: |
+            harunexa-sft-v4-balanced-metrics.json
+            /tmp/harunexa-v4-base-evaluation.json
+            /tmp/harunexa-v4-sft-evaluation.json
+            /tmp/harunexa-v4-qwen3-blind-pairs.jsonl
+            /tmp/harunexa-sft-v4-preflight/preflight-report.json
+            /tmp/harunexa-sft-v4-balanced.metrics.jsonl
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the model identity key separately; do not give it to blind reviewers
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-sft-v4-balanced-private-unblind-key
+          path: /tmp/harunexa-v4-qwen3-blind-key.json
+          if-no-files-found: error
+          retention-days: 30

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from collections import Counter, defaultdict
 import json
 import math
 import os
@@ -245,6 +246,93 @@ def prepare_conversation_examples(
     return windows
 
 
+
+def prepare_balanced_training_windows(
+    rows: list[dict[str, Any]],
+    tokenizer: Any,
+    block_size: int,
+    *,
+    max_identical_answer_per_category: int = 5,
+    seed: int = 42,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Down-weight exact repeated labels per category without modifying source data.
+
+    Whole response windows are kept or dropped together, so long answers remain
+    lossless. Selection is deterministic and category-local. Validation is not
+    passed through this function and is never down-sampled.
+    """
+    if max_identical_answer_per_category < 1:
+        raise ValueError("max_identical_answer_per_category must be positive")
+
+    units: dict[tuple[str, str], list[tuple[str, list[dict[str, Any]]]]] = defaultdict(list)
+    category_before: Counter[str] = Counter()
+    response_occurrences = 0
+    windows_before = 0
+
+    for row in rows:
+        category = row.get("category")
+        identifier = row.get("id")
+        if not isinstance(category, str) or not category.strip():
+            # Older approved fixtures may not carry a category; keep them
+            # compatible by balancing them in one explicit fallback bucket.
+            category = "__uncategorized__"
+        if not isinstance(identifier, str) or not identifier:
+            raise ValueError("every training conversation needs an id")
+        windows = prepare_conversation_examples(row["messages"], tokenizer, block_size)
+        grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for window in windows:
+            grouped[int(window["response_index"])].append(window)
+        for response_index, response_windows in grouped.items():
+            digest = response_windows[0].get("response_sha256")
+            if not isinstance(digest, str) or any(
+                item.get("response_sha256") != digest for item in response_windows
+            ):
+                raise AssertionError("response windows have inconsistent answer hashes")
+            key = (category, digest)
+            units[key].append((identifier + ":" + str(response_index), response_windows))
+            category_before[category] += 1
+            response_occurrences += 1
+            windows_before += len(response_windows)
+
+    selected: list[dict[str, Any]] = []
+    category_after: Counter[str] = Counter()
+    category_dropped: Counter[str] = Counter()
+    windows_after = 0
+    unique_answer_families = len(units)
+
+    for (category, digest), candidates in sorted(units.items()):
+        ranked = sorted(
+            candidates,
+            key=lambda item: hashlib.sha256(
+                f"{seed}:{category}:{digest}:{item[0]}".encode("utf-8")
+            ).hexdigest(),
+        )
+        kept = ranked[:max_identical_answer_per_category]
+        dropped = ranked[max_identical_answer_per_category:]
+        category_after[category] += len(kept)
+        category_dropped[category] += len(dropped)
+        for _, response_windows in kept:
+            selected.extend(response_windows)
+            windows_after += len(response_windows)
+
+    if not selected:
+        raise ValueError("answer-frequency balancing removed every training window")
+
+    report = {
+        "max_identical_answer_per_category": max_identical_answer_per_category,
+        "train_response_occurrences_before_balance": response_occurrences,
+        "train_response_occurrences_after_balance": sum(category_after.values()),
+        "train_response_occurrences_dropped": sum(category_dropped.values()),
+        "unique_category_answer_families": unique_answer_families,
+        "train_windows_before_balance": windows_before,
+        "train_windows_after_balance": windows_after,
+        "category_response_counts_before": dict(sorted(category_before.items())),
+        "category_response_counts_after": dict(sorted(category_after.items())),
+        "category_response_counts_dropped": dict(sorted(category_dropped.items())),
+    }
+    return selected, report
+
+
 def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
     """Compatibility wrapper for short examples; refuses silent truncation."""
     windows = prepare_examples(messages, tokenizer, block_size)
@@ -305,12 +393,15 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--max-identical-answer-per-category", type=int, default=5)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
     if args.output.resolve() == args.checkpoint.resolve():
         parser.error("output must be a separate path; the source checkpoint is immutable")
+    if args.max_identical_answer_per_category < 1:
+        parser.error("--max-identical-answer-per-category must be positive")
     if min(args.steps, args.batch_size, args.eval_interval) < 1 or args.learning_rate <= 0:
         parser.error("steps, batch-size and eval-interval must be positive; learning-rate must be positive")
     if not args.checkpoint.is_file():
@@ -341,9 +432,16 @@ def main() -> None:
     if tokenizer_vocab != config.vocab_size:
         parser.error("checkpoint tokenizer vocabulary does not match model config")
 
-    train_examples = [window for row in train_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
+    train_examples, balance_report = prepare_balanced_training_windows(
+        train_rows,
+        tokenizer,
+        config.block_size,
+        max_identical_answer_per_category=args.max_identical_answer_per_category,
+        seed=args.seed,
+    )
     valid_examples = [window for row in valid_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
-    train_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in train_rows)
+    train_responses = balance_report["train_response_occurrences_after_balance"]
+    train_responses_before_balance = balance_report["train_response_occurrences_before_balance"]
     valid_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in valid_rows)
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
@@ -405,12 +503,15 @@ def main() -> None:
                         "sft_data": {
                             "train_sha256": train_sha, "validation_sha256": valid_sha,
                             "train_examples": len(train_rows), "validation_examples": len(valid_rows),
-                            "train_responses": train_responses, "validation_responses": valid_responses,
+                            "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
+                            "validation_responses": valid_responses,
                             "train_windows": len(train_examples), "validation_windows": len(valid_examples),
+                            "answer_balance": balance_report,
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
                             "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
+                            "max_identical_answer_per_category": args.max_identical_answer_per_category,
                             "eval_interval": args.eval_interval, "seed": args.seed, "device": str(device),
                         },
                     })
@@ -421,8 +522,10 @@ def main() -> None:
         "event": "sft_finished", "output_checkpoint": str(args.output),
         "base_checkpoint_sha256": base_sha, "best_validation_response_loss": best_validation,
         "train_examples": len(train_rows), "validation_examples": len(valid_rows),
-        "train_responses": train_responses, "validation_responses": valid_responses,
+        "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
+        "validation_responses": valid_responses,
         "train_windows": len(train_examples), "validation_windows": len(valid_examples),
+        "answer_balance": balance_report,
         "original_checkpoint_unchanged": True,
         "note": "SFT loss is only an optimization metric; human conversation evaluation remains required.",
     }, ensure_ascii=False, indent=2), flush=True)
