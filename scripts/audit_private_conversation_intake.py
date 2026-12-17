@@ -166,11 +166,15 @@ def audit_private_corpus(input_path: Path) -> dict[str, Any]:
     else:
         split_status = "NOT_RUN_REQUIRES_FULL_THREE_SPLIT_GATE"
 
-    sft_authorized = (
+    # This intake auditor never grants SFT authorization. It does not create
+    # the three splits, run independent conversational evaluation, or approve
+    # a candidate for promotion. A separate explicit authorization is required.
+    sft_authorized = False
+    split_gate_ready = (
         source_audit["status"] == "PASS"
         and pending_review == 0
         and pending_training_permission == 0
-        and split_status == "NOT_RUN_REQUIRES_FULL_THREE_SPLIT_GATE"
+        and len(components) >= 3
     )
     return {
         "audit": "harunexa-private-conversation-intake-v1",
@@ -187,10 +191,11 @@ def audit_private_corpus(input_path: Path) -> dict[str, Any]:
         "split_status": split_status,
         "pending_human_review_records": pending_review,
         "pending_training_permission_records": pending_training_permission,
-        "sft_authorized": bool(sft_authorized),
+        "split_gate_ready": bool(split_gate_ready),
+        "sft_authorized": False,
         "decision": (
-            "PASS: ready for an independent three-way split assessment"
-            if sft_authorized
+            "READY FOR SEPARATE SPLIT VALIDATION ONLY; SFT IS NOT AUTHORIZED"
+            if split_gate_ready
             else "BLOCKED: keep the corpus in incoming; do not create splits or start SFT"
         ),
     }
