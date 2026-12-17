@@ -209,6 +209,8 @@ jobs:
                   "generation":report["generation"],
               }
           pre=read("/tmp/harunexa-sft-v4-preflight/preflight-report.json")
+          sft_checkpoint=__import__("torch").load("/tmp/harunexa-sft-v4-balanced.pt",map_location="cpu",weights_only=True)
+          balance=sft_checkpoint["sft_data"]["answer_balance"]
           base=quality("/tmp/harunexa-v4-base-evaluation.json")
           sft=quality("/tmp/harunexa-v4-sft-evaluation.json")
           report={
@@ -218,7 +220,8 @@ jobs:
             "sft_checkpoint_sha256":sft["checkpoint_sha256"],
             "base_evaluation":base,
             "sft_evaluation":sft,
-            "answer_balance":pre,
+            "answer_balance":balance,
+            "authorization_status":pre["quality_review_status"],
             "training_metrics_path":"harunexa-sft-v4-balanced.metrics.jsonl",
             "human_scores":"PENDING_BLIND_REVIEW",
             "blind_comparison":{"model":"Qwen/Qwen3-0.6B-GGUF:Q8_0","tasks":30,"context_tokens":220,
@@ -230,7 +233,7 @@ jobs:
             "decision":"Hold promotion until blinded human scoring, quality gates and private-deployment permissions are satisfied."
           }
           Path("harunexa-sft-v4-balanced-metrics.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-          print(json.dumps({"status":report["status"],"base":base,"sft":sft,"train_responses_after_balance":pre["train_assistant_responses"]},ensure_ascii=False))
+          print(json.dumps({"status":report["status"],"base":base,"sft":sft,"answer_balance":balance},ensure_ascii=False))
           PY
 
       - name: Upload blind review pairs and private evaluation evidence only
