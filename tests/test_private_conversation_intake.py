@@ -86,7 +86,7 @@ class PrivateConversationIntakeTests(unittest.TestCase):
         row = make_row(6)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "private-candidate.jsonl"
-            path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
             report = audit_private_corpus(path)
         self.assertFalse(report["sft_authorized"])
         self.assertEqual(report["split_status"], "BLOCKED_TOO_FEW_INDEPENDENT_COMPONENTS")
