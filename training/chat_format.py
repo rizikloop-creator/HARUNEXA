@@ -135,11 +135,17 @@ def encode_bounded_prompt(
 
     def shrink_history(items: list[dict[str, str]], char_limit: int) -> list[dict[str, str]]:
         shortened = []
-        for item in items:
+        recent_pair_start = max(0, len(items) - 2)
+        for index, item in enumerate(items):
             text = item["content"]
-            if len(text) > char_limit:
-                prefix = text[:char_limit].rstrip()
-                text = (prefix + TRUNCATED_MESSAGE_MARKER) if prefix else "[trecho anterior omitido]"
+            # Keep the latest prior exchange intact. In older exchanges, user
+            # statements are the primary source of facts; shorten assistant
+            # replies more aggressively because they often restate that input.
+            if index < recent_pair_start:
+                item_limit = char_limit if item["role"] == "user" else max(8, char_limit // 3)
+                if len(text) > item_limit:
+                    prefix = text[:item_limit].rstrip()
+                    text = (prefix + TRUNCATED_MESSAGE_MARKER) if prefix else "[trecho anterior omitido]"
             shortened.append({"role": item["role"], "content": text})
         return shortened
 
