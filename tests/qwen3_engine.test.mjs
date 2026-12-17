@@ -31,8 +31,8 @@ test("Qwen3 gateway health allows the configured main model without claiming ben
     return {
       ok: true,
       json: async () => ({
-        ready: true, provider: "qwen3", model_id: "Qwen3-0.6B-Q2_K",
-        generation_enabled: true, context_tokens: 1024, quantization: "Q2_K",
+        ready: true, provider: "qwen3", model_id: "Qwen3-0.6B-Q4_K_M",
+        generation_enabled: true, context_tokens: 1024, quantization: "Q4_K_M",
         experimental: true, quality_status: "not_project_benchmarked",
       }),
     };
@@ -44,7 +44,7 @@ test("Qwen3 gateway health allows the configured main model without claiming ben
     assert.equal(status.experimental, true);
     assert.equal(status.quality_status, "not_project_benchmarked");
     assert.equal(isGenerationAllowed(status), true);
-    assert.equal(getQwen3Status().model_id, "Qwen3-0.6B-Q2_K");
+    assert.equal(getQwen3Status().model_id, "Qwen3-0.6B-Q4_K_M");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldConfig === undefined) delete globalThis.QWEN3_CONFIG;
@@ -80,7 +80,7 @@ test("Qwen3 uses OpenAI-compatible chat completions, bounds generation and remov
   globalThis.QWEN3_CONFIG = {
     apiBaseUrl: "https://qwen3.example/api",
     requestTimeoutMs: 5000,
-    model: "Qwen3-0.6B-Q2_K",
+    model: "Qwen3-0.6B-Q4_K_M",
   };
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
@@ -88,8 +88,8 @@ test("Qwen3 uses OpenAI-compatible chat completions, bounds generation and remov
       return {
         ok: true,
         json: async () => ({
-          ready: true, provider: "qwen3", model_id: "Qwen3-0.6B-Q2_K",
-          generation_enabled: true, context_tokens: 1024, quantization: "Q2_K",
+          ready: true, provider: "qwen3", model_id: "Qwen3-0.6B-Q4_K_M",
+          generation_enabled: true, context_tokens: 1024, quantization: "Q4_K_M",
           experimental: true, quality_status: "not_project_benchmarked",
         }),
       };
@@ -110,7 +110,7 @@ test("Qwen3 uses OpenAI-compatible chat completions, bounds generation and remov
     const post = calls.find(call => call.url.endsWith("/v1/chat/completions"));
     assert.ok(post);
     const body = JSON.parse(post.options.body);
-    assert.equal(body.model, "Qwen3-0.6B-Q2_K");
+    assert.equal(body.model, "Qwen3-0.6B-Q4_K_M");
     assert.equal(body.max_tokens, 128);
     assert.equal(body.top_k, 20);
     assert.equal(body.top_p, 0.8);
