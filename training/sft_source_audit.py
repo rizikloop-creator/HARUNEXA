@@ -1,0 +1,232 @@
+"""Audit SFT candidate-source templates before a dataset is written.
+
+The audit is read-only. It detects repeated/near-identical prompt templates,
+artificial variations, repeated assistant answers/openings and missing provenance
+families. It never deletes examples or rewrites original response text.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from typing import Any
+
+FAMILY_DIMENSIONS = ("origin", "authorship", "task", "structure")
+
+
+def canonical_text(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value).casefold()
+    value = "".join(
+        char for char in unicodedata.normalize("NFKD", value)
+        if not unicodedata.combining(char)
+    )
+    return " ".join(re.findall(r"[a-z0-9]+", value))
+
+
+def template_signature(value: str) -> str:
+    """Remove likely variable slots while retaining the authored prompt skeleton."""
+    value = unicodedata.normalize("NFKC", value).casefold()
+    value = re.sub(r"`[^`]*`", " <expr> ", value)
+    value = re.sub(r"\b(?:len|sum|max|min|count)\s*\([^)]*\)", " <expr> ", value)
+    value = re.sub(r"[“”\"'][^“”\"']*[“”\"']", " <quoted> ", value)
+    value = re.sub(r"\b(?:caso|variante|pedido|exemplo|versao|versão)\s*#?\s*\d+\b", " <case> ", value)
+    value = re.sub(r"\b\d+(?:[.,]\d+)?\b", " <num> ", value)
+    value = "".join(
+        char for char in unicodedata.normalize("NFKD", value)
+        if not unicodedata.combining(char)
+    )
+    tokens = re.findall(r"[a-z0-9]+|<[^>]+>", value)
+    return " ".join(tokens)
+
+
+def _hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _messages(row: dict[str, Any], index: int) -> list[dict[str, str]]:
+    messages = row.get("messages")
+    if not isinstance(messages, list) or not messages:
+        raise ValueError(f"record {index}: messages must be a non-empty list")
+    output: list[dict[str, str]] = []
+    expected = "user"
+    for turn, message in enumerate(messages, 1):
+        if not isinstance(message, dict) or message.get("role") != expected:
+            raise ValueError(f"record {index}: message {turn} must have role {expected}")
+        text = message.get("content")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"record {index}: message {turn} is empty")
+        output.append({"role": expected, "content": text})
+        expected = "assistant" if expected == "user" else "user"
+    return output
+
+
+def audit_source_templates(
+    rows: list[dict[str, Any]],
+    *,
+    min_unique_prompt_templates: int = 20,
+    min_unique_answers: int = 20,
+    min_families_per_dimension: int = 5,
+    max_template_share: float = 0.25,
+    max_exact_answer_share: float = 0.25,
+    max_answer_opening_share: float = 0.25,
+) -> dict[str, Any]:
+    """Produce aggregate category diagnostics; repeated records stay untouched."""
+    if not rows:
+        raise ValueError("candidate source contains no records")
+    if min(min_unique_prompt_templates, min_unique_answers, min_families_per_dimension) < 1:
+        raise ValueError("minimum diversity thresholds must be positive")
+    if not all(0 < value <= 1 for value in (
+        max_template_share, max_exact_answer_share, max_answer_opening_share
+    )):
+        raise ValueError("maximum concentration thresholds must be in (0, 1]")
+
+    categories: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {
+            "record_ids": [],
+            "first_questions": Counter(),
+            "prompt_templates": Counter(),
+            "prompt_openings": Counter(),
+            "answers": Counter(),
+            "answer_openings": Counter(),
+            "families": {dimension: set() for dimension in FAMILY_DIMENSIONS},
+            "missing_family_records": 0,
+        }
+    )
+    seen_ids: set[str] = set()
+
+    for index, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            raise ValueError(f"record {index} must be an object")
+        record_id = row.get("id")
+        category = row.get("category")
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError(f"record {index}: id must be a non-empty string")
+        if record_id in seen_ids:
+            raise ValueError(f"duplicate record id: {record_id}")
+        seen_ids.add(record_id)
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError(f"record {record_id}: category is required")
+        messages = _messages(row, index)
+        item = categories[category.strip()]
+        item["record_ids"].append(record_id)
+
+        family_map = row.get("families")
+        if not isinstance(family_map, dict):
+            item["missing_family_records"] += 1
+        else:
+            for dimension in FAMILY_DIMENSIONS:
+                value = family_map.get(dimension)
+                if not isinstance(value, str) or not value.strip():
+                    item["missing_family_records"] += 1
+                    break
+                item["families"][dimension].add(value.strip())
+
+        first_question = next(
+            (message["content"] for message in messages if message["role"] == "user"),
+            "",
+        )
+        canonical_question = canonical_text(first_question)
+        signature = template_signature(first_question)
+        opening = " ".join(canonical_question.split()[:5])
+        item["first_questions"][canonical_question] += 1
+        item["prompt_templates"][signature] += 1
+        item["prompt_openings"][opening] += 1
+
+        for message in messages:
+            if message["role"] != "assistant":
+                continue
+            answer = canonical_text(message["content"])
+            if not answer:
+                raise ValueError(f"record {record_id}: assistant response normalizes to empty text")
+            item["answers"][answer] += 1
+            item["answer_openings"][" ".join(answer.split()[:8])] += 1
+
+    failures: list[dict[str, Any]] = []
+    report: dict[str, Any] = {}
+    for category, item in sorted(categories.items()):
+        record_count = len(item["record_ids"])
+        answers: Counter[str] = item["answers"]
+        templates: Counter[str] = item["prompt_templates"]
+        openings: Counter[str] = item["answer_openings"]
+        max_template_count = max(templates.values(), default=0)
+        max_answer_count = max(answers.values(), default=0)
+        max_answer_opening_count = max(openings.values(), default=0)
+        family_counts = {
+            dimension: len(values)
+            for dimension, values in item["families"].items()
+        }
+        metrics = {
+            "records": record_count,
+            "first_question_occurrences": sum(item["first_questions"].values()),
+            "unique_first_questions": len(item["first_questions"]),
+            "unique_prompt_templates": len(templates),
+            "max_prompt_template_share": round(max_template_count / max(1, record_count), 4),
+            "assistant_responses": sum(answers.values()),
+            "unique_assistant_answers": len(answers),
+            "max_exact_answer_share": round(max_answer_count / max(1, sum(answers.values())), 4),
+            "max_eight_word_answer_opening_share": round(
+                max_answer_opening_count / max(1, sum(answers.values())), 4
+            ),
+            "family_counts": family_counts,
+            "missing_family_records": item["missing_family_records"],
+            "top_prompt_templates": [
+                {"template_sha256": _hash(template), "count": count}
+                for template, count in templates.most_common(5)
+            ],
+            "top_answer_openings": [
+                {"opening_sha256": _hash(opening), "count": count}
+                for opening, count in openings.most_common(5)
+            ],
+            "repeated_exact_first_questions": sum(1 for count in item["first_questions"].values() if count > 1),
+        }
+        report[category] = metrics
+
+        def fail(gate: str, observed: Any, expected: Any) -> None:
+            failures.append({
+                "category": category,
+                "gate": gate,
+                "observed": observed,
+                "expected": expected,
+            })
+
+        if len(templates) < min_unique_prompt_templates:
+            fail("too_few_independent_prompt_templates", len(templates), min_unique_prompt_templates)
+        if metrics["unique_assistant_answers"] < min_unique_answers:
+            fail("too_few_unique_assistant_answers", metrics["unique_assistant_answers"], min_unique_answers)
+        if metrics["max_prompt_template_share"] > max_template_share:
+            fail("prompt_template_concentration", metrics["max_prompt_template_share"], max_template_share)
+        if metrics["max_exact_answer_share"] > max_exact_answer_share:
+            fail("exact_answer_concentration", metrics["max_exact_answer_share"], max_exact_answer_share)
+        if metrics["max_eight_word_answer_opening_share"] > max_answer_opening_share:
+            fail("answer_opening_concentration", metrics["max_eight_word_answer_opening_share"], max_answer_opening_share)
+        if item["missing_family_records"]:
+            fail("missing_or_incomplete_family_metadata", item["missing_family_records"], 0)
+        for dimension, count in family_counts.items():
+            if count < min_families_per_dimension:
+                fail(f"too_few_{dimension}_families", count, min_families_per_dimension)
+
+    return {
+        "audit": "harunexa-sft-source-template-audit-v1",
+        "status": "BLOCKED" if failures else "PASS",
+        "read_only": True,
+        "records_preserved": len(rows),
+        "categories": report,
+        "thresholds": {
+            "min_unique_prompt_templates": min_unique_prompt_templates,
+            "min_unique_answers": min_unique_answers,
+            "min_families_per_dimension": min_families_per_dimension,
+            "max_template_share": max_template_share,
+            "max_exact_answer_share": max_exact_answer_share,
+            "max_answer_opening_share": max_answer_opening_share,
+        },
+        "failures": failures,
+        "decision": (
+            "Do not create or train from this candidate source. Add independently authored, "
+            "substantively distinct prompts and original answers with real provenance; do not "
+            "manufacture diversity by changing numbers, names, punctuation or case labels."
+            if failures else
+            "Source-level template diversity passed; independent rights, human review and "
+            "train/validation family isolation still remain mandatory."
+        ),
+    }
