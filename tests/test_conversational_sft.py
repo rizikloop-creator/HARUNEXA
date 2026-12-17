@@ -102,9 +102,14 @@ class SFTDataTests(unittest.TestCase):
 
             train_path = root / "train.jsonl"
             valid_path = root / "valid.jsonl"
-            train_row = approved_row("train-1", user="Explique água.", answer="Água é H2O.")
+            train_rows = [
+                approved_row("train-1", user="Explique água.", answer="Água é H2O.") | {"category": "lingua"},
+                approved_row("train-2", user="Defina linguagem.", answer="Linguagem permite comunicação.") | {"category": "lingua"},
+                approved_row("train-3", user="Quanto é dois mais dois?", answer="O resultado é quatro.") | {"category": "matematica"},
+                approved_row("train-4", user="Quanto é três vezes três?", answer="O resultado é nove.") | {"category": "matematica"},
+            ]
             valid_row = approved_row("valid-1", user="O que é o Sol?", answer="O Sol é uma estrela.")
-            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            train_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows), encoding="utf-8")
             valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\n", encoding="utf-8")
             output_path = root / "sft.pt"
 
@@ -113,6 +118,9 @@ class SFTDataTests(unittest.TestCase):
                 "--train", str(train_path), "--valid", str(valid_path),
                 "--output", str(output_path), "--steps", "1",
                 "--batch-size", "1", "--eval-interval", "1", "--device", "cpu",
+                "--min-unique-answers-per-category", "2",
+                "--max-dominant-answer-share", "1.0",
+                "--max-dominant-opening-share", "1.0",
             ]
             with patch.object(sys, "argv", arguments):
                 train_sft_main()
@@ -124,7 +132,7 @@ class SFTDataTests(unittest.TestCase):
             self.assertEqual(result["task"], "supervised-fine-tuning-pt-BR-conversations-v1")
             self.assertEqual(result["sft_step"], 1)
             self.assertEqual(result["sft_steps"], 4)
-            self.assertEqual(result["sft_data"]["train_examples"], 1)
+            self.assertEqual(result["sft_data"]["train_examples"], 4)
             self.assertEqual(result["sft_data"]["validation_examples"], 1)
             self.assertTrue(output_path.with_suffix(".metrics.jsonl").is_file())
 

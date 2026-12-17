@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 import urllib.error
@@ -151,14 +152,41 @@ def generate_harunexa(
         timeout=timeout,
     )
     response = result.get("response")
+    if isinstance(response, str) and response.strip():
+        return response.strip()
     if isinstance(response, str):
-        return response
+        raise RuntimeError("HARUNEXA returned empty assistant content; this pair cannot be scored")
     if result.get("error") == "invalid_generated_utf8":
         diagnostic = result.get("diagnostic", {})
         offset = diagnostic.get("byte_offset", "unknown")
         reason = diagnostic.get("reason", "invalid UTF-8")
         return f"[SAÍDA REJEITADA: UTF-8 INVÁLIDO NO BYTE {offset}; {reason}]"
     raise RuntimeError("HARUNEXA response JSON did not contain a text 'response' field")
+
+
+def extract_qwen_content(result: dict[str, Any]) -> str:
+    """Read only the final public message content, never the reasoning channel."""
+    try:
+        choice = result["choices"][0]
+        message = choice["message"]
+        content = message["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Qwen response did not contain choices[0].message.content") from exc
+    if not isinstance(content, str):
+        raise RuntimeError("Qwen response content was not text")
+    # Some llama.cpp builds still wrap an empty reasoning block in message.content
+    # even with reasoning disabled. Remove the wrapper; never expose its contents.
+    content = re.sub(r"<think>.*?</think>", "", content, flags=re.IGNORECASE | re.DOTALL).strip()
+    if not content:
+        reasoning = message.get("reasoning_content")
+        reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
+        finish_reason = choice.get("finish_reason", "unknown")
+        raise RuntimeError(
+            "Qwen final answer is empty after removing think tags "
+            f"(finish_reason={finish_reason}, reasoning_channel_chars={reasoning_chars}); "
+            "reasoning text is never accepted as a final answer."
+        )
+    return content
 
 
 def generate_qwen(
@@ -173,13 +201,7 @@ def generate_qwen(
         token=None,
         timeout=timeout,
     )
-    try:
-        content = result["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("Qwen response did not contain choices[0].message.content") from exc
-    if not isinstance(content, str):
-        raise RuntimeError("Qwen response content was not text")
-    return content
+    return extract_qwen_content(result)
 
 
 def blind_pair(

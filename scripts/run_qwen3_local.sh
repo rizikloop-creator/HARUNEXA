@@ -33,4 +33,7 @@ exec docker run --rm --name harunexa-qwen3-local \
   --port 8081 \
   -c "$QWEN_CONTEXT" \
   -t "$QWEN_THREADS" \
+  --reasoning off \
+  --reasoning-budget 0 \
+  --reasoning-format none \
   -ngl 0
