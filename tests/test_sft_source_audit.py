@@ -61,7 +61,7 @@ class SFTSourceAuditTests(unittest.TestCase):
             max_exact_answer_share=0.25,
             max_answer_opening_share=0.25,
         )
-        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["status"], "PASS", report["failures"])
         self.assertTrue(report["read_only"])
         self.assertEqual(report["records_preserved"], 6)
         self.assertEqual(rows, before)
