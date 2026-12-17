@@ -18,7 +18,7 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
-// Never enable sending until the live /health response confirms generation is allowed.
+// Enable sending only after the live Qwen3 gateway confirms that the model is loaded.
 let engineCanGenerate = false;
 let sending = false;
 let sessions = loadSessions();
@@ -222,44 +222,67 @@ form.addEventListener("submit",async event=>{
  event.preventDefault();
  const typed=input.value.trim();
  if(!typed||sending)return;
- if(!engineCanGenerate&&!globalThis.QWEN3_CONFIG?.apiBaseUrl){$("#hint").textContent="O servidor Qwen3 ainda não está configurado.";return;}
+ if(!globalThis.QWEN3_CONFIG?.apiBaseUrl){
+  $("#hint").textContent="O servidor Qwen3 ainda não está configurado.";
+  return;
+ }
  sending=true; send.disabled=true;
  ensureSession();
  const content=typed+pendingAttachment;
  pendingAttachment="";
  add("user",content);
  input.value="";
- showPending("Gerando com o modelo próprio…");
- $("#hint").textContent="HARUNEXA está pensando…";
- const slow=setTimeout(()=>showPending("Aguardando o servidor Qwen3… a primeira inicialização pode demorar."), 4000);
+ showPending("Conectando ao Qwen3 no servidor…");
+ $("#hint").textContent="Verificando se o modelo está pronto…";
+ const slow=setTimeout(()=>showPending("O servidor gratuito pode estar acordando. Sua pergunta está salva; aguarde a conexão…"),4000);
  try{
-  const engineStatus=await checkEngine();
-  showStatus(engineStatus);
-  if(!engineCanGenerate){
-   add("assistant","O servidor Qwen3 ainda não ficou pronto dentro do limite de espera. Sua pergunta ficou salva no histórico; tente enviar novamente quando o servidor estiver disponível.");
+  const engineStatus=await waitForQwenReady(120000);
+  if(!isGenerationAllowed(engineStatus)){
+   add("assistant","O servidor Qwen3 não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
+   $("#hint").textContent="Qwen3 indisponível no momento.";
    return;
   }
-  const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
-  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
+  const result=await respondWithCognition(
+   history,memory,planner,
+   {
+    max_new_tokens:96,
+    temperature:0.7,
+    top_k:20,
+    top_p:0.8,
+    repetition_penalty:1.05,
+    maxHistoryChars:1050,
+    maxHistoryMessages:6,
+    maxMemories:1,
+    maxSources:1,
+    memoryItemChars:320,
+    memoryContextChars:320,
+    sourceExcerptChars:260,
+    sourceContextChars:300,
+    maxSystemChars:1350,
+   },
+   knowledge,
+   generateReply
+  );
   addAssistantResult(result.answer);
-  $("#hint").textContent="Resposta do modelo próprio validado.";
- } catch(error){
-  if(error instanceof ModelNotConfiguredError){
-   add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
-  } else if(error instanceof EngineUnavailableError){
-   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message+" O envio permanece bloqueado até a API confirmar o estado.");
-  } else {
-   add("assistant","Falha na geração. "+error.message);
+  $("#hint").textContent="Resposta gerada pelo Qwen3 no servidor.";
+ }catch(error){
+  if(error instanceof Qwen3NotConfiguredError){
+   add("assistant","O servidor Qwen3 ainda não foi configurado. Confira qwen3-config.js.");
+  }else if(error instanceof Qwen3UnavailableError){
+   add("assistant","Não consegui concluir a conexão com o Qwen3. "+error.message+" Sua conversa permanece salva no histórico local.");
+  }else{
+   add("assistant","Falha na resposta do Qwen3. "+error.message);
    console.error(error);
   }
   await refreshStatus();
- } finally {
+ }finally{
   clearTimeout(slow);
   sending=false;
   send.disabled=!engineCanGenerate;
-  if(window.matchMedia("(pointer: fine)").matches) input.focus();
+  if(window.matchMedia("(pointer: fine)").matches)input.focus();
  }
 });
+
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
 input.addEventListener("focus",()=>setTimeout(pinComposer, 60));
 window.visualViewport?.addEventListener("resize", pinComposer);
