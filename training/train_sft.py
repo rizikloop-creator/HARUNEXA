@@ -566,7 +566,7 @@ def main() -> None:
                             "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
                             "validation_responses": valid_responses,
                             "train_windows": len(train_examples), "validation_windows": len(valid_examples),
-                            "answer_balance": balance_report,
+                            "prefix_sampling": balance_report,
                         },
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
@@ -585,7 +585,7 @@ def main() -> None:
         "train_responses": train_responses, "train_responses_before_balance": train_responses_before_balance,
         "validation_responses": valid_responses,
         "train_windows": len(train_examples), "validation_windows": len(valid_examples),
-        "answer_balance": balance_report,
+        "prefix_sampling": balance_report,
         "original_checkpoint_unchanged": True,
         "note": "SFT loss is only an optimization metric; human conversation evaluation remains required.",
     }, ensure_ascii=False, indent=2), flush=True)
