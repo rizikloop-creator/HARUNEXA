@@ -285,6 +285,9 @@ def prepare_sft_splits(
         split: [by_id[record_id] for record_id in record_ids]
         for split, record_ids in assignments.items()
     }
+    empty_splits = [split for split, split_rows in rows_by_split.items() if not split_rows]
+    if empty_splits:
+        raise ValueError(f"family-level assignment produced empty splits: {empty_splits}")
 
     _cross_split_family_check(rows_by_split)
     # The same pairwise exact/near question checks used by the trainer are applied
