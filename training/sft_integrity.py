@@ -366,6 +366,23 @@ def validate_train_validation_splits(
             "repeated_exact_questions": repeated,
         }
 
+    train_categories = {
+        row["category"].strip()
+        for row in train_rows
+        if isinstance(row.get("category"), str) and row["category"].strip()
+    }
+    validation_categories = {
+        row["category"].strip()
+        for row in validation_rows
+        if isinstance(row.get("category"), str) and row["category"].strip()
+    }
+    if train_categories != validation_categories:
+        raise ValueError(
+            "SFT category coverage mismatch: "
+            f"missing from train={sorted(validation_categories - train_categories)}, "
+            f"missing from validation={sorted(train_categories - validation_categories)}"
+        )
+
     left, right = per_split["train"], per_split["validation"]
     for label, left_values, right_values in (
         ("ID", left["ids"], right["ids"]),
