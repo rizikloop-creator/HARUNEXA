@@ -1,6 +1,6 @@
 # HARUNEXA
 
-**Modelo operacional atual:** Qwen3 local pelo PocketPal; a HARUNEXA permanece em laboratório até passar por avaliação independente. Consulte o [plano gradual de evolução](docs/GRADUAL_CAPABILITY_ROADMAP_2026-12-17.md).
+**Modelo operacional atual:** Qwen3-0.6B hospedado no Render e conectado ao chat principal da HARUNEXA; a primeira implantação usa GGUF Q2_K, contexto configurado de 1.024 tokens e permanece experimental até passar pelo benchmark de qualidade. A interface preserva histórico e memória explícita no navegador. A HARUNEXA permanece em laboratório até passar por avaliação independente. Consulte o [plano gradual de evolução](docs/GRADUAL_CAPABILITY_ROADMAP_2026-12-17.md) e a [documentação do servidor Qwen3](qwen3_server/README.md).
 
 ## Plano mestre de engenharia
 
