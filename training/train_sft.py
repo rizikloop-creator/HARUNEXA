@@ -273,7 +273,9 @@ def prepare_balanced_training_windows(
         category = row.get("category")
         identifier = row.get("id")
         if not isinstance(category, str) or not category.strip():
-            raise ValueError("every training conversation needs a category")
+            # Older approved fixtures may not carry a category; keep them
+            # compatible by balancing them in one explicit fallback bucket.
+            category = "__uncategorized__"
         if not isinstance(identifier, str) or not identifier:
             raise ValueError("every training conversation needs an id")
         windows = prepare_conversation_examples(row["messages"], tokenizer, block_size)
