@@ -92,8 +92,8 @@ class SFTDataTests(unittest.TestCase):
             train_row = approved_row("train-1", user="Explique a formação dos ventos.")
             train_row.pop("families")
             valid_row = approved_row("valid-1", user="Como funciona o ciclo das rochas?")
-            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\\n", encoding="utf-8")
-            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\\n", encoding="utf-8")
+            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\n", encoding="utf-8")
             arguments = [
                 "train_sft", "--checkpoint", str(checkpoint_path),
                 "--train", str(train_path), "--valid", str(valid_path),
