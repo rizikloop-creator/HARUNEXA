@@ -264,19 +264,18 @@ def prepare_balanced_training_windows(
     prefix_words: int = 5,
     seed: int = 42,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Keep every complete assistant response but weight repeated openings inversely.
+    """Balance categories first, then weight repeated response openings inversely.
 
-    Earlier v3/v4 runs showed a strong opening-token prior: 38% of assistant
-    turns started with "Não". This sampler does not discard or truncate any
-    answer. It assigns each normalized opening family a total sampling mass of
-    one, then splits that mass evenly across all responses and their windows.
-    The source file and validation set are never changed.
+    Every complete assistant answer and all its windows remain available.
+    Each category receives equal total sampling mass; inside each category,
+    each normalized answer-prefix family receives equal mass. Repeated
+    openings therefore cannot dominate while categories remain balanced.
     """
     if prefix_words < 1:
         raise ValueError("prefix_words must be positive")
 
     units: list[dict[str, Any]] = []
-    prefix_counts: Counter[str] = Counter()
+    prefix_counts: Counter[tuple[str, str]] = Counter()
     category_counts: Counter[str] = Counter()
     first_token_counts: Counter[str] = Counter()
     window_count = 0
@@ -308,7 +307,8 @@ def prepare_balanced_training_windows(
 
             prefix = _normalized_response_prefix(response_text, prefix_words)
             first_token = prefix.split(" ", 1)[0] if prefix else "__empty__"
-            prefix_counts[prefix] += 1
+            prefix_key = (category, prefix)
+            prefix_counts[prefix_key] += 1
             category_counts[category] += 1
             first_token_counts[first_token] += 1
             window_count += len(response_windows)
@@ -322,33 +322,48 @@ def prepare_balanced_training_windows(
             })
 
     total_responses = len(units)
-    if not total_responses or not window_count:
+    categories = sorted(category_counts)
+    if not total_responses or not window_count or not categories:
         raise ValueError("no assistant responses available for weighted training")
 
+    prefix_families_by_category: Counter[str] = Counter()
+    for category, _ in prefix_counts:
+        prefix_families_by_category[category] += 1
+
+    category_mass = 1.0 / len(categories)
     train_examples: list[dict[str, Any]] = []
-    prefix_effective_mass: Counter[str] = Counter()
-    first_token_effective_mass: Counter[str] = Counter()
     category_effective_mass: Counter[str] = Counter()
+    first_token_effective_mass: Counter[str] = Counter()
+    category_prefix_mass: Counter[tuple[str, str]] = Counter()
 
     for unit in units:
-        family_count = prefix_counts[unit["prefix"]]
-        response_weight = 1.0 / family_count
+        category = unit["category"]
+        prefix_key = (category, unit["prefix"])
+        family_count = prefix_counts[prefix_key]
+        family_mass = category_mass / prefix_families_by_category[category]
+        response_weight = family_mass / family_count
         per_window_weight = response_weight / len(unit["windows"])
+
         for window in unit["windows"]:
             train_examples.append({
                 **window,
                 "sampling_weight": per_window_weight,
                 "response_prefix": unit["prefix"],
                 "response_first_token": unit["first_token"],
-                "category": unit["category"],
+                "category": category,
             })
-        prefix_effective_mass[unit["prefix"]] += response_weight
+        category_effective_mass[category] += response_weight
         first_token_effective_mass[unit["first_token"]] += response_weight
-        category_effective_mass[unit["category"]] += response_weight
+        category_prefix_mass[prefix_key] += response_weight
 
-    # Each opening family contributes exactly one unit of total sampling mass.
-    if any(abs(value - 1.0) > 1e-9 for value in prefix_effective_mass.values()):
-        raise AssertionError("response-prefix weighting did not equalize family mass")
+    for category in categories:
+        if abs(category_effective_mass[category] - category_mass) > 1e-9:
+            raise AssertionError(f"category sampling mass is not balanced: {category}")
+        for prefix_key, mass in category_prefix_mass.items():
+            if prefix_key[0] == category:
+                expected = category_mass / prefix_families_by_category[category]
+                if abs(mass - expected) > 1e-9:
+                    raise AssertionError(f"prefix family sampling mass is not balanced: {prefix_key}")
 
     total_effective_mass = sum(first_token_effective_mass.values()) or 1.0
     first_token_share = {
@@ -360,17 +375,18 @@ def prepare_balanced_training_windows(
         for token, count in sorted(first_token_counts.items())
     }
     report = {
-        "strategy": "inverse_frequency_by_global_normalized_response_prefix",
+        "strategy": "equal_category_mass_then_inverse_frequency_by_category_prefix",
         "prefix_words": prefix_words,
+        "category_count": len(categories),
         "train_response_occurrences_before_weighting": total_responses,
         "train_response_occurrences_after_weighting": total_responses,
         "train_response_occurrences_dropped": 0,
         "train_windows_before_weighting": window_count,
         "train_windows_after_weighting": len(train_examples),
-        "unique_global_prefix_families": len(prefix_counts),
+        "unique_category_prefix_families": len(prefix_counts),
         "source_responses_preserved": True,
-        "response_prefix_total_mass": len(prefix_counts),
         "category_response_counts": dict(sorted(category_counts.items())),
+        "prefix_families_by_category": dict(sorted(prefix_families_by_category.items())),
         "category_effective_sampling_mass": {
             key: round(value, 6) for key, value in sorted(category_effective_mass.items())
         },
@@ -379,8 +395,8 @@ def prepare_balanced_training_windows(
         "raw_nao_first_token_share": raw_first_token_share.get("nao", 0.0),
         "weighted_nao_first_token_share": first_token_share.get("nao", 0.0),
         "top_raw_prefix_frequencies": [
-            {"prefix": prefix, "count": count}
-            for prefix, count in prefix_counts.most_common(20)
+            {"category": category, "prefix": prefix, "count": count}
+            for (category, prefix), count in prefix_counts.most_common(30)
         ],
     }
     return train_examples, report
