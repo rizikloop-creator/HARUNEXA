@@ -1,9 +1,11 @@
-"""Fail-closed family isolation preflight for a new independent SFT dataset."""
+"""Fail-closed family and repetition audit for an independent SFT dataset."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,11 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def normalize_text(value: str) -> str:
+    """Normalize for exact duplicate detection without removing meaningful words."""
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
 def _load(path: Path, split: str) -> list[dict[str, Any]]:
@@ -37,20 +44,51 @@ def _load(path: Path, split: str) -> list[dict[str, Any]]:
     return rows
 
 
-def validate_family_isolation(paths: dict[str, Path]) -> dict[str, Any]:
-    """Validate IDs, conversation groups, content and four family dimensions."""
+def _validate_messages(row: dict[str, Any], prefix: str) -> list[tuple[str, str]]:
+    messages = row.get("messages")
+    if not isinstance(messages, list) or len(messages) < 2 or len(messages) % 2:
+        raise ValueError(f"{prefix}: messages must contain complete user/assistant pairs")
+    pairs: list[tuple[str, str]] = []
+    for index in range(0, len(messages), 2):
+        user, assistant = messages[index], messages[index + 1]
+        if not isinstance(user, dict) or user.get("role") != "user":
+            raise ValueError(f"{prefix}: messages[{index}] must be a user turn")
+        if not isinstance(assistant, dict) or assistant.get("role") != "assistant":
+            raise ValueError(f"{prefix}: messages[{index + 1}] must be an assistant turn")
+        q, a = user.get("content"), assistant.get("content")
+        if not isinstance(q, str) or not q.strip() or not isinstance(a, str) or not a.strip():
+            raise ValueError(f"{prefix}: every user/assistant turn must contain non-empty text")
+        pairs.append((q.strip(), a.strip()))
+    return pairs
+
+
+def validate_family_isolation(
+    paths: dict[str, Path], *, max_exact_qa_frequency: int = 5
+) -> dict[str, Any]:
+    """Check IDs/groups/content/families/prompt families and repetitive QA pairs."""
     if set(paths) != set(SPLITS):
         raise ValueError("paths must contain exactly train, validation and test")
+    if max_exact_qa_frequency < 1:
+        raise ValueError("max_exact_qa_frequency must be positive")
 
     rows_by_split = {split: _load(paths[split], split) for split in SPLITS}
     ids: dict[str, set[str]] = {}
     groups: dict[str, set[str]] = {}
     contents: dict[str, set[str]] = {}
     families: dict[str, dict[str, set[str]]] = {}
+    prompt_families: dict[str, set[str]] = {}
+    qa_counts: dict[str, Counter[tuple[str, str]]] = {}
+    stats: dict[str, dict[str, Any]] = {}
 
     for split, rows in rows_by_split.items():
         ids[split], groups[split], contents[split] = set(), set(), set()
         families[split] = {dimension: set() for dimension in FAMILY_DIMENSIONS}
+        prompt_families[split] = set()
+        qa_counts[split] = Counter()
+        category_answers: dict[str, list[int]] = defaultdict(list)
+        short_answers = 0
+        assistant_turns = 0
+
         for row in rows:
             line = row["_line"]
             prefix = f"{split}:{line}"
@@ -63,6 +101,7 @@ def validate_family_isolation(paths: dict[str, Path]) -> dict[str, Any]:
             if record_id in ids[split]:
                 raise ValueError(f"{prefix}: duplicate id {record_id}")
             ids[split].add(record_id)
+
             if not isinstance(group_id, str) or not group_id.strip():
                 raise ValueError(f"{prefix}: group_id must be a non-empty string")
             if group_id in groups[split]:
@@ -70,8 +109,7 @@ def validate_family_isolation(paths: dict[str, Path]) -> dict[str, Any]:
             groups[split].add(group_id)
 
             messages = row.get("messages")
-            if not isinstance(messages, list) or not messages:
-                raise ValueError(f"{prefix}: messages must be a non-empty list")
+            pairs = _validate_messages(row, prefix)
             canonical = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             content_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             if content_hash in contents[split]:
@@ -87,17 +125,84 @@ def validate_family_isolation(paths: dict[str, Path]) -> dict[str, Any]:
                     raise ValueError(f"{prefix}: families.{dimension} must be a non-empty stable ID")
                 families[split][dimension].add(family_id.strip())
 
+            row_prompt_families = row.get("prompt_families")
+            if not isinstance(row_prompt_families, list) or not row_prompt_families:
+                raise ValueError(f"{prefix}: prompt_families must be a non-empty list of stable IDs")
+            if any(not isinstance(value, str) or not value.strip() for value in row_prompt_families):
+                raise ValueError(f"{prefix}: every prompt_families item must be a non-empty string")
+            if len(set(row_prompt_families)) != len(row_prompt_families):
+                raise ValueError(f"{prefix}: prompt_families contains duplicates")
+            prompt_families[split].update(value.strip() for value in row_prompt_families)
+
+            category = row.get("category", "__uncategorized__")
+            if not isinstance(category, str) or not category.strip():
+                raise ValueError(f"{prefix}: category must be a non-empty string")
+            for question, answer in pairs:
+                qa_counts[split][(normalize_text(question), normalize_text(answer))] += 1
+                category_answers[category].append(len(answer))
+                short_answers += len(answer) <= 10
+                assistant_turns += 1
+
+        over_limit = [
+            {"frequency": frequency, "question": question, "answer": answer}
+            for (question, answer), frequency in qa_counts[split].most_common(20)
+            if frequency > max_exact_qa_frequency
+        ]
+        if over_limit:
+            sample = [
+                {"frequency": item["frequency"], "question": item["question"][:100]}
+                for item in over_limit[:5]
+            ]
+            raise ValueError(
+                f"{split}: exact question/answer pair frequency exceeds "
+                f"{max_exact_qa_frequency}; review duplicated prompt families: {sample}"
+            )
+
+        stats[split] = {
+            "records": len(rows),
+            "assistant_turns": assistant_turns,
+            "unique_exact_qa_pairs": len(qa_counts[split]),
+            "duplicate_exact_qa_occurrences": sum(
+                frequency - 1 for frequency in qa_counts[split].values() if frequency > 1
+            ),
+            "max_exact_qa_frequency": max(qa_counts[split].values(), default=0),
+            "prompt_family_count": len(prompt_families[split]),
+            "answers_le_10_chars": short_answers,
+            "answer_length_by_category": {
+                category: {
+                    "count": len(lengths),
+                    "median_chars": sorted(lengths)[len(lengths) // 2],
+                    "minimum_chars": min(lengths),
+                }
+                for category, lengths in sorted(category_answers.items())
+            },
+            "sha256": _sha256(paths[split]),
+            "unique_families": {
+                dimension: len(families[split][dimension])
+                for dimension in FAMILY_DIMENSIONS
+            },
+        }
+
     for index, left in enumerate(SPLITS):
         for right in SPLITS[index + 1:]:
             shared_ids = ids[left] & ids[right]
             shared_groups = groups[left] & groups[right]
             shared_content = contents[left] & contents[right]
+            shared_prompts = prompt_families[left] & prompt_families[right]
+            shared_qa = set(qa_counts[left]) & set(qa_counts[right])
             if shared_ids:
                 raise ValueError(f"id leakage between {left} and {right}: {sorted(shared_ids)[:3]}")
             if shared_groups:
                 raise ValueError(f"group_id leakage between {left} and {right}: {sorted(shared_groups)[:3]}")
             if shared_content:
                 raise ValueError(f"duplicate conversation content between {left} and {right}")
+            if shared_prompts:
+                raise ValueError(
+                    f"prompt family leakage between {left} and {right}: {sorted(shared_prompts)[:3]}"
+                )
+            if shared_qa:
+                raise ValueError(f"exact question/answer leakage between {left} and {right}")
+
             for dimension in FAMILY_DIMENSIONS:
                 shared = families[left][dimension] & families[right][dimension]
                 if shared:
@@ -106,23 +211,15 @@ def validate_family_isolation(paths: dict[str, Path]) -> dict[str, Any]:
                     )
 
     return {
-        "status": "FAMILY_ISOLATION_PASSED",
-        "splits": {
-            split: {
-                "records": len(rows_by_split[split]),
-                "sha256": _sha256(paths[split]),
-                "unique_families": {
-                    dimension: len(families[split][dimension])
-                    for dimension in FAMILY_DIMENSIONS
-                },
-            }
-            for split in SPLITS
-        },
+        "status": "FAMILY_AND_QUALITY_ISOLATION_PASSED",
+        "splits": stats,
         "family_dimensions_checked": list(FAMILY_DIMENSIONS),
+        "prompt_families_checked": True,
+        "max_exact_qa_frequency": max_exact_qa_frequency,
         "v3_reuse": "BLOCKED",
         "limitations": [
-            "This is a structural leakage check, not a legal or quality approval.",
-            "Human review must approve each response before SFT.",
+            "This is a structural/repetition check, not a legal or human quality approval.",
+            "Every response still needs human review and source-level rights approval.",
             "The reserved test split must remain unused for training and model selection.",
         ],
     }
@@ -133,12 +230,12 @@ def main() -> None:
     for split in SPLITS:
         parser.add_argument(f"--{split}", required=True, type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--max-exact-qa-frequency", type=int, default=5)
     args = parser.parse_args()
-    report = validate_family_isolation({
-        "train": args.train,
-        "validation": args.validation,
-        "test": args.test,
-    })
+    report = validate_family_isolation(
+        {"train": args.train, "validation": args.validation, "test": args.test},
+        max_exact_qa_frequency=args.max_exact_qa_frequency,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
