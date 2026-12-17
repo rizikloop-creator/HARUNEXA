@@ -155,6 +155,76 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Run blind diagnostic comparison of immutable base checkpoint versus Qwen3
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HARUNEXA_PERSONAL_TEST_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export HARUNEXA_PERSONAL_TEST_RATE_LIMIT_PER_MINUTE="120"
+          python -m training.serve \
+            --checkpoint "${{ steps.base.outputs.checkpoint }}" \
+            --expected-sha256 "${{ steps.base.outputs.sha256 }}" \
+            --host 127.0.0.1 --port 8765 --device cpu \
+            > /tmp/harunexa-base-diagnostic.log 2>&1 &
+          HARUNEXA_PID=$!
+          QWEN_MODEL="$QWEN_MODEL" QWEN_CONTEXT="$QWEN_CONTEXT" QWEN_THREADS="$QWEN_THREADS" \
+            sh scripts/run_qwen3_local.sh > /tmp/qwen3-base-diagnostic.log 2>&1 &
+          QWEN_PID=$!
+          cleanup() {
+            kill "$HARUNEXA_PID" "$QWEN_PID" 2>/dev/null || true
+            docker rm -f harunexa-qwen3-local >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          READY=0
+          for i in $(seq 1 180); do
+            if curl -fsS http://127.0.0.1:8765/health >/tmp/harunexa-base-health.json 2>/dev/null \
+              && curl -fsS http://127.0.0.1:8081/v1/models >/tmp/qwen3-base-models.json 2>/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 5
+          done
+          test "$READY" = "1"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          h=json.loads(Path("/tmp/harunexa-base-health.json").read_text(encoding="utf-8"))
+          assert h["ready"] is True
+          assert h["provider"] == "own-model"
+          assert h["generation_enabled"] is False
+          assert h["context_tokens"] == 220
+          assert h["checkpoint_sha256"] == "${{ steps.base.outputs.sha256 }}"
+          print(json.dumps({"model_id":h["model_id"],"checkpoint_sha256":h["checkpoint_sha256"],
+                            "checkpoint_step":h["checkpoint_step"],"generation_enabled":h["generation_enabled"]}))
+          PY
+          python scripts/compare_local_models.py \
+            --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
+            --output /tmp/harunexa-sft-v5-base-qwen3-blind-pairs.jsonl \
+            --harunexa-url http://127.0.0.1:8765 \
+            --qwen-url http://127.0.0.1:8081 \
+            --qwen-model "$QWEN_MODEL" \
+            --max-tokens 128 --temperature 0.2 --top-k 40 --top-p 0.95 \
+            --repeat-penalty 1.08 --timeout 300 --blind-seed 20261217
+          cp /tmp/harunexa-sft-v5-base-qwen3-blind-pairs.jsonl.key.json /tmp/harunexa-sft-v5-base-qwen3-blind-key.json
+
+      - name: Upload immutable-base blind comparison pairs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-sft-v5-base-qwen3-blind-review
+          path: /tmp/harunexa-sft-v5-base-qwen3-blind-pairs.jsonl
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload immutable-base A/B identity key separately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harunexa-sft-v5-base-qwen3-private-unblind-key
+          path: /tmp/harunexa-sft-v5-base-qwen3-blind-key.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Enforce minimum diversity before any SFT
         run: |
           python - <<'PY'
