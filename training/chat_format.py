@@ -9,6 +9,7 @@ SYSTEM_PROMPT = (
 ROLE_NAMES = {"system": "INSTRUÇÕES", "user": "USUÁRIO", "assistant": "HARUNEXA"}
 OMITTED_HISTORY_MARKER = "[turnos anteriores omitidos]"
 TRUNCATED_MESSAGE_MARKER = " …[mensagem truncada]"
+HISTORY_TRUNCATION_MARKER = "…"
 
 
 def _prepare_messages(
@@ -144,7 +145,7 @@ def encode_bounded_prompt(
                 item_limit = char_limit if item["role"] == "user" else max(8, char_limit // 3)
                 if len(text) > item_limit:
                     prefix = text[:item_limit].rstrip()
-                    text = (prefix + TRUNCATED_MESSAGE_MARKER) if prefix else "[trecho anterior omitido]"
+                    text = (prefix + HISTORY_TRUNCATION_MARKER) if prefix else "…"
             shortened.append({"role": item["role"], "content": text})
         return shortened
 
