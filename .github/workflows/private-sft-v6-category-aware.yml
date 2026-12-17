@@ -4,7 +4,7 @@ name: HARUNEXA category-aware private SFT v6 and blind Qwen3 comparison
 on:
   push:
     branches:
-      - train/sft-v6-category-aware-2026-12-17
+      - train/sft-v6-category-aware-retry-2026-12-17
     paths:
       - "training/train_sft.py"
       - "training/serve.py"
