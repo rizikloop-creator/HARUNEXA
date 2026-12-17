@@ -78,6 +78,19 @@ class LocalModelComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "empty public assistant content"):
             extract_qwen_content(result)
 
+    def test_qwen_final_content_strips_empty_think_wrapper(self):
+        result = {"choices": [{"finish_reason": "stop", "message": {
+            "content": "<think>\\n\\n</think>\\n\\nResposta final em português."
+        }}]}
+        self.assertEqual(extract_qwen_content(result), "Resposta final em português.")
+
+    def test_qwen_reasoning_only_wrapper_is_rejected(self):
+        result = {"choices": [{"finish_reason": "stop", "message": {
+            "content": "<think>raciocínio interno sem resposta final</think>"
+        }}]}
+        with self.assertRaisesRegex(RuntimeError, "empty after removing think tags"):
+            extract_qwen_content(result)
+
     def test_blind_pair_outputs_do_not_contain_model_identity(self):
         row, key = blind_pair(
             "Resposta de teste A",
