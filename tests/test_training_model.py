@@ -5,6 +5,14 @@ TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
 
 @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is an optional dependency in lightweight CI")
 class CausalModelTests(unittest.TestCase):
+    def test_model_config_rejects_odd_head_dimension_required_by_rope(self):
+        from training.model import ModelConfig
+
+        # RoPE pairs the last dimension into real/imaginary components.
+        # A 9-dimensional head passes divisibility by one but cannot be paired.
+        with self.assertRaisesRegex(ValueError, "per-head dimension must be even"):
+            ModelConfig(block_size=16, n_layer=1, n_head=1, n_embd=9).validate()
+
     def test_forward_and_loss(self):
         import torch
         from training.model import HarunexaGPT, ModelConfig
