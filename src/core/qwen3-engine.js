@@ -5,7 +5,7 @@ const state = {
   generation_enabled: false,
   experimental: true,
   provider: "qwen3",
-  model_id: "Qwen3-0.6B-Q2_K",
+  model_id: "Qwen3-0.6B-Q4_K_M",
   reason: "api-not-configured",
 };
 
@@ -133,7 +133,7 @@ export async function generateReply(messages, options = {}) {
 
   const requestedTokens = Number(options.max_new_tokens ?? options.max_tokens ?? 96);
   const payload = {
-    model: health.model_id || globalThis.QWEN3_CONFIG?.model || "Qwen3-0.6B-Q2_K",
+    model: health.model_id || globalThis.QWEN3_CONFIG?.model || "Qwen3-0.6B-Q4_K_M",
     messages,
     max_tokens: Math.max(1, Math.min(128, Number.isFinite(requestedTokens) ? Math.floor(requestedTokens) : 96)),
     temperature: Math.max(0.1, Math.min(1.1, Number(options.temperature ?? 0.7))),
