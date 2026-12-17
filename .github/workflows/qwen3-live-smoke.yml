@@ -1,0 +1,52 @@
+name: Qwen3 live inference smoke
+
+on:
+  push:
+    paths:
+      - ".github/workflows/qwen3-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qwen3-live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Wait for the Qwen3 model to become ready
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://harunexa-qwen3-rizik.onrender.com"
+          ready=0
+          for attempt in $(seq 1 18); do
+            code="$(curl --silent --show-error --max-time 20 -o /tmp/qwen-health.json -w '%{http_code}' "$url/health" || true)"
+            echo "Health attempt $attempt returned HTTP ${code:-000}"
+            if [ "$code" = "200" ] && jq -e '.ready == true and .provider == "qwen3"' /tmp/qwen-health.json >/dev/null; then
+              jq '{ready, provider, model_id, quantization, context_tokens, max_output_tokens, quality_status, experimental}' /tmp/qwen-health.json
+              ready=1
+              break
+            fi
+            if [ -f /tmp/qwen-health.json ]; then
+              jq -c '{ready, loading, error}' /tmp/qwen-health.json || true
+            fi
+            sleep 10
+          done
+          test "$ready" = "1"
+
+      - name: Send one real Portuguese prompt to the hosted model
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://harunexa-qwen3-rizik.onrender.com/v1/chat/completions"
+          payload='{"model":"Qwen3-0.6B-Q2_K","messages":[{"role":"system","content":"/no_think Responda em português brasileiro."},{"role":"user","content":"Responda exatamente com este texto: QWEN3_OK"}],"max_tokens":24,"temperature":0.1,"top_p":0.8,"top_k":20,"repeat_penalty":1.05,"stream":false}'
+          code="$(curl --silent --show-error --max-time 240 -o /tmp/qwen-response.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -H 'Origin: https://rizikloop-creator.github.io' \
+            --data "$payload" "$url")"
+          echo "Inference returned HTTP $code"
+          test "$code" = "200"
+          jq -e '.choices[0].message.content and (.choices[0].message.content | length > 0)' /tmp/qwen-response.json >/dev/null
+          jq -r '.choices[0].message.content' /tmp/qwen-response.json
+          echo "QWEN3_LIVE_INFERENCE_OK"
