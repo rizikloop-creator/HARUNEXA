@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101827">
-<title>HARUNEXA × Qwen3 — Avaliação privada</title>
+<title>Qwen3 principal — HARUNEXA experimental</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364e;--txt:#edf3fb;--muted:#9fb0c6;--accent:#65d4bd;--warn:#f4c66a}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17263d,var(--bg) 55%);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -19,84 +19,127 @@ small,.muted{color:var(--muted)}a{color:var(--accent)}#health{white-space:pre-wr
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.answer{min-height:180px;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;border:1px solid var(--line);border-radius:12px;padding:14px}.answer h3{margin:0 0 8px;font-size:15px;color:var(--accent)}.answer .body{white-space:pre-wrap}
 #status{color:var(--muted);font-size:13px;margin-top:8px;min-height:22px}.footer{color:var(--muted);font-size:12px;margin-top:20px}
 @media(max-width:680px){.grid{grid-template-columns:1fr}main{padding-top:18px}.panel{padding:13px}h1{font-size:21px}}
+
+details.panel{padding:0;overflow:hidden}
+details.panel>summary{cursor:pointer;padding:16px;font-weight:800;color:var(--accent);list-style-position:inside}
+details.panel[open]>summary{border-bottom:1px solid var(--line)}
+.details-body{padding:14px}
+#qwenHistory{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1422;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:75px}
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><div class="mark">H×Q</div><div><h1>HARUNEXA × Qwen3</h1><div class="sub">Bancada privada para comparar respostas com a mesma pergunta.</div></div><span class="tag">EXPERIMENTAL</span></div>
-  <div class="notice"><b>Atenção:</b> o serviço atualmente carrega o checkpoint smoke de 120 passos, vocabulário 257 e contexto 64. Esta é uma observação do estado atual, não uma versão conversacional aprovada. Não envie dados pessoais nem segredos.</div>
+  <div class="top"><div class="mark">Q3</div><div><h1>Qwen3 — modelo principal</h1><div class="sub">Uso local pelo PocketPal no iPhone. HARUNEXA fica preservada no laboratório, sem bloquear suas conversas.</div></div><span class="tag">QWEN3 PRIMEIRO</span></div>
+  <div class="notice" style="border-color:#38675f;background:#132b2a;color:#c8f4e9"><b>Como funciona:</b> o Qwen3 roda no PocketPal, no próprio iPhone. Esta página organiza as perguntas, copia para o PocketPal e registra aqui as respostas que você colar. Ela não envia suas conversas à HARUNEXA nem a outro servidor.</div>
 
   <section class="panel">
-    <div class="row">
-      <div style="flex:2">
-        <label for="token">Token privado do serviço de avaliação HARUNEXA</label>
-        <input id="token" type="password" autocomplete="off" placeholder="Cole aqui o token do Render; ele não será salvo">
-        <small>O token fica apenas na memória desta página e não é incluído no repositório.</small>
-      </div>
-      <button id="healthBtn" class="secondary">Verificar serviço</button>
-      <button id="clearToken" class="secondary">Limpar token</button>
-    </div>
-    <div id="health" aria-live="polite">Consultando /health…</div>
-    <p class="muted">Para obter/copiar o segredo: <a href="https://dashboard.render.com/web/srv-dch0i96q1p3s73fo02qg/env" target="_blank" rel="noopener">abrir variáveis do serviço privado no Render</a> e copiar o valor de HARUNEXA_PERSONAL_TEST_TOKEN. Não compartilhe esse valor no chat.</p>
+    <b>Passo 1 — preparar o Qwen3</b>
+    <p class="muted">Abra o PocketPal, carregue o modelo Qwen3 que já está instalado (a bancada anterior indicava Qwen3-0.6B Q8_0) e mantenha a mesma conversa aberta no PocketPal para preservar o contexto entre mensagens.</p>
+    <b>Passo 2 — enviar uma pergunta</b>
+    <label for="prompt" style="margin-top:12px">Sua pergunta</label>
+    <textarea id="prompt" maxlength="10000" placeholder="Digite uma pergunta para o Qwen3: português, raciocínio, matemática, programação ou conversa..."></textarea>
+    <div class="row" style="margin-top:10px"><button id="copyPrompt">Copiar pergunta para o PocketPal</button><button id="clearPrompt" class="secondary">Limpar campo</button></div>
+    <div id="status" role="status" aria-live="polite">Digite uma pergunta, copie e cole no chat do Qwen3 no PocketPal.</div>
   </section>
 
   <section class="panel">
-    <label for="prompt">Pergunta para os dois modelos</label>
-    <textarea id="prompt" maxlength="10000" placeholder="Digite uma pergunta para testar português, raciocínio, matemática, programação ou conversa..."></textarea>
-    <div class="row" style="margin-top:10px">
-      <button id="copyPrompt" class="secondary">Copiar pergunta para o Qwen3</button>
-      <button id="askHarunexa">Enviar para HARUNEXA</button>
-    </div>
-    <div id="status" role="status" aria-live="polite"></div>
+    <b>Passo 3 — registrar a resposta do Qwen3</b>
+    <p class="muted">Depois de receber a resposta no PocketPal, copie-a, volte para esta página e cole abaixo. Não precisa de token nem de serviço HARUNEXA.</p>
+    <label for="qwenPaste">Resposta recebida do Qwen3</label>
+    <textarea id="qwenPaste" placeholder="Cole aqui a resposta do Qwen3..."></textarea>
+    <div class="row" style="margin-top:10px"><button id="saveQwen">Registrar resposta</button><button id="newConversation" class="secondary">Nova conversa</button></div>
   </section>
 
-  <section class="grid">
-    <article class="panel answer"><h3>HARUNEXA — modelo próprio</h3><div id="harunexaAnswer" class="body">Aguardando uma pergunta.</div></article>
-    <article class="panel answer"><h3>Qwen3 — PocketPal no iPhone</h3><div id="qwenAnswer" class="body">Abra o PocketPal, use o Qwen3-0.6B Q8_0 e cole a mesma pergunta. Depois cole a resposta aqui.</div></article>
-  </section>
   <section class="panel">
-    <label for="qwenPaste">Colar resposta recebida do Qwen3</label>
-    <textarea id="qwenPaste" placeholder="Cole aqui a resposta do Qwen3 no PocketPal..."></textarea>
-    <div class="row" style="margin-top:10px">
-      <button id="saveQwen">Registrar resposta do Qwen3</button>
-      <button id="newTest" class="secondary">Nova comparação</button>
+    <b>Histórico desta sessão</b>
+    <p class="muted">O histórico mostrado abaixo fica somente na memória desta aba. Recarregar a página limpa este registro; o histórico original do PocketPal permanece no próprio PocketPal.</p>
+    <div id="qwenHistory">Nenhuma mensagem registrada ainda.</div>
+  </section>
+
+  <details class="panel" id="harunexaLab">
+    <summary>HARUNEXA — laboratório experimental (opcional)</summary>
+    <div class="details-body">
+      <div class="notice" style="border-color:#7d642d;background:#2a2415;color:#f8e6b6"><b>Estado conhecido:</b> o serviço de avaliação carrega um checkpoint smoke de 120 passos, vocabulário 257 e contexto 64. Ele não foi validado como modelo conversacional. Não será usado como cérebro principal e não precisa ser ativado para usar o Qwen3.</div>
+      <label for="token">Token privado de avaliação da HARUNEXA</label>
+      <input id="token" type="password" autocomplete="off" placeholder="Opcional — cole o token do Render somente para testar a HARUNEXA">
+      <small>O token fica apenas na memória desta página e não é enviado ao repositório.</small>
+      <div class="row" style="margin-top:10px"><button id="healthBtn" class="secondary">Verificar estado do serviço</button><button id="clearToken" class="secondary">Limpar token</button></div>
+      <div id="health" aria-live="polite">Estado do serviço ainda não consultado.</div>
+      <p class="muted">A verificação de estado consulta apenas /health; ela não testa o token. Para obter o segredo, abra <a href="https://dashboard.render.com/web/srv-dch0i96q1p3s73fo02qg/env" target="_blank" rel="noopener">as variáveis do serviço privado no Render</a> e localize HARUNEXA_PERSONAL_TEST_TOKEN. Não compartilhe o valor no chat.</p>
+      <label for="haruPrompt" style="margin-top:14px">Pergunta opcional para a HARUNEXA experimental</label>
+      <textarea id="haruPrompt" maxlength="10000" placeholder="Use somente para diagnóstico; não é o modelo principal."></textarea>
+      <button id="askHarunexa" style="margin-top:10px">Testar HARUNEXA experimental</button>
+      <div id="haruStatus" role="status" aria-live="polite"></div>
+      <div id="harunexaAnswer" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px">Aguardando um teste opcional.</div>
     </div>
-  </section>
-  <section class="panel">
-    <b>Histórico da HARUNEXA nesta sessão</b>
-    <p class="muted">O histórico é mantido somente na memória desta página. Para comparar continuidade, mantenha a mesma conversa aberta no PocketPal e envie a mesma sequência de mensagens ao Qwen3.</p>
-    <div id="history" class="muted">Nenhuma mensagem enviada.</div>
-  </section>
-  <div class="footer">Avaliação pessoal, não pública. A rota usada é /personal-test e exige token. As respostas não são armazenadas por esta página nem pelo endpoint; a geração pode ser lenta ou falhar. O endpoint aplica limite de chamadas por minuto.</div>
+  </details>
+  <div class="footer">Qwen3 é executado localmente no PocketPal. Esta página é uma ponte de copiar/colar, não uma conexão automática com a API local. O Safari no iPhone não consegue chamar diretamente a API HTTP local do PocketPal a partir desta página HTTPS. A HARUNEXA permanece isolada para desenvolvimento e validação gradual.</div>
 </main>
 <script>
 (() => {
   const API = "https://harunexa-personal-eval-rizik.onrender.com";
   const $ = id => document.getElementById(id);
-  let messages = [];
-  let currentPrompt = "";
-  let busy = false;
+  let qwenTurns = [];
+  let pendingPrompt = "";
+  let harunexaMessages = [];
+  let haruBusy = false;
 
   function setStatus(message, bad=false) {
     $("status").textContent = message;
     $("status").style.color = bad ? "#ff9c9c" : "#9fb0c6";
   }
-  function showHistory() {
-    $("history").textContent = messages.map(m => (m.role === "user" ? "Você: " : "HARUNEXA: ") + m.content).join("\n\n") || "Nenhuma mensagem enviada.";
+  function showQwenHistory() {
+    $("qwenHistory").textContent = qwenTurns.map(m =>
+      (m.role === "user" ? "VOCÊ" : "QWEN3") + "\n" + m.content
+    ).join("\n\n────────────────────\n\n") || "Nenhuma mensagem registrada ainda.";
   }
+
+  $("copyPrompt").addEventListener("click", async () => {
+    const prompt = $("prompt").value.trim();
+    if (!prompt) return setStatus("Digite a pergunta primeiro.", true);
+    pendingPrompt = prompt;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setStatus("Pergunta copiada. Abra o PocketPal, cole no chat do Qwen3 e envie.");
+    } catch {
+      $("prompt").focus(); $("prompt").select();
+      setStatus("Não consegui copiar automaticamente. O texto está selecionado para você copiar.");
+    }
+  });
+
+  $("clearPrompt").addEventListener("click", () => {
+    $("prompt").value = ""; $("qwenPaste").value = ""; pendingPrompt = "";
+    setStatus("Campos limpos. Nenhuma conversa foi apagada.");
+  });
+
+  $("saveQwen").addEventListener("click", () => {
+    const answer = $("qwenPaste").value.trim();
+    const prompt = pendingPrompt || $("prompt").value.trim();
+    if (!prompt) return setStatus("Digite a pergunta que você enviou ao Qwen3.", true);
+    if (!answer) return setStatus("Cole a resposta recebida do Qwen3.", true);
+    qwenTurns.push({role:"user",content:prompt},{role:"assistant",content:answer});
+    showQwenHistory();
+    $("qwenPaste").value = ""; $("prompt").value = ""; pendingPrompt = "";
+    setStatus("Resposta registrada nesta sessão. A conversa original continua no PocketPal.");
+  });
+
+  $("newConversation").addEventListener("click", () => {
+    qwenTurns = []; pendingPrompt = ""; $("prompt").value = ""; $("qwenPaste").value = "";
+    showQwenHistory();
+    setStatus("Registro desta página limpo. Para iniciar do zero, também abra uma nova conversa no PocketPal.");
+  });
+
   async function checkHealth() {
-    $("health").textContent = "Consultando serviço…";
+    $("health").textContent = "Consultando estado do serviço…";
     try {
       const response = await fetch(API + "/health", {cache:"no-store"});
       const data = await response.json();
       $("health").textContent =
         "Status HTTP: " + response.status +
         "\nModelo: " + (data.model_id || "não informado") +
-        "\nCheckpoint: " + (data.checkpoint_sha256 || "não informado") +
         "\nPassos: " + (data.checkpoint_step ?? "—") +
         "\nVocabulário: " + (data.vocab_size ?? "—") +
         "\nContexto: " + (data.context_tokens ?? "—") +
-        "\nDispositivo: " + (data.device || "—") +
         "\nQualidade: " + (data.quality_status || "—") +
         "\nGeração pública: " + (data.generation_enabled ? "liberada" : "bloqueada") +
         "\nAvaliação experimental: " + (data.experimental ? "sim" : "não");
@@ -104,85 +147,49 @@ small,.muted{color:var(--muted)}a{color:var(--accent)}#health{white-space:pre-wr
       $("health").textContent = "Não foi possível consultar /health: " + error.message;
     }
   }
-
   $("healthBtn").addEventListener("click", checkHealth);
   $("clearToken").addEventListener("click", () => {
-    $("token").value = "";
-    setStatus("Token apagado desta página.");
+    $("token").value = ""; $("haruStatus").textContent = "Token apagado desta página.";
   });
-  $("copyPrompt").addEventListener("click", async () => {
-    const prompt = $("prompt").value.trim();
-    if (!prompt) return setStatus("Digite a pergunta primeiro.", true);
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setStatus("Pergunta copiada. Cole no PocketPal com o Qwen3.");
-    } catch {
-      $("prompt").focus(); $("prompt").select();
-      setStatus("Selecione e copie a pergunta manualmente.");
-    }
-  });
+
   $("askHarunexa").addEventListener("click", async () => {
-    const prompt = $("prompt").value.trim();
+    const prompt = $("haruPrompt").value.trim();
     const token = $("token").value.trim();
-    if (busy) return;
-    if (!token) return setStatus("Cole o token privado do Render antes de enviar.", true);
-    if (!prompt) return setStatus("Digite uma pergunta.", true);
-    if (prompt.length > 10000) return setStatus("Pergunta muito longa.", true);
-    busy = true; $("askHarunexa").disabled = true;
-    currentPrompt = prompt;
-    $("harunexaAnswer").textContent = "Gerando resposta experimental…";
-    $("qwenAnswer").textContent = "Use Copiar pergunta, consulte o Qwen3 no PocketPal e cole a resposta no campo abaixo.";
-    $("qwenPaste").value = "";
-    messages.push({role:"user",content:prompt});
-    setStatus("Enviando ao endpoint privado. O modelo pode demorar.");
+    if (haruBusy) return;
+    if (!token) return $("haruStatus").textContent = "Token não informado. O Qwen3 continua funcionando sem ele.";
+    if (!prompt) return $("haruStatus").textContent = "Digite uma pergunta para o teste opcional.";
+    haruBusy = true; $("askHarunexa").disabled = true;
+    $("harunexaAnswer").textContent = "Executando teste experimental…";
+    harunexaMessages.push({role:"user",content:prompt});
+    $("haruStatus").textContent = "Enviando ao endpoint privado da HARUNEXA…";
     try {
       const response = await fetch(API + "/personal-test", {
         method:"POST",
         headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
-        body:JSON.stringify({
-          messages,
-          options:{max_new_tokens:64,temperature:0.8,top_k:40,top_p:0.95,repetition_penalty:1.08}
-        })
+        body:JSON.stringify({messages:harunexaMessages,options:{max_new_tokens:64,temperature:0.8,top_k:40,top_p:0.95,repetition_penalty:1.08}})
       });
       const data = await response.json();
       if (!response.ok) {
-        messages.pop();
-        const message = response.status === 404 ? "Token não configurado/incorreto. Confira HARUNEXA_PERSONAL_TEST_TOKEN no Render."
+        harunexaMessages.pop();
+        const message = response.status === 404 ? "Token não aceito. Confira HARUNEXA_PERSONAL_TEST_TOKEN no Render."
           : response.status === 403 ? "Origem do navegador não autorizada no serviço."
           : response.status === 429 ? "Limite de chamadas atingido. Aguarde um minuto."
           : (data.message || data.error || "Falha HTTP " + response.status);
-        $("harunexaAnswer").textContent = message;
-        setStatus(message, true);
+        $("harunexaAnswer").textContent = message; $("haruStatus").textContent = message;
         return;
       }
       const answer = data.response || "(resposta vazia)";
-      messages.push({role:"assistant",content:answer});
+      harunexaMessages.push({role:"assistant",content:answer});
       $("harunexaAnswer").textContent = answer;
-      setStatus("Resposta recebida. experimental=" + data.experimental + " · passo=" + data.checkpoint_step + " · " + (data.generation_seconds ?? "—") + " s");
-      showHistory();
+      $("haruStatus").textContent = "Resposta experimental recebida · passo " + data.checkpoint_step + " · " + (data.generation_seconds ?? "—") + " s";
     } catch (error) {
-      messages.pop();
+      harunexaMessages.pop();
       $("harunexaAnswer").textContent = "Falha ao conectar: " + error.message;
-      setStatus("Falha de rede/CORS ao chamar o serviço privado.", true);
+      $("haruStatus").textContent = "Falha de rede/CORS no teste experimental.";
     } finally {
-      busy = false; $("askHarunexa").disabled = false;
+      haruBusy = false; $("askHarunexa").disabled = false;
     }
   });
-  $("saveQwen").addEventListener("click", () => {
-    const answer = $("qwenPaste").value.trim();
-    if (!currentPrompt) return setStatus("Gere primeiro uma resposta da HARUNEXA para esta pergunta.", true);
-    if (!answer) return setStatus("Cole a resposta do Qwen3.", true);
-    $("qwenAnswer").textContent = answer;
-    setStatus("Resposta do Qwen3 registrada nesta comparação.");
-  });
-  $("newTest").addEventListener("click", () => {
-    $("prompt").value = ""; $("qwenPaste").value = "";
-    $("harunexaAnswer").textContent = "Aguardando uma pergunta.";
-    $("qwenAnswer").textContent = "Abra o PocketPal, use o Qwen3-0.6B Q8_0 e cole a mesma pergunta. Depois cole a resposta aqui.";
-    currentPrompt = "";
-    setStatus("Pronto para outra comparação. O histórico da HARUNEXA foi mantido.");
-  });
-  checkHealth();
 })();
 </script>
 </body>
