@@ -12,8 +12,9 @@ This service hosts the Qwen3 model used by the main HARUNEXA website. The first 
 - License shown on the community model card: Apache-2.0
 - Runtime: llama.cpp server, OpenAI-compatible `/v1/chat/completions`
 - Initial context: 1,024 tokens; one inference slot; CPU only; 128 generated tokens maximum.
+- Reasoning mode: explicitly disabled with llama.cpp `chat_template_kwargs.enable_thinking=false` so short replies are returned in `message.content` instead of exhausting the output budget in hidden reasoning.
 
-The model card describes Q4_K_M as a balanced-quality quantization. It is not the user's local Q8_0 model and cannot be assumed to match Q8_0 output quality. The 1,024-token context is the deployed setting, not the model's native maximum.
+The model card describes Q4_K_M as a balanced-quality quantization. Qwen3's default thinking mode is disabled for this first low-latency conversational deployment; a later reasoning mode can be added deliberately with its own output budget and UI handling. It is not the user's local Q8_0 model and cannot be assumed to match Q8_0 output quality. The 1,024-token context is the deployed setting, not the model's native maximum.
 
 ## Hosting constraints and acceptance
 

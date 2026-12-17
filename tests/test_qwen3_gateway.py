@@ -25,6 +25,7 @@ class Qwen3GatewayTests(unittest.TestCase):
         self.assertEqual(payload["model"], gateway.MODEL_ID)
         self.assertEqual(payload["max_tokens"], gateway.MAX_OUTPUT_TOKENS)
         self.assertEqual(payload["messages"][-1]["content"], "Explique fotossíntese.")
+        self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
         self.assertFalse(payload["stream"])
 
     def test_rejects_invalid_roles_and_missing_user(self):

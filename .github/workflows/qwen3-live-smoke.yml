@@ -41,13 +41,14 @@ jobs:
         run: |
           set -euo pipefail
           url="https://harunexa-qwen3-rizik.onrender.com/v1/chat/completions"
-          payload='{"model":"Qwen3-0.6B-Q4_K_M","messages":[{"role":"system","content":"/no_think Responda em português brasileiro."},{"role":"user","content":"Responda exatamente com este texto: QWEN3_OK"}],"max_tokens":24,"temperature":0.1,"top_p":0.8,"top_k":20,"repeat_penalty":1.05,"stream":false}'
+          payload='{"model":"Qwen3-0.6B-Q4_K_M","messages":[{"role":"system","content":"/no_think Responda em português brasileiro."},{"role":"user","content":"Responda exatamente com este texto: QWEN3_OK"}],"max_tokens":24,"temperature":0.1,"top_p":0.8,"top_k":20,"repeat_penalty":1.05,"chat_template_kwargs":{"enable_thinking":false},"stream":false}'
           code="$(curl --silent --show-error --max-time 240 -o /tmp/qwen-response.json -w '%{http_code}' \
             -H 'Content-Type: application/json' \
             -H 'Origin: https://rizikloop-creator.github.io' \
             --data "$payload" "$url")"
           echo "Inference returned HTTP $code"
           test "$code" = "200"
+          jq -c '.choices[0] | {finish_reason, content_type:(.message.content|type), content_length:(if (.message.content|type) == "string" then (.message.content|length) else 0 end), has_reasoning_content:(.message|has("reasoning_content")), reasoning_content_length:(if (.message.reasoning_content|type) == "string" then (.message.reasoning_content|length) else 0 end), usage}' /tmp/qwen-response.json
           jq -e '.choices[0].message.content and (.choices[0].message.content | length > 0)' /tmp/qwen-response.json >/dev/null
           jq -r '.choices[0].message.content' /tmp/qwen-response.json | tee /tmp/qwen-answer.txt
           normalized="$(tr -d '[:space:]' < /tmp/qwen-answer.txt | tr -cd 'A-Za-z0-9_')"
