@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Write the private pt-BR instruction batch v3.
+"""Legacy V3 generator, now fail-closed and immutable.
 
-Arithmetic and code answers are computed here. This is not an item-by-item
-human reading. Re-running overwrites the v3 jsonl, TSV and authorization file.
+The original builder reused a small set of prompt/answer templates with numeric,
+name and case-label variations. It must not overwrite existing V3 data, nor write
+a new batch until source-template, answer-diversity and provenance-family gates pass.
 """
 from __future__ import annotations
 
