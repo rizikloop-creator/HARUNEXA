@@ -120,6 +120,23 @@ class SFTSourceAuditTests(unittest.TestCase):
         self.assertLess(report["categories"]["general"]["unique_question_families"], 20)
         self.assertEqual(report["records_preserved"], 24)
 
+    def test_repeated_followup_questions_across_turns_are_counted(self):
+        rows = [diverse_row(index) for index in range(30)]
+        for index, row in enumerate(rows):
+            row["messages"].extend([
+                {"role": "user", "content": "Me dê um exemplo de cada."},
+                {"role": "assistant", "content": f"Exemplo original específico {index}."},
+            ])
+        before = copy.deepcopy(rows)
+        report = audit_source_templates(rows)
+        self.assertEqual(report["status"], "BLOCKED")
+        gates = {failure["gate"] for failure in report["failures"]}
+        self.assertIn("question_family_concentration", gates)
+        self.assertEqual(report["categories"]["general"]["user_question_occurrences"], 60)
+        self.assertEqual(report["categories"]["general"]["records"], 30)
+        self.assertEqual(report["records_preserved"], 30)
+        self.assertEqual(rows, before)
+
     def test_repeated_template_variants_block_without_deleting_rows(self):
         rows = []
         for index in range(30):
