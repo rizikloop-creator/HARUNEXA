@@ -257,3 +257,5 @@ jobs:
           path: /tmp/harunexa-v4-qwen3-blind-key.json
           if-no-files-found: error
           retention-days: 30
+
+# Entrypoint is registered on main; this private-branch push starts the experiment.
