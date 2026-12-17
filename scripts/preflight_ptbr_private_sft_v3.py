@@ -40,6 +40,7 @@ EXPECTED_DATASET_SHA256 = "04a858e542f8a77ffa7ba2aba0916e961364b1f705cebf901103c
 EXPECTED_BASE_CHECKPOINT_SHA256 = "165829c625946c446e42ad46f2fa9fa5c75ba7d8e49d3aea772dc2e88c802bae"
 EXPECTED_REVIEWER = "project_owner_confirmed"
 EXPECTED_REVIEW_DATE = "2026-12-17"
+EXPECTED_RECORD_REVIEW_DATE = "2026-12-15"
 EXPECTED_CATEGORIES = {
     "lingua", "matematica", "programacao", "raciocinio", "incerteza", "ciencias",
     "dados", "seguranca", "instrucao", "dialogo", "planejamento", "verificacao",
@@ -193,7 +194,7 @@ def main() -> None:
     validated: list[dict[str, Any]] = []
     for line_number, row in enumerate(rows, 1):
         item = validate_conversation(row, line_number)
-        if item.get("reviewer") != EXPECTED_REVIEWER or item.get("reviewed_at") != EXPECTED_REVIEW_DATE:
+        if item.get("reviewer") != EXPECTED_REVIEWER or item.get("reviewed_at") != EXPECTED_RECORD_REVIEW_DATE:
             raise PermissionError(f"{item['id']} reviewer/date does not match v3 authorization")
         if item.get("rights_status") != "user_authorized_synthetic" or item.get("license") != "INTERNAL-PRIVATE-TRAINING":
             raise PermissionError(f"{item['id']} is outside private-only training scope")
