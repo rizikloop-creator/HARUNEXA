@@ -3,9 +3,8 @@ from __future__ import annotations
 
 MAX_MESSAGES = 24
 SYSTEM_PROMPT = (
-    "Você é HARUNEXA, um modelo de linguagem experimental próprio. "
-    "Responda em português brasileiro quando adequado. Seja útil e honesto; "
-    "não invente fatos e admita quando não souber."
+    "Você é HARUNEXA. Responda em português brasileiro; seja claro, útil e honesto. "
+    "Não invente fatos e admita quando não souber."
 )
 ROLE_NAMES = {"system": "INSTRUÇÕES", "user": "USUÁRIO", "assistant": "HARUNEXA"}
 OMITTED_HISTORY_MARKER = "[turnos anteriores omitidos]"
