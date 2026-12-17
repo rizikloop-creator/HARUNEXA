@@ -80,7 +80,7 @@ def export_metadata(
             raise ValueError(f"taxonomy folder not found: {root / taxonomy}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    queue_path = output_dir / "carolina_te i_metadata_pending.jsonl".replace(" ", "")
+    queue_path = output_dir / "carolina_tei_metadata_pending.jsonl"
     manifest_path = output_dir / "carolina_raw_source_manifest.json"
     counts: Counter[str] = Counter()
     file_records = []
@@ -92,39 +92,38 @@ def export_metadata(
             for source_file in files:
                 file_hash = sha256_file(source_file)
                 document_count = 0
-                with queue_path.open("a", encoding="utf-8", newline="\n") if queue.closed else _NullContext(queue) as writer:
-                    for document_index, tei in enumerate(iter_documents(source_file), 1):
-                        header = first_descendant(tei, "teiHeader")
-                        body = first_descendant(tei, "text")
-                        if header is None:
-                            counts["documents_missing_tei_header"] += 1
-                            continue
-                        if body is None:
-                            counts["documents_missing_text"] += 1
-                            continue
-                        header_xml = ET.tostring(header, encoding="unicode")
-                        body_text = " ".join("".join(body.itertext()).split())
-                        identifier = tei.attrib.get("{http://www.w3.org/XML/1998/namespace}id")
-                        if not identifier:
-                            identifier = f"{source_file.relative_to(root).as_posix()}#{document_index}"
-                        record = {
-                            "id": identifier,
-                            "taxonomy": taxonomy,
-                            "source_file": source_file.relative_to(root).as_posix(),
-                            "source_file_sha256": file_hash,
-                            "source_revision": source_revision.lower(),
-                            "document_index_in_file": document_index,
-                            "meta": header_xml,
-                            "document_text_sha256": hashlib.sha256(body_text.encode("utf-8")).hexdigest(),
-                            "document_text_characters": len(body_text),
-                            "text_exported": False,
-                            "training_authorized": False,
-                        }
-                        writer.write(json.dumps(record, ensure_ascii=False) + "\n")
-                        document_count += 1
-                        queue_count += 1
-                        counts[f"taxonomy:{taxonomy}"] += 1
-                        counts["documents_exported"] += 1
+                for document_index, tei in enumerate(iter_documents(source_file), 1):
+                    header = first_descendant(tei, "teiHeader")
+                    text_element = first_descendant(tei, "text")
+                    if header is None:
+                        counts["documents_missing_tei_header"] += 1
+                        continue
+                    if text_element is None:
+                        counts["documents_missing_text"] += 1
+                        continue
+                    header_xml = ET.tostring(header, encoding="unicode")
+                    body_text = " ".join("".join(text_element.itertext()).split())
+                    identifier = tei.attrib.get("{http://www.w3.org/XML/1998/namespace}id")
+                    if not identifier:
+                        identifier = f"{source_file.relative_to(root).as_posix()}#{document_index}"
+                    record = {
+                        "id": identifier,
+                        "taxonomy": taxonomy,
+                        "source_file": source_file.relative_to(root).as_posix(),
+                        "source_file_sha256": file_hash,
+                        "source_revision": source_revision.lower(),
+                        "document_index_in_file": document_index,
+                        "meta": header_xml,
+                        "document_text_sha256": hashlib.sha256(body_text.encode("utf-8")).hexdigest(),
+                        "document_text_characters": len(body_text),
+                        "text_exported": False,
+                        "training_authorized": False,
+                    }
+                    queue.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                    document_count += 1
+                    queue_count += 1
+                    counts[f"taxonomy:{taxonomy}"] += 1
+                    counts["documents_exported"] += 1
                 file_records.append({
                     "path": source_file.relative_to(root).as_posix(),
                     "sha256": file_hash,
@@ -148,19 +147,6 @@ def export_metadata(
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
-
-
-class _NullContext:
-    """Tiny context manager for an already-open output stream."""
-
-    def __init__(self, value):
-        self.value = value
-
-    def __enter__(self):
-        return self.value
-
-    def __exit__(self, exc_type, exc, traceback):
-        return False
 
 
 def main() -> None:
