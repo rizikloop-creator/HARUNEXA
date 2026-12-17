@@ -151,9 +151,14 @@ def generate_harunexa(
         timeout=timeout,
     )
     response = result.get("response")
-    if not isinstance(response, str):
-        raise RuntimeError("HARUNEXA response JSON did not contain a text 'response' field")
-    return response
+    if isinstance(response, str):
+        return response
+    if result.get("error") == "invalid_generated_utf8":
+        diagnostic = result.get("diagnostic", {})
+        offset = diagnostic.get("byte_offset", "unknown")
+        reason = diagnostic.get("reason", "invalid UTF-8")
+        return f"[SAÍDA REJEITADA: UTF-8 INVÁLIDO NO BYTE {offset}; {reason}]"
+    raise RuntimeError("HARUNEXA response JSON did not contain a text 'response' field")
 
 
 def generate_qwen(
