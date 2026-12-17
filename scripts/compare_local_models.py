@@ -151,8 +151,10 @@ def generate_harunexa(
         timeout=timeout,
     )
     response = result.get("response")
+    if isinstance(response, str) and response.strip():
+        return response.strip()
     if isinstance(response, str):
-        return response
+        raise RuntimeError("HARUNEXA returned empty assistant content; this pair cannot be scored")
     if result.get("error") == "invalid_generated_utf8":
         diagnostic = result.get("diagnostic", {})
         offset = diagnostic.get("byte_offset", "unknown")
@@ -174,12 +176,24 @@ def generate_qwen(
         timeout=timeout,
     )
     try:
-        content = result["choices"][0]["message"]["content"]
+        choice = result["choices"][0]
+        message = choice["message"]
+        content = message["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError("Qwen response did not contain choices[0].message.content") from exc
     if not isinstance(content, str):
         raise RuntimeError("Qwen response content was not text")
-    return content
+    if not content.strip():
+        reasoning = message.get("reasoning_content")
+        reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
+        finish_reason = choice.get("finish_reason", "unknown")
+        raise RuntimeError(
+            "Qwen returned empty public assistant content "
+            f"(finish_reason={finish_reason}, reasoning_channel_chars={reasoning_chars}); "
+            "disable Qwen thinking with llama-server --reasoning off --reasoning-budget 0. "
+            "Reasoning text is not accepted as a final answer."
+        )
+    return content.strip()
 
 
 def blind_pair(
