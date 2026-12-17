@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 import urllib.error
@@ -173,17 +174,19 @@ def extract_qwen_content(result: dict[str, Any]) -> str:
         raise RuntimeError("Qwen response did not contain choices[0].message.content") from exc
     if not isinstance(content, str):
         raise RuntimeError("Qwen response content was not text")
-    if not content.strip():
+    # Some llama.cpp builds still wrap an empty reasoning block in message.content
+    # even with reasoning disabled. Remove the wrapper; never expose its contents.
+    content = re.sub(r"<think>.*?</think>", "", content, flags=re.IGNORECASE | re.DOTALL).strip()
+    if not content:
         reasoning = message.get("reasoning_content")
         reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
         finish_reason = choice.get("finish_reason", "unknown")
         raise RuntimeError(
-            "Qwen returned empty public assistant content "
+            "Qwen final answer is empty after removing think tags "
             f"(finish_reason={finish_reason}, reasoning_channel_chars={reasoning_chars}); "
-            "disable Qwen thinking with llama-server --reasoning off --reasoning-budget 0. "
-            "Reasoning text is not accepted as a final answer."
+            "reasoning text is never accepted as a final answer."
         )
-    return content.strip()
+    return content
 
 
 def generate_qwen(
