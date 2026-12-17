@@ -35,6 +35,8 @@ Portanto, a falha não é apenas um conjunto de linhas duplicadas. O próprio pr
 
 A conclusão para o V3 é **não dividir esse lote entre treino e validação para alegar generalização independente**: sua autoria e estrutura são compartilhadas. Os registros originais permanecem preservados para revisão/quarentena; não são descartados nem rebatizados como famílias independentes.
 
+A auditoria de origem percorre **todos os turnos de usuário** em cada conversa, não somente a pergunta inicial. Perguntas de acompanhamento repetidas são contadas na concentração e na família de perguntas, mesmo quando a primeira pergunta de cada diálogo é diferente.
+
 ## Preparação sem perda de registros
 
 Para um novo conjunto candidato aprovado e revisado, com os campos de direitos e famílias completos:
