@@ -1,4 +1,4 @@
-name: HARUNEXA balanced private SFT v4 and blind Qwen3 comparison
+name: HARUNEXA private SFT v5 diversity gate and blind Qwen3 comparison
 
 on:
   push:
@@ -187,7 +187,7 @@ jobs:
             --output /tmp/harunexa-v5-base-evaluation.json \
             --device cpu --max-new-tokens 128 --temperature 0.2 --top-k 40 --seed 42
           python -m training.evaluate_tasks \
-            --checkpoint /tmp/harunexa-sft-v4-balanced.pt \
+            --checkpoint /tmp/harunexa-sft-v5-diverse.pt \
             --tasks data/evaluation/ptbr_capabilities_v2.jsonl \
             --output /tmp/harunexa-v5-sft-evaluation.json \
             --device cpu --max-new-tokens 128 --temperature 0.2 --top-k 40 --seed 42
@@ -199,8 +199,8 @@ jobs:
           export HARUNEXA_PERSONAL_TEST_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
           export HARUNEXA_PERSONAL_TEST_RATE_LIMIT_PER_MINUTE="120"
           python -m training.serve \
-            --checkpoint /tmp/harunexa-sft-v4-balanced.pt \
-            --expected-sha256 "$(sha256sum /tmp/harunexa-sft-v4-balanced.pt | cut -d' ' -f1)" \
+            --checkpoint /tmp/harunexa-sft-v5-diverse.pt \
+            --expected-sha256 "$(sha256sum /tmp/harunexa-sft-v5-diverse.pt | cut -d' ' -f1)" \
             --host 127.0.0.1 --port 8765 --device cpu \
             > /tmp/harunexa-private-eval.log 2>&1 &
           HARUNEXA_PID=$!
@@ -265,10 +265,10 @@ jobs:
                   "generation":report["generation"],
               }
           pre=read("/tmp/harunexa-sft-v4-preflight/preflight-report.json")
-          sft_checkpoint=__import__("torch").load("/tmp/harunexa-sft-v4-balanced.pt",map_location="cpu",weights_only=True)
+          sft_checkpoint=__import__("torch").load("/tmp/harunexa-sft-v5-diverse.pt",map_location="cpu",weights_only=True)
           training_balance=sft_checkpoint["sft_data"]["training_balance"]
-          base=quality("/tmp/harunexa-v4-base-evaluation.json")
-          sft=quality("/tmp/harunexa-v4-sft-evaluation.json")
+          base=quality("/tmp/harunexa-v5-base-evaluation.json")
+          sft=quality("/tmp/harunexa-v5-sft-evaluation.json")
           report={
             "experiment":"HARUNEXA private pt-BR SFT v5 diversity-gated",
             "status":"EXPERIMENTAL_NOT_APPROVED_FOR_CONVERSATION",
@@ -289,7 +289,7 @@ jobs:
             "decision":"Hold promotion until blinded human scoring, quality gates and private-deployment permissions are satisfied."
           }
           Path("harunexa-sft-v5-diversity-metrics.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-          print(json.dumps({"status":report["status"],"base":base,"sft":sft,"answer_balance":balance},ensure_ascii=False))
+          print(json.dumps({"status":report["status"],"base":base,"sft":sft,"training_balance":training_balance},ensure_ascii=False))
           PY
 
       - name: Upload blind review pairs and private evaluation evidence only
@@ -297,10 +297,10 @@ jobs:
         with:
           name: harunexa-sft-v5-diversity-blind-review
           path: |
-            harunexa-sft-v4-balanced-metrics.json
-            /tmp/harunexa-v4-base-evaluation.json
-            /tmp/harunexa-v4-sft-evaluation.json
-            /tmp/harunexa-v4-qwen3-blind-pairs.jsonl
+            harunexa-sft-v5-diversity-metrics.json
+            /tmp/harunexa-v5-base-evaluation.json
+            /tmp/harunexa-v5-sft-evaluation.json
+            /tmp/harunexa-v5-qwen3-blind-pairs.jsonl
             /tmp/harunexa-sft-v4-preflight/preflight-report.json
             /tmp/harunexa-sft-v5-diverse.metrics.jsonl
           if-no-files-found: error
@@ -310,6 +310,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: harunexa-sft-v5-diversity-private-unblind-key
-          path: /tmp/harunexa-v4-qwen3-blind-key.json
+          path: /tmp/harunexa-v5-qwen3-blind-key.json
           if-no-files-found: error
           retention-days: 30
