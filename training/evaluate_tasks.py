@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-from training.data import decode_tokens
+from training.data import EOS_ID, decode_tokens
 from training.chat_format import encode_bounded_prompt
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint
@@ -85,6 +85,29 @@ def decode_completion(completion: list[int], tokenizer) -> tuple[str | None, dic
     return response, {"status": "valid_utf8", "byte_offset": None, "reason": None, "invalid_bytes_hex": None}
 
 
+
+def generation_diagnostics(completion: list[int], max_new_tokens: int) -> dict:
+    """Record how a response ended; do not infer a stop reason from decoded text."""
+    if max_new_tokens < 1:
+        raise ValueError("max_new_tokens must be positive")
+    if any(not isinstance(token, int) or token < 0 for token in completion):
+        raise ValueError("completion tokens must be non-negative integers")
+    try:
+        eos_index = completion.index(EOS_ID)
+    except ValueError:
+        eos_index = None
+    return {
+        "generated_token_count_including_eos": len(completion),
+        "eos_emitted": eos_index is not None,
+        "eos_token_index": eos_index,
+        "tokens_before_eos": eos_index if eos_index is not None else len(completion),
+        "reached_max_new_tokens": eos_index is None and len(completion) >= max_new_tokens,
+        "stop_reason": "eos" if eos_index is not None else (
+            "max_new_tokens" if len(completion) >= max_new_tokens else "unknown"
+        ),
+    }
+
+
 def evaluate_tasks(
     checkpoint_path: Path,
     tasks_path: Path,
@@ -145,6 +168,7 @@ def evaluate_tasks(
         elapsed = time.perf_counter() - started
         completion = generated[0, len(prompt_tokens):].tolist()
         response, decode_diagnostic = decode_completion(completion, tokenizer)
+        termination = generation_diagnostics(completion, max_new_tokens)
         results.append({
             "id": task["id"],
             "category": task["category"],
@@ -153,6 +177,8 @@ def evaluate_tasks(
             "reference_answer": task.get("reference_answer"),
             "response": response,
             "response_decode": decode_diagnostic,
+            "generation_termination": termination,
+            "decoded_characters": len(response) if response is not None else None,
             "review_criteria": task["review_criteria"],
             "generation_seconds": round(elapsed, 6),
             "manual_score": None,
