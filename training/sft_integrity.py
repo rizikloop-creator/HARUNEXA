@@ -200,11 +200,43 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             prefix_counts[" ".join(answer.split()[:8])] += count
         max_prefix_share = max(prefix_counts.values(), default=0) / max(1, total)
         question_total = sum(item["question_counts"].values())
+        # Collapse close paraphrases into one question family for diversity
+        # scoring. This keeps superficial word substitutions from inflating
+        # the apparent number of distinct prompts.
+        question_items = [
+            {
+                "canonical": question,
+                "sha256": _sha256(question),
+                "tokens": set(question.split()),
+                "record_ids": [_sha256(question)],
+            }
+            for question in sorted(item["question_counts"])
+        ]
+        near_question_pairs = _near_duplicate_pairs(question_items, question_items)
+        question_parent = {entry["sha256"]: entry["sha256"] for entry in question_items}
+
+        def find_question(value: str) -> str:
+            parent = question_parent[value]
+            if parent != value:
+                question_parent[value] = find_question(parent)
+            return question_parent[value]
+
+        for pair in near_question_pairs:
+            left_key = pair["left_record_ids"][0]
+            right_key = pair["right_record_ids"][0]
+            left_root, right_root = find_question(left_key), find_question(right_key)
+            if left_root != right_root:
+                question_parent[right_root] = left_root
+
+        question_family_counts: Counter[str] = Counter()
+        for question, count in item["question_counts"].items():
+            question_family_counts[find_question(_sha256(question))] += count
         max_question_share = (
-            max(item["question_counts"].values(), default=0) / max(1, question_total)
+            max(question_family_counts.values(), default=0) / max(1, question_total)
         )
         unique_answers = len(answers)
         unique_questions = len(item["questions"])
+        unique_question_families = len(question_family_counts)
         family_counts = {
             dimension: len(values) for dimension, values in item["families"].items()
         }
@@ -212,6 +244,8 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             "assistant_responses": total,
             "unique_answers": unique_answers,
             "unique_questions": unique_questions,
+            "unique_question_families": unique_question_families,
+            "near_duplicate_question_pairs": len(near_question_pairs),
             "family_counts": family_counts,
             "max_exact_answer_share": round(max_answer_share, 4),
             "max_eight_word_prefix_share": round(max_prefix_share, 4),
@@ -223,9 +257,11 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             failures.append(
                 f"{split}/{category}: unique answers {unique_answers} < {minimum_answers}"
             )
-        if unique_questions < minimum_questions:
+        if unique_question_families < minimum_questions:
             failures.append(
-                f"{split}/{category}: unique questions {unique_questions} < {minimum_questions}"
+                f"{split}/{category}: independent question families "
+                f"{unique_question_families} < {minimum_questions} "
+                f"(exact prompts: {unique_questions})"
             )
         if max_answer_share > maximum_answer_share:
             failures.append(
@@ -239,8 +275,8 @@ def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any
             )
         if max_question_share > maximum_question_share:
             failures.append(
-                f"{split}/{category}: repeated-question concentration {max_question_share:.3f} "
-                f"> {maximum_question_share:.3f}"
+                f"{split}/{category}: exact/near-duplicate question-family concentration "
+                f"{max_question_share:.3f} > {maximum_question_share:.3f}"
             )
         for dimension, count in family_counts.items():
             if count < minimum_families:
