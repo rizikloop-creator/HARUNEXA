@@ -343,9 +343,18 @@ def prepare_training_windows(
     rows: list[dict[str, Any]],
     tokenizer: Any,
     block_size: int,
+    *,
+    min_unique_answers_per_category: int = MIN_UNIQUE_ASSISTANT_ANSWERS_PER_CATEGORY,
+    max_dominant_answer_share: float = MAX_DOMINANT_ANSWER_SHARE_PER_CATEGORY,
+    max_dominant_opening_share: float = MAX_DOMINANT_OPENING_SHARE_PER_CATEGORY,
 ) -> tuple[list[dict[str, Any]], dict[str, list[list[dict[str, Any]]]], dict[str, Any]]:
     """Prepare all assistant targets losslessly and retain every training window."""
-    diversity = audit_response_diversity(rows)
+    diversity = audit_response_diversity(
+        rows,
+        min_unique_answers_per_category=min_unique_answers_per_category,
+        max_dominant_answer_share=max_dominant_answer_share,
+        max_dominant_opening_share=max_dominant_opening_share,
+    )
     if diversity["status"] != "passed":
         failed = ", ".join(
             f"{item['category']} ({'; '.join(item['reasons'])})"
@@ -527,7 +536,12 @@ def main() -> None:
         parser.error("checkpoint tokenizer vocabulary does not match model config")
 
     train_examples, response_groups, training_balance_report = prepare_training_windows(
-        train_rows, tokenizer, config.block_size
+        train_rows,
+        tokenizer,
+        config.block_size,
+        min_unique_answers_per_category=args.min_unique_answers_per_category,
+        max_dominant_answer_share=args.max_dominant_answer_share,
+        max_dominant_opening_share=args.max_dominant_opening_share,
     )
     training_balance_report["diversity_audit"] = diversity_report
     valid_examples = [window for row in valid_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
