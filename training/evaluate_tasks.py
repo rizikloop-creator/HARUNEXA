@@ -70,6 +70,21 @@ def build_task_prompt_tokens(prompt: str, tokenizer, block_size: int) -> list[in
     )
 
 
+def decode_completion(completion: list[int], tokenizer) -> tuple[str | None, dict]:
+    """Decode without hiding malformed UTF-8; preserve a traceable failure in reports."""
+    try:
+        response = tokenizer.decode(completion) if tokenizer is not None else decode_tokens(completion)
+    except UnicodeDecodeError as exc:
+        invalid = exc.object[exc.start:exc.end]
+        return None, {
+            "status": "invalid_utf8",
+            "byte_offset": exc.start,
+            "reason": exc.reason,
+            "invalid_bytes_hex": invalid.hex(),
+        }
+    return response, {"status": "valid_utf8", "byte_offset": None, "reason": None, "invalid_bytes_hex": None}
+
+
 def evaluate_tasks(
     checkpoint_path: Path,
     tasks_path: Path,
@@ -129,7 +144,7 @@ def evaluate_tasks(
             )
         elapsed = time.perf_counter() - started
         completion = generated[0, len(prompt_tokens):].tolist()
-        response = tokenizer.decode(completion) if tokenizer is not None else decode_tokens(completion)
+        response, decode_diagnostic = decode_completion(completion, tokenizer)
         results.append({
             "id": task["id"],
             "category": task["category"],
@@ -137,6 +152,7 @@ def evaluate_tasks(
             "prompt": task["prompt"],
             "reference_answer": task.get("reference_answer"),
             "response": response,
+            "response_decode": decode_diagnostic,
             "review_criteria": task["review_criteria"],
             "generation_seconds": round(elapsed, 6),
             "manual_score": None,
