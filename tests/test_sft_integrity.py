@@ -74,6 +74,13 @@ class SFTIntegrityTests(unittest.TestCase):
         self.assertEqual(report["question_integrity"]["cross_split_near_duplicate_pairs"], 0)
         self.assertEqual(report["category_diversity"]["train"]["status"], "PASS")
 
+    def test_short_explicit_question_is_not_ignored_for_leakage(self):
+        train, validation = diverse_splits()
+        train[0]["messages"][0]["content"] = "Quanto custa?"
+        validation[0]["messages"][0]["content"] = "Quanto custa"
+        with self.assertRaisesRegex(ValueError, "repeated normalized user questions"):
+            validate_train_validation_splits(train, validation)
+
     def test_normalization_detects_case_accents_and_punctuation_variants(self):
         self.assertEqual(
             normalize_question("Como a água é absorvida pelas raízes das plantas?"),
