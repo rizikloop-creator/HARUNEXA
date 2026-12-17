@@ -8,19 +8,23 @@ SYSTEM_PROMPT = (
     "não invente fatos e admita quando não souber."
 )
 ROLE_NAMES = {"system": "INSTRUÇÕES", "user": "USUÁRIO", "assistant": "HARUNEXA"}
+OMITTED_HISTORY_MARKER = "[turnos anteriores omitidos]"
+TRUNCATED_MESSAGE_MARKER = " …[mensagem truncada]"
 
 
-def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAGES) -> str:
-    """Format prior turns and leave the assistant prefix open for generation."""
+def _prepare_messages(
+    messages: list[dict[str, str]],
+    max_messages: int = MAX_MESSAGES,
+) -> tuple[str, list[dict[str, str]], bool, bool]:
+    """Validate the conversation and retain recent, complete user/assistant turns."""
     if not isinstance(messages, list):
         raise TypeError("messages must be a list")
-    if max_messages < 1:
-        raise ValueError("max_messages must be positive")
-    selected = messages[-max_messages:]
-    # Explicit system instructions supersede the default prompt instead of duplicating it.
-    has_system = any(isinstance(item, dict) and item.get("role") == "system" for item in selected)
-    sections = [] if has_system else [SYSTEM_PROMPT]
-    for index, item in enumerate(selected):
+    if not isinstance(max_messages, int) or isinstance(max_messages, bool) or max_messages < 1:
+        raise ValueError("max_messages must be a positive integer")
+
+    system_text: str | None = None
+    conversation: list[dict[str, str]] = []
+    for index, item in enumerate(messages):
         if not isinstance(item, dict):
             raise ValueError(f"messages[{index}] must be an object")
         role, content = item.get("role"), item.get("content")
@@ -28,9 +32,63 @@ def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAG
             raise ValueError(f"messages[{index}].role is unsupported")
         if not isinstance(content, str) or not content.strip():
             raise ValueError(f"messages[{index}].content must be non-empty text")
-        sections.append(f"{ROLE_NAMES[role]}:\n{content.strip()}")
+
+        if role == "system":
+            if index != 0 or system_text is not None:
+                raise ValueError("a single system message is allowed, and it must be first")
+            system_text = content.strip()
+            continue
+
+        expected_role = "user" if not conversation or conversation[-1]["role"] == "assistant" else "assistant"
+        if role != expected_role:
+            raise ValueError(
+                f"messages[{index}].role must be {expected_role} to preserve user/assistant turn order"
+            )
+        conversation.append({"role": role, "content": content.strip()})
+
+    start = max(0, len(conversation) - max_messages)
+    # Conversation indices alternate user/assistant. If the cap cuts at an
+    # assistant message, advance to the next user to avoid an orphaned reply.
+    if start % 2:
+        start += 1
+    if start >= len(conversation) and conversation:
+        # A cap of one message cannot retain a complete exchange; keep the
+        # newest complete pair, even though it uses two messages.
+        start = max(0, len(conversation) - 2)
+    selected = conversation[start:]
+    return (
+        system_text or SYSTEM_PROMPT,
+        selected,
+        start > 0,
+        system_text is not None,
+    )
+
+
+def _render_prompt(
+    system_text: str,
+    conversation: list[dict[str, str]],
+    *,
+    explicit_system: bool,
+    omitted_history: bool = False,
+) -> str:
+    sections = [f"INSTRUÇÕES:\n{system_text}"] if explicit_system else [system_text]
+    if omitted_history:
+        sections.append(OMITTED_HISTORY_MARKER)
+    for item in conversation:
+        sections.append(f"{ROLE_NAMES[item['role']]}:\n{item['content']}")
     sections.append("HARUNEXA:")
     return "\n\n".join(sections)
+
+
+def format_prompt(messages: list[dict[str, str]], max_messages: int = MAX_MESSAGES) -> str:
+    """Format recent complete exchanges and leave the assistant prefix open."""
+    system_text, conversation, omitted, explicit_system = _prepare_messages(messages, max_messages)
+    return _render_prompt(
+        system_text,
+        conversation,
+        explicit_system=explicit_system,
+        omitted_history=omitted,
+    )
 
 
 def encode_bounded_prompt(
@@ -40,83 +98,106 @@ def encode_bounded_prompt(
     *,
     byte_level: bool = False,
 ) -> list[int]:
-    """Encode the canonical chat prompt, prioritizing the latest user turn.
+    """Encode a chat prompt, dropping oldest complete turns before truncating text.
 
-    When context is short, the current user message and open assistant suffix are
-    preserved first. The earlier system/history prefix is shortened before the
-    latest request. Byte-level trimming operates on Unicode characters.
+    The newest user request is always prioritized. Recent prior turns are retained
+    when they fit; older turns are removed as complete user/assistant pairs.
+    Truncation operates on Unicode character boundaries, so UTF-8 text is never
+    sliced in the middle of a multibyte character.
     """
-    if max_tokens < 1:
-        raise ValueError("max_tokens must be positive")
-    serialized = format_prompt(messages)
-    token_ids = encode(serialized)
-    if len(token_ids) <= max_tokens:
-        return token_ids
+    if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens < 1:
+        raise ValueError("max_tokens must be a positive integer")
 
-    user_marker = "USUÁRIO:\n"
-    assistant_suffix = "\n\nHARUNEXA:"
-    user_start = serialized.rfind(user_marker)
-    if user_start < 0:
-        # Defensive fallback for a future prompt format without a user label.
-        return token_ids[-max_tokens:]
+    system_text, selected, omitted, explicit_system = _prepare_messages(messages, MAX_MESSAGES)
+    has_current_user = bool(selected and selected[-1]["role"] == "user")
+    current_user = selected[-1] if has_current_user else None
+    history = selected[:-1] if has_current_user else selected[:]
 
-    prefix = serialized[:user_start].rstrip()
-    user_body = serialized[user_start + len(user_marker):]
-    if user_body.endswith(assistant_suffix):
-        user_body = user_body[:-len(assistant_suffix)]
+    def render(
+        history_items: list[dict[str, str]],
+        user_item: dict[str, str] | None,
+        was_omitted: bool,
+    ) -> str:
+        visible = list(history_items)
+        if user_item is not None:
+            visible.append(user_item)
+        return _render_prompt(
+            system_text,
+            visible,
+            explicit_system=explicit_system,
+            omitted_history=was_omitted,
+        )
 
-    def fit_prefix(value: str, budget: int) -> str:
-        if budget <= 0:
-            return ""
-        if len(encode(value)) <= budget:
-            return value
-        low, high = 0, len(value)
+    # Retain the latest prior exchange whenever possible. Older exchanges are
+    # removed first; never preserve only the beginning of a long conversation.
+    while len(history) > 2:
+        candidate = render(history, current_user, omitted)
+        if len(encode(candidate)) <= max_tokens:
+            return encode(candidate)
+        history = history[2:]
+        omitted = True
+
+    candidate = render(history, current_user, omitted)
+    encoded = encode(candidate)
+    if len(encoded) <= max_tokens:
+        return encoded
+
+    if current_user is None:
+        return encoded[-max_tokens:]
+
+    content = current_user["content"]
+
+    def fits_user(candidate_content: str, was_omitted: bool, keep_history: bool) -> bool:
+        candidate_user = {"role": "user", "content": candidate_content}
+        visible_history = history if keep_history else []
+        return len(encode(render(visible_history, candidate_user, was_omitted))) <= max_tokens
+
+    # First try to keep the latest previous exchange while shortening only the
+    # newest user message. If that is impossible, retry with the history omitted.
+    def fit_latest_user(keep_history: bool) -> list[int] | None:
+        marker = TRUNCATED_MESSAGE_MARKER
+        if not fits_user(marker.lstrip(), omitted, keep_history):
+            marker = ""
+        low, high = 0, len(content)
         while low < high:
             middle = (low + high + 1) // 2
-            if len(encode(value[:middle])) <= budget:
+            candidate_content = content[:middle].rstrip() + marker
+            if fits_user(candidate_content, omitted, keep_history):
                 low = middle
             else:
                 high = middle - 1
-        candidate = value[:low]
-        while candidate and len(encode(candidate)) > budget:
-            candidate = candidate[:-1]
-        return candidate
+        fitted_content = content[:low].rstrip() + marker
+        while low > 0 and not fits_user(fitted_content, omitted, keep_history):
+            low -= 1
+            fitted_content = content[:low].rstrip() + marker
+        if fits_user(fitted_content, omitted, keep_history):
+            return encode(render(
+                history if keep_history else [],
+                {"role": "user", "content": fitted_content},
+                omitted or (not keep_history and bool(history)),
+            ))
+        return None
 
-    # Keep as much of the latest user message as the context allows.
-    fixed_tail = user_marker + assistant_suffix
-    fixed_cost = len(encode(fixed_tail))
-    if fixed_cost >= max_tokens:
-        # Tiny smoke-test contexts cannot hold the full role markers. Preserve
-        # a UTF-8-safe prefix of the latest user text instead of failing; such
-        # checkpoints are not eligible for conversational release.
-        return encode(fit_prefix(user_body, max_tokens))
-    body_budget = max_tokens - fixed_cost
-    fitted_body = fit_prefix(user_body, body_budget)
-    tail = user_marker + fitted_body + assistant_suffix
+    with_history = fit_latest_user(keep_history=True)
+    if with_history is not None:
+        return with_history
+    without_history = fit_latest_user(keep_history=False)
+    if without_history is not None:
+        return without_history
 
-    # Add a compact omission marker only when the latest user turn still fits.
-    marker = "\n[contexto anterior omitido]\n" if prefix else ""
-    marker_cost = len(encode(marker)) if marker else 0
-    while marker and len(encode(tail)) + marker_cost > max_tokens:
-        marker = ""
-        marker_cost = 0
-
-    prefix_budget = max_tokens - len(encode(tail)) - marker_cost
-    fitted_prefix = fit_prefix(prefix, prefix_budget)
-    result_text = fitted_prefix + marker + tail
-    result = encode(result_text)
-
-    # Token merges at concatenation boundaries can change the count slightly.
-    # Trim only earlier context first; if needed, trim the end of the user text.
-    while len(result) > max_tokens and fitted_prefix:
-        fitted_prefix = fitted_prefix[:-1]
-        result_text = fitted_prefix + marker + tail
-        result = encode(result_text)
-    while len(result) > max_tokens and fitted_body:
-        fitted_body = fitted_body[:-1]
-        tail = user_marker + fitted_body + assistant_suffix
-        result_text = fitted_prefix + marker + tail
-        result = encode(result_text)
-    if len(result) > max_tokens:
-        raise ValueError("could not fit the latest user turn into the context window")
-    return result
+    # Compatibility for tiny smoke-test checkpoints that cannot fit the system
+    # prompt and role markers. Such checkpoints remain ineligible for release.
+    low, high = 0, len(content)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if len(encode(content[:middle])) <= max_tokens:
+            low = middle
+        else:
+            high = middle - 1
+    fallback = encode(content[:low])
+    while len(fallback) > max_tokens and low > 0:
+        low -= 1
+        fallback = encode(content[:low])
+    if len(fallback) > max_tokens:
+        raise ValueError("could not fit the latest user message into the context window")
+    return fallback
