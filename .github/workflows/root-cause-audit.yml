@@ -1,0 +1,121 @@
+name: HARUNEXA root-cause audit — no training
+
+on:
+  push:
+    branches:
+      - research/root-cause-corpus-intake-2026-12-17
+    paths:
+      - "scripts/audit_sft_corpus.py"
+      - "scripts/audit_carolina_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
+      - "training/evaluate_tasks.py"
+      - "tests/test_audit_sft_corpus.py"
+      - "tests/test_audit_carolina_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
+      - "tests/test_evaluation_generation_diagnostics.py"
+      - ".github/workflows/root-cause-audit.yml"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+  pull_request:
+    branches:
+      - train/sft-v6-category-aware-2026-12-17
+    paths:
+      - "scripts/audit_sft_corpus.py"
+      - "scripts/audit_carolina_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
+      - "scripts/export_carolina_tei_metadata.py"
+      - "training/evaluate_tasks.py"
+      - "tests/test_audit_sft_corpus.py"
+      - "tests/test_audit_carolina_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
+      - "tests/test_export_carolina_tei_metadata.py"
+      - "tests/test_evaluation_generation_diagnostics.py"
+      - ".github/workflows/root-cause-audit.yml"
+      - "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-without-training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - name: Checkout reviewed research branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-training.txt
+            requirements-training-fast.txt
+
+      - name: Install CPU test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-training.txt
+          python -m pip install -r requirements-training-fast.txt
+          python -m pip install pypdf
+
+      - name: Run full tests and syntax checks
+        run: |
+          npm test
+          python -m compileall -q scripts training tests
+          python -m unittest discover -s tests -v
+
+      - name: Assert the reviewed V3 source is blocked by the new diversity gate
+        run: |
+          python scripts/audit_sft_corpus.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl \
+            --output /tmp/harunexa-v3-diversity-audit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("/tmp/harunexa-v3-diversity-audit.json").read_text(encoding="utf-8"))
+          assert report["status"] == "BLOCKED"
+          assert report["record_count"] == 1200
+          assert report["assistant_turn_count"] == 3600
+          assert report["missing_family_record_count"] == 1200
+          assert report["categories"]["incerteza"]["unique_exact_answers"] == 3
+          assert report["categories"]["instrucao"]["unique_exact_answers"] == 5
+          assert report["categories"]["seguranca"]["unique_exact_answers"] == 7
+          print(json.dumps({
+            "status": report["status"],
+            "records": report["record_count"],
+            "assistant_turns": report["assistant_turn_count"],
+            "missing_family_ids": report["missing_family_record_count"],
+            "blocked_categories": [name for name, item in report["categories"].items() if item["unique_exact_answers"] < 20],
+            "training_started": False
+          }, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Assert Carolina metadata audit never authorizes training
+        run: |
+          python - <<'PY'
+          from scripts.audit_carolina_metadata import classify_metadata
+          meta='''<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><fileDesc><titleStmt><title>Example</title><author>Author</author></titleStmt><publicationStmt><availability status="free"><license target="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</license></availability></publicationStmt><sourceDesc><p><media url="https://example.org/source"/></p></sourceDesc></fileDesc></teiHeader></TEI>'''
+          result=classify_metadata(meta)
+          assert result["review_status"] == "candidate_for_human_rights_review"
+          assert result["training_allowed"] is False
+          assert result["embedding_allowed"] is False
+          print("Carolina intake remains metadata-only and requires individual human rights review.")
+          PY
+
+      - name: Record that this workflow did not train or deploy
+        run: |
+          echo "No checkpoint was loaded, changed, trained, exported or deployed."
+          echo "Public generation remains disabled."

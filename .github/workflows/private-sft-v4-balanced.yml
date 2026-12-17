@@ -10,10 +10,12 @@ on:
       - "training/evaluate_tasks.py"
       - "training/data.py"
       - "scripts/preflight_ptbr_private_sft_v3.py"
+      - "scripts/audit_sft_corpus.py"
       - "scripts/compare_local_models.py"
       - "scripts/run_qwen3_local.sh"
       - "tests/test_train_sft_balance.py"
       - "tests/test_private_sft_v3_preflight.py"
+      - "tests/test_audit_sft_corpus.py"
       - "tests/test_training_data.py"
       - "tests/test_evaluate_tasks.py"
       - "tests/test_local_model_comparison.py"
@@ -61,6 +63,13 @@ jobs:
           npm test
           python -m compileall -q scripts training tests
           python -m unittest discover -s tests -v
+
+      - name: Block narrow or family-unidentified SFT corpora before checkpoint download or training
+        run: |
+          python scripts/audit_sft_corpus.py \
+            --input data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl \
+            --output /tmp/harunexa-sft-diversity-audit.json \
+            --strict
 
       - name: Download the exact 15,000-step BPE-2048 base artifact
         uses: actions/download-artifact@v4
