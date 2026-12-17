@@ -126,3 +126,10 @@ Não expor a porta 8081 à internet. Para acessar de outro aparelho na rede loca
 - Quantização Q4_0 de Qwen3-0.6B: https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF
 - Execução Qwen3 com llama.cpp: https://github.com/QwenLM/Qwen3/blob/main/docs/source/run_locally/llama.cpp.md
 - Estado do treinamento e dos gates: `docs/ROADMAP_MASTER.md`, PR #26 e PR #31.
+
+
+## Uso confirmado no iPhone 13
+
+O fluxo realmente testado pelo responsável está documentado em `docs/IOS_QWEN3_WORKFLOW.md`: PocketPal no iPhone com `Qwen3-0.6B-Q8_0.gguf` (639 MB). O script Docker deste documento é uma alternativa para computador/servidor próprio e baixa Q4_0; não é um instalador para iOS nem executa o mesmo arquivo Q8_0 do iPhone. A integração HTTP automática com o app não faz parte do fluxo gratuito padrão. A comparação manual no celular é exploratória até ser possível igualar e registrar os parâmetros nos dois modelos.
+
+Antes de novos experimentos de treinamento, aplicar também o gate de diagnóstico `docs/HARUNEXA_DIAGNOSTIC_GATE.md`.
