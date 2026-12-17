@@ -52,3 +52,8 @@ The service sleeps after inactivity on the free plan. The model file is baked in
 ## Deterministic simple-arithmetic tool
 
 The website has a narrow deterministic calculator for short, explicit arithmetic expressions (addition, subtraction, multiplication, division and parentheses). It is a separate tool, not Qwen3 training and not proof that the model can reason mathematically. Broader explanations and word problems still go to Qwen3. The interface labels calculator answers as **CALCULADORA**, and the tool rejects ambiguous or unsupported expressions rather than guessing. The raw-model 12 + 13 probe remains visible as a warning in the live smoke workflow if it fails.
+
+
+## Trusted calculator history entries
+
+The interface labels deterministic arithmetic answers as **CALCULADORA**. These results are produced by the bounded arithmetic parser, not generated language, so explicitly tagged calculator entries bypass the experimental model's text-legibility heuristic. All Qwen3-generated replies continue through the existing legibility gate. Session/history and explicit-memory storage keys are unchanged.
