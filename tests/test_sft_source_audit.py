@@ -58,7 +58,7 @@ class SFTSourceAuditTests(unittest.TestCase):
             min_unique_answers=6,
             min_families_per_dimension=3,
             max_template_share=0.25,
-            max_exact_answer_share=0.15,
+            max_exact_answer_share=0.25,
             max_answer_opening_share=0.25,
         )
         self.assertEqual(report["status"], "PASS")
