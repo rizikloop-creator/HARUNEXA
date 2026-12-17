@@ -71,7 +71,7 @@ def audit_source_templates(
     min_unique_answers: int = 20,
     min_families_per_dimension: int = 5,
     max_template_share: float = 0.25,
-    max_question_family_share: float = 0.25,
+    max_question_family_share_limit: float = 0.25,
     max_exact_answer_share: float = 0.25,
     max_answer_opening_share: float = 0.25,
 ) -> dict[str, Any]:
@@ -81,7 +81,7 @@ def audit_source_templates(
     if min(min_unique_prompt_templates, min_unique_question_families, min_unique_answers, min_families_per_dimension) < 1:
         raise ValueError("minimum diversity thresholds must be positive")
     if not all(0 < value <= 1 for value in (
-        max_template_share, max_question_family_share, max_exact_answer_share, max_answer_opening_share
+        max_template_share, max_question_family_share_limit, max_exact_answer_share, max_answer_opening_share
     )):
         raise ValueError("maximum concentration thresholds must be in (0, 1]")
 
@@ -272,23 +272,23 @@ def audit_source_templates(
                 metrics["unique_question_families"],
                 min_unique_question_families,
             )
-        if metrics["max_question_family_share"] > max_question_family_share:
+        if max_question_family_share > max_question_family_share_limit:
             fail(
                 "question_family_concentration",
                 metrics["max_question_family_share"],
-                max_question_family_share,
+                max_question_family_share_limit,
             )
-        if metrics["max_prompt_template_share"] > max_template_share:
+        if max_template_count / max(1, record_count) > max_template_share:
             fail("prompt_template_concentration", metrics["max_prompt_template_share"], max_template_share)
-        if metrics["max_five_word_prompt_opening_share"] > max_template_share:
+        if max_prompt_opening_count / max(1, record_count) > max_template_share:
             fail(
                 "prompt_opening_concentration",
                 metrics["max_five_word_prompt_opening_share"],
                 max_template_share,
             )
-        if metrics["max_exact_answer_share"] > max_exact_answer_share:
+        if max_answer_count / max(1, sum(answers.values())) > max_exact_answer_share:
             fail("exact_answer_concentration", metrics["max_exact_answer_share"], max_exact_answer_share)
-        if metrics["max_eight_word_answer_opening_share"] > max_answer_opening_share:
+        if max_answer_opening_count / max(1, sum(answers.values())) > max_answer_opening_share:
             fail("answer_opening_concentration", metrics["max_eight_word_answer_opening_share"], max_answer_opening_share)
         if item["missing_family_records"]:
             fail("missing_or_incomplete_family_metadata", item["missing_family_records"], 0)
@@ -308,7 +308,7 @@ def audit_source_templates(
             "min_unique_answers": min_unique_answers,
             "min_families_per_dimension": min_families_per_dimension,
             "max_template_share": max_template_share,
-            "max_question_family_share": max_question_family_share,
+            "max_question_family_share": max_question_family_share_limit,
             "max_exact_answer_share": max_exact_answer_share,
             "max_answer_opening_share": max_answer_opening_share,
         },
