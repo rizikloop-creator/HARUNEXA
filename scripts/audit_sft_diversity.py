@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from training.train_sft import audit_response_diversity, load_sft_examples
+from training.train_sft import audit_response_diversity, load_sft_examples, sha256_file
 
 
 def main() -> None:
@@ -27,7 +27,7 @@ def main() -> None:
         max_dominant_opening_share=args.max_dominant_opening_share,
     )
     report.update({
-        "input_sha256": __import__("training.train_sft", fromlist=["sha256_file"]).sha256_file(args.input),
+        "input_sha256": sha256_file(args.input),
         "training_rows": len(rows),
         "training_started": False,
         "examples_modified": False,
