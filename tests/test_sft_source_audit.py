@@ -29,8 +29,15 @@ def diverse_row(index):
             "structure": f"structure-{index % 3}",
         },
         "messages": [
-            {"role": "user", "content": prompts[index % len(prompts)] + f" Detalhe especial {chr(65 + index)}."},
-            {"role": "assistant", "content": f"Resposta original {index}: explicação específica e conclusão."},
+            {"role": "user", "content": prompts[index % len(prompts)]},
+            {"role": "assistant", "content": [
+                "A fotossíntese converte energia luminosa em energia química.",
+                "A energia eólica usa o movimento do ar para gerar eletricidade.",
+                "A erosão costeira modifica o litoral pela ação das ondas e correntes.",
+                "Uma experiência científica testa hipóteses por meio de observações controladas.",
+                "A salinidade marinha resulta principalmente de sais dissolvidos na água.",
+                "A memória RAM armazena temporariamente dados usados pelo processador.",
+            ][index % len(prompts)]},
         ],
     }
 
@@ -42,20 +49,20 @@ class SFTSourceAuditTests(unittest.TestCase):
         self.assertEqual(template_signature(left), template_signature(right))
 
     def test_read_only_source_audit_passes_genuinely_varied_fixture(self):
-        rows = [diverse_row(index) for index in range(24)]
+        rows = [diverse_row(index) for index in range(6)]
         before = copy.deepcopy(rows)
         report = audit_source_templates(
             rows,
-            min_unique_prompt_templates=4,
-            min_unique_answers=10,
+            min_unique_prompt_templates=6,
+            min_unique_answers=6,
             min_families_per_dimension=3,
-            max_template_share=0.75,
+            max_template_share=0.25,
             max_exact_answer_share=0.15,
             max_answer_opening_share=0.25,
         )
         self.assertEqual(report["status"], "PASS")
         self.assertTrue(report["read_only"])
-        self.assertEqual(report["records_preserved"], 24)
+        self.assertEqual(report["records_preserved"], 6)
         self.assertEqual(rows, before)
 
     def test_repeated_template_variants_block_without_deleting_rows(self):
