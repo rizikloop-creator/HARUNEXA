@@ -1,6 +1,7 @@
 import copy
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -173,10 +174,16 @@ class SFTSourceAuditTests(unittest.TestCase):
     def test_legacy_v3_builder_is_blocked_before_any_file_is_written(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            captured = io.StringIO()
             with patch.object(builder, "ROOT", root):
-                with contextlib.redirect_stdout(io.StringIO()):
+                with contextlib.redirect_stdout(captured):
                     with self.assertRaisesRegex(SystemExit, "Source-level SFT audit blocked"):
                         builder.build_instructions()
+            source_report = json.loads(captured.getvalue())
+            self.assertEqual(source_report["status"], "BLOCKED")
+            self.assertEqual(source_report["records_preserved_in_memory"], 1200)
+            self.assertEqual(len(source_report["categories"]), 12)
+            self.assertTrue(source_report["failures"])
             self.assertFalse((root / "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl").exists())
             self.assertFalse((root / "data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv").exists())
             self.assertFalse((root / "data/authorizations/ptbr_instruction_candidates_v3.authorization.json").exists())
