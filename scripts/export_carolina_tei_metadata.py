@@ -71,8 +71,8 @@ def export_metadata(
     taxonomies: list[str],
     source_revision: str,
 ) -> dict:
-    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", source_revision):
-        raise ValueError("source_revision must be a pinned Git commit SHA or prefix (7-40 hex chars)")
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", source_revision):
+        raise ValueError("source_revision must be a full 40-character Git commit SHA")
     for taxonomy in taxonomies:
         if taxonomy not in ALLOWED_TAXONOMIES:
             raise ValueError(f"unsupported taxonomy: {taxonomy}")
@@ -102,7 +102,7 @@ def export_metadata(
                         counts["documents_missing_text"] += 1
                         continue
                     header_xml = ET.tostring(header, encoding="unicode")
-                    body_text = " ".join("".join(text_element.itertext()).split())
+                    body_text = "".join(text_element.itertext())
                     identifier = tei.attrib.get("{http://www.w3.org/XML/1998/namespace}id")
                     if not identifier:
                         identifier = f"{source_file.relative_to(root).as_posix()}#{document_index}"
