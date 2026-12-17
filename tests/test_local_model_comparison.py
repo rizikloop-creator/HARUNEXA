@@ -50,6 +50,16 @@ class LocalModelComparisonTests(unittest.TestCase):
         self.assertEqual(harunexa["options"]["top_p"], qwen["top_p"])
         self.assertEqual(harunexa["options"]["repetition_penalty"], qwen["repeat_penalty"])
 
+
+    def test_qwen_empty_final_content_is_rejected(self):
+        from unittest.mock import patch
+        from scripts.compare_local_models import generate_qwen
+
+        response = {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}
+        with patch("scripts.compare_local_models.post_json", return_value=response):
+            with self.assertRaisesRegex(RuntimeError, "empty final content"):
+                generate_qwen("http://127.0.0.1:8081", {"model": "qwen-local"}, timeout=1)
+
     def test_blind_pair_outputs_do_not_contain_model_identity(self):
         row, key = blind_pair(
             "Resposta de teste A",
