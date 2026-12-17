@@ -1,0 +1,119 @@
+import copy
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import build_ptbr_instruction_candidates_v3 as builder
+from training.sft_source_audit import audit_source_templates, template_signature
+
+
+def diverse_row(index):
+    prompts = [
+        "Explique o processo de fotossíntese nas plantas.",
+        "Compare a energia solar com a energia eólica.",
+        "Descreva como funciona a erosão costeira.",
+        "Quais são as etapas de uma experiência científica?",
+        "Por que a água do mar apresenta salinidade?",
+        "Como a memória RAM participa do funcionamento do computador?",
+    ]
+    return {
+        "id": f"candidate-{index}",
+        "category": "general",
+        "families": {
+            "origin": f"origin-{index % 3}",
+            "authorship": f"author-{index % 3}",
+            "task": f"task-{index % 3}",
+            "structure": f"structure-{index % 3}",
+        },
+        "messages": [
+            {"role": "user", "content": prompts[index % len(prompts)] + f" Detalhe especial {chr(65 + index)}."},
+            {"role": "assistant", "content": f"Resposta original {index}: explicação específica e conclusão."},
+        ],
+    }
+
+
+class SFTSourceAuditTests(unittest.TestCase):
+    def test_template_signature_removes_case_numbers_and_quoted_values(self):
+        left = 'Caso 12: Como diferencio “mas” de “mais” nesta frase?'
+        right = 'Caso 98: Como diferencio “mal” de “mau” nesta frase?'
+        self.assertEqual(template_signature(left), template_signature(right))
+
+    def test_read_only_source_audit_passes_genuinely_varied_fixture(self):
+        rows = [diverse_row(index) for index in range(24)]
+        before = copy.deepcopy(rows)
+        report = audit_source_templates(
+            rows,
+            min_unique_prompt_templates=4,
+            min_unique_answers=10,
+            min_families_per_dimension=3,
+            max_template_share=0.75,
+            max_exact_answer_share=0.15,
+            max_answer_opening_share=0.25,
+        )
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(report["read_only"])
+        self.assertEqual(report["records_preserved"], 24)
+        self.assertEqual(rows, before)
+
+    def test_repeated_template_variants_block_without_deleting_rows(self):
+        rows = []
+        for index in range(30):
+            left = ["mas", "mal", "há"][index % 3]
+            right = ["mais", "mau", "a"][index % 3]
+            rows.append({
+                "id": f"repeat-{index}",
+                "category": "lingua",
+                "families": {
+                    "origin": "one-origin",
+                    "authorship": "one-author",
+                    "task": "one-task",
+                    "structure": "one-structure",
+                },
+                "messages": [
+                    {"role": "user", "content": f'Caso {index}: Como diferencio “{left}” de “{right}”?'},
+                    {"role": "assistant", "content": f'“{left}” indica uso A; “{right}” indica uso B.'},
+                ],
+            })
+        before = copy.deepcopy(rows)
+        report = audit_source_templates(rows)
+        self.assertEqual(report["status"], "BLOCKED")
+        self.assertIn(
+            "too_few_independent_prompt_templates",
+            {failure["gate"] for failure in report["failures"]},
+        )
+        self.assertIn(
+            "too_few_authorship_families",
+            {failure["gate"] for failure in report["failures"]},
+        )
+        self.assertEqual(report["records_preserved"], 30)
+        self.assertEqual(rows, before)
+
+    def test_legacy_v3_builder_is_blocked_before_any_file_is_written(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(builder, "ROOT", root):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaisesRegex(SystemExit, "Source-level SFT audit blocked"):
+                        builder.build_instructions()
+            self.assertFalse((root / "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl").exists())
+            self.assertFalse((root / "data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv").exists())
+            self.assertFalse((root / "data/authorizations/ptbr_instruction_candidates_v3.authorization.json").exists())
+
+    def test_legacy_v3_builder_refuses_to_overwrite_existing_authorized_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+            data.parent.mkdir(parents=True)
+            original = '{"preserve":"original"}\n'
+            data.write_text(original, encoding="utf-8")
+            with patch.object(builder, "ROOT", root):
+                with self.assertRaisesRegex(SystemExit, "V3 is immutable"):
+                    builder.build_instructions()
+            self.assertEqual(data.read_text(encoding="utf-8"), original)
+
+
+if __name__ == "__main__":
+    unittest.main()
