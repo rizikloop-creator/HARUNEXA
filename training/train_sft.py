@@ -13,6 +13,8 @@ import json
 import math
 import os
 import random
+import re
+import unicodedata
 import tempfile
 import time
 from datetime import date
@@ -247,90 +249,141 @@ def prepare_conversation_examples(
 
 
 
+def _normalized_response_prefix(text: str, words: int = 5) -> str:
+    """Return a stable, accent-insensitive opening phrase for sampling balance."""
+    normalized = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    tokens = re.findall(r"[a-z0-9]+", normalized.lower())
+    return " ".join(tokens[:words]) or text.strip().lower()
+
+
 def prepare_balanced_training_windows(
     rows: list[dict[str, Any]],
     tokenizer: Any,
     block_size: int,
     *,
-    max_identical_answer_per_category: int = 5,
+    prefix_words: int = 5,
     seed: int = 42,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Down-weight exact repeated labels per category without modifying source data.
+    """Keep every complete assistant response but weight repeated openings inversely.
 
-    Whole response windows are kept or dropped together, so long answers remain
-    lossless. Selection is deterministic and category-local. Validation is not
-    passed through this function and is never down-sampled.
+    Earlier v3/v4 runs showed a strong opening-token prior: 38% of assistant
+    turns started with "Não". This sampler does not discard or truncate any
+    answer. It assigns each normalized opening family a total sampling mass of
+    one, then splits that mass evenly across all responses and their windows.
+    The source file and validation set are never changed.
     """
-    if max_identical_answer_per_category < 1:
-        raise ValueError("max_identical_answer_per_category must be positive")
+    if prefix_words < 1:
+        raise ValueError("prefix_words must be positive")
 
-    units: dict[tuple[str, str], list[tuple[str, list[dict[str, Any]]]]] = defaultdict(list)
-    category_before: Counter[str] = Counter()
-    response_occurrences = 0
-    windows_before = 0
+    units: list[dict[str, Any]] = []
+    prefix_counts: Counter[str] = Counter()
+    category_counts: Counter[str] = Counter()
+    first_token_counts: Counter[str] = Counter()
+    window_count = 0
 
     for row in rows:
         category = row.get("category")
         identifier = row.get("id")
         if not isinstance(category, str) or not category.strip():
-            # Older approved fixtures may not carry a category; keep them
-            # compatible by balancing them in one explicit fallback bucket.
             category = "__uncategorized__"
         if not isinstance(identifier, str) or not identifier:
             raise ValueError("every training conversation needs an id")
-        windows = prepare_conversation_examples(row["messages"], tokenizer, block_size)
+
+        messages = row["messages"]
+        windows = prepare_conversation_examples(messages, tokenizer, block_size)
         grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
         for window in windows:
             grouped[int(window["response_index"])].append(window)
+
         for response_index, response_windows in grouped.items():
+            message_index = response_index * 2 + 1
+            if message_index >= len(messages) or messages[message_index].get("role") != "assistant":
+                raise AssertionError("response_index does not map to an assistant message")
+            response_text = messages[message_index]["content"]
             digest = response_windows[0].get("response_sha256")
             if not isinstance(digest, str) or any(
                 item.get("response_sha256") != digest for item in response_windows
             ):
                 raise AssertionError("response windows have inconsistent answer hashes")
-            key = (category, digest)
-            units[key].append((identifier + ":" + str(response_index), response_windows))
-            category_before[category] += 1
-            response_occurrences += 1
-            windows_before += len(response_windows)
 
-    selected: list[dict[str, Any]] = []
-    category_after: Counter[str] = Counter()
-    category_dropped: Counter[str] = Counter()
-    windows_after = 0
-    unique_answer_families = len(units)
+            prefix = _normalized_response_prefix(response_text, prefix_words)
+            first_token = prefix.split(" ", 1)[0] if prefix else "__empty__"
+            prefix_counts[prefix] += 1
+            category_counts[category] += 1
+            first_token_counts[first_token] += 1
+            window_count += len(response_windows)
+            units.append({
+                "id": identifier + ":" + str(response_index),
+                "category": category,
+                "response_sha256": digest,
+                "prefix": prefix,
+                "first_token": first_token,
+                "windows": response_windows,
+            })
 
-    for (category, digest), candidates in sorted(units.items()):
-        ranked = sorted(
-            candidates,
-            key=lambda item: hashlib.sha256(
-                f"{seed}:{category}:{digest}:{item[0]}".encode("utf-8")
-            ).hexdigest(),
-        )
-        kept = ranked[:max_identical_answer_per_category]
-        dropped = ranked[max_identical_answer_per_category:]
-        category_after[category] += len(kept)
-        category_dropped[category] += len(dropped)
-        for _, response_windows in kept:
-            selected.extend(response_windows)
-            windows_after += len(response_windows)
+    total_responses = len(units)
+    if not total_responses or not window_count:
+        raise ValueError("no assistant responses available for weighted training")
 
-    if not selected:
-        raise ValueError("answer-frequency balancing removed every training window")
+    train_examples: list[dict[str, Any]] = []
+    prefix_effective_mass: Counter[str] = Counter()
+    first_token_effective_mass: Counter[str] = Counter()
+    category_effective_mass: Counter[str] = Counter()
 
-    report = {
-        "max_identical_answer_per_category": max_identical_answer_per_category,
-        "train_response_occurrences_before_balance": response_occurrences,
-        "train_response_occurrences_after_balance": sum(category_after.values()),
-        "train_response_occurrences_dropped": sum(category_dropped.values()),
-        "unique_category_answer_families": unique_answer_families,
-        "train_windows_before_balance": windows_before,
-        "train_windows_after_balance": windows_after,
-        "category_response_counts_before": dict(sorted(category_before.items())),
-        "category_response_counts_after": dict(sorted(category_after.items())),
-        "category_response_counts_dropped": dict(sorted(category_dropped.items())),
+    for unit in units:
+        family_count = prefix_counts[unit["prefix"]]
+        response_weight = 1.0 / family_count
+        per_window_weight = response_weight / len(unit["windows"])
+        for window in unit["windows"]:
+            train_examples.append({
+                **window,
+                "sampling_weight": per_window_weight,
+                "response_prefix": unit["prefix"],
+                "response_first_token": unit["first_token"],
+                "category": unit["category"],
+            })
+        prefix_effective_mass[unit["prefix"]] += response_weight
+        first_token_effective_mass[unit["first_token"]] += response_weight
+        category_effective_mass[unit["category"]] += response_weight
+
+    # Each opening family contributes exactly one unit of total sampling mass.
+    if any(abs(value - 1.0) > 1e-9 for value in prefix_effective_mass.values()):
+        raise AssertionError("response-prefix weighting did not equalize family mass")
+
+    total_effective_mass = sum(first_token_effective_mass.values()) or 1.0
+    first_token_share = {
+        token: round(weight / total_effective_mass, 6)
+        for token, weight in sorted(first_token_effective_mass.items())
     }
-    return selected, report
+    raw_first_token_share = {
+        token: round(count / total_responses, 6)
+        for token, count in sorted(first_token_counts.items())
+    }
+    report = {
+        "strategy": "inverse_frequency_by_global_normalized_response_prefix",
+        "prefix_words": prefix_words,
+        "train_response_occurrences_before_weighting": total_responses,
+        "train_response_occurrences_after_weighting": total_responses,
+        "train_response_occurrences_dropped": 0,
+        "train_windows_before_weighting": window_count,
+        "train_windows_after_weighting": len(train_examples),
+        "unique_global_prefix_families": len(prefix_counts),
+        "source_responses_preserved": True,
+        "response_prefix_total_mass": len(prefix_counts),
+        "category_response_counts": dict(sorted(category_counts.items())),
+        "category_effective_sampling_mass": {
+            key: round(value, 6) for key, value in sorted(category_effective_mass.items())
+        },
+        "raw_first_token_share": raw_first_token_share,
+        "weighted_first_token_share": first_token_share,
+        "raw_nao_first_token_share": raw_first_token_share.get("nao", 0.0),
+        "weighted_nao_first_token_share": first_token_share.get("nao", 0.0),
+        "top_raw_prefix_frequencies": [
+            {"prefix": prefix, "count": count}
+            for prefix, count in prefix_counts.most_common(20)
+        ],
+    }
+    return train_examples, report
 
 
 def prepare_example(messages: list[dict[str, str]], tokenizer: Any, block_size: int) -> dict[str, list[int]]:
@@ -393,15 +446,15 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--max-identical-answer-per-category", type=int, default=5)
+    parser.add_argument("--prefix-words", type=int, default=5)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
     if args.output.resolve() == args.checkpoint.resolve():
         parser.error("output must be a separate path; the source checkpoint is immutable")
-    if args.max_identical_answer_per_category < 1:
-        parser.error("--max-identical-answer-per-category must be positive")
+    if args.prefix_words < 1:
+        parser.error("--prefix-words must be positive")
     if min(args.steps, args.batch_size, args.eval_interval) < 1 or args.learning_rate <= 0:
         parser.error("steps, batch-size and eval-interval must be positive; learning-rate must be positive")
     if not args.checkpoint.is_file():
@@ -436,12 +489,12 @@ def main() -> None:
         train_rows,
         tokenizer,
         config.block_size,
-        max_identical_answer_per_category=args.max_identical_answer_per_category,
+        prefix_words=args.prefix_words,
         seed=args.seed,
     )
     valid_examples = [window for row in valid_rows for window in prepare_conversation_examples(row["messages"], tokenizer, config.block_size)]
-    train_responses = balance_report["train_response_occurrences_after_balance"]
-    train_responses_before_balance = balance_report["train_response_occurrences_before_balance"]
+    train_responses = balance_report["train_response_occurrences_after_weighting"]
+    train_responses_before_balance = balance_report["train_response_occurrences_before_weighting"]
     valid_responses = sum(sum(message["role"] == "assistant" for message in row["messages"]) for row in valid_rows)
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
@@ -463,7 +516,14 @@ def main() -> None:
     with metrics_path.open("w", encoding="utf-8") as metrics_file:
         for step in range(1, args.steps + 1):
             model.train()
-            x, y = collate_examples(random.choices(train_examples, k=args.batch_size), device)
+            x, y = collate_examples(
+                random.choices(
+                    train_examples,
+                    weights=[item["sampling_weight"] for item in train_examples],
+                    k=args.batch_size,
+                ),
+                device,
+            )
             logits, _, _ = forward_with_optional_cache(model, x)
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1), ignore_index=IGNORE_INDEX)
             if not torch.isfinite(loss):
@@ -511,7 +571,7 @@ def main() -> None:
                         "sft_args": {
                             "steps": args.steps, "batch_size": args.batch_size,
                             "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
-                            "max_identical_answer_per_category": args.max_identical_answer_per_category,
+                            "prefix_words": args.prefix_words,
                             "eval_interval": args.eval_interval, "seed": args.seed, "device": str(device),
                         },
                     })
