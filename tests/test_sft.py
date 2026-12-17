@@ -21,11 +21,49 @@ def write_jsonl(path: Path, rows):
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
 
 
+PROMPTS = [
+    "Como preparar um planejamento financeiro doméstico para metas de longo prazo?",
+    "Explique por que as folhas mudam de cor durante o outono nas regiões temperadas.",
+    "Quais etapas ajudam a depurar uma falha em um programa Python com segurança?",
+    "De que maneira a energia solar pode abastecer uma residência durante o dia?",
+    "Como o sistema digestório transforma alimentos em nutrientes aproveitáveis pelo corpo?",
+    "Quais fatores influenciam a formação de chuvas em uma região tropical?",
+    "Descreva como organizar uma pequena horta com irrigação eficiente em casa.",
+    "Por que a preservação de nascentes é importante para o abastecimento de água?",
+    "Como comparar taxas de juros antes de contratar um financiamento pessoal?",
+    "Quais cuidados melhoram a acessibilidade de uma página para leitores de tela?",
+    "Explique a diferença entre memória RAM e armazenamento permanente em computadores.",
+    "Como elaborar um cronograma realista para estudar uma matéria extensa?",
+    "Quais medidas reduzem o desperdício de alimentos em restaurantes pequenos?",
+    "De que forma a vacinação ajuda a diminuir a circulação de doenças infecciosas?",
+    "Como identificar uma notícia falsa sem compartilhar informações duvidosas?",
+    "Quais são as etapas básicas para testar uma API usando requisições HTTP?",
+    "Por que a diversidade de espécies fortalece o equilíbrio de um ecossistema?",
+    "Como calcular o consumo mensal de energia elétrica de um aparelho doméstico?",
+    "Quais elementos tornam uma explicação técnica clara para pessoas iniciantes?",
+    "Descreva um método simples para registrar despesas e acompanhar o orçamento.",
+    "Como funciona a transferência de calor entre dois objetos em contato?",
+    "Quais práticas ajudam a manter cópias de segurança de arquivos importantes?",
+    "Explique como interpretar a escala de um mapa em uma atividade escolar.",
+    "De que maneira a atividade física regular influencia a saúde cardiovascular?",
+    "Como estruturar um projeto de software em etapas pequenas e verificáveis?",
+]
+
+
 def approved_row(identifier, prompt="Quanto é 2 + 2?", response="4."):
     return {
         "id": identifier,
         "prompt": prompt,
         "response": response,
+        "source_id": "source-" + identifier,
+        "group_id": "group-" + identifier,
+        "category": "general",
+        "families": {
+            "origin": "origin-" + identifier,
+            "authorship": "author-" + identifier,
+            "task": "task-" + identifier,
+            "structure": "structure-" + identifier,
+        },
         "source": "conteúdo original revisado",
         "license": "OWNED-ORIGINAL",
         "rights_status": "approved",
@@ -125,8 +163,16 @@ class SFTPipelineTests(unittest.TestCase):
                 "checkpoint": {"sha256": sha256_file(base)},
             }), encoding="utf-8")
             train_path, valid_path = root / "train.jsonl", root / "valid.jsonl"
-            write_jsonl(train_path, [approved_row("train-1"), approved_row("train-2", "Diga oi.", "Oi.")])
-            write_jsonl(valid_path, [approved_row("valid-1", "Quanto é 3 + 1?", "4.")])
+            train_rows = [
+                approved_row(f"train-{i:02d}", PROMPTS[i], f"Resp treino {i:02d}.")
+                for i in range(20)
+            ]
+            valid_rows = [
+                approved_row(f"valid-{i:02d}", PROMPTS[i + 20], f"Resp validacao {i:02d}.")
+                for i in range(5)
+            ]
+            write_jsonl(train_path, train_rows)
+            write_jsonl(valid_path, valid_rows)
             previous_hash = sha256_file(base)
             report = run_sft(
                 base, provenance, train_path, valid_path, output,
@@ -139,8 +185,9 @@ class SFTPipelineTests(unittest.TestCase):
             saved = torch.load(output, map_location="cpu", weights_only=True)
             self.assertEqual(saved["step"], 2)
             self.assertEqual(saved["sft_steps"], 2)
-            self.assertEqual(report["train_examples"], 2)
-            self.assertEqual(report["validation_examples"], 1)
+            self.assertEqual(report["train_examples"], 20)
+            self.assertEqual(report["validation_examples"], 5)
+            self.assertEqual(report["integrity_report"]["status"], "PASS")
 
     def test_one_step_sft_supports_legacy_checkpoint_signature(self):
         from training.legacy_model import LegacyHarunexaGPT
@@ -162,8 +209,16 @@ class SFTPipelineTests(unittest.TestCase):
                 "checkpoint": {"sha256": sha256_file(base)},
             }), encoding="utf-8")
             train_path, valid_path = root / "legacy-train.jsonl", root / "legacy-valid.jsonl"
-            write_jsonl(train_path, [approved_row("legacy-train-1")])
-            write_jsonl(valid_path, [approved_row("legacy-valid-1", "Quanto é 5 + 1?", "6.")])
+            train_rows = [
+                approved_row(f"legacy-train-{i:02d}", PROMPTS[i], f"Resp treino {i:02d}.")
+                for i in range(20)
+            ]
+            valid_rows = [
+                approved_row(f"legacy-valid-{i:02d}", PROMPTS[i + 20], f"Resp validacao {i:02d}.")
+                for i in range(5)
+            ]
+            write_jsonl(train_path, train_rows)
+            write_jsonl(valid_path, valid_rows)
 
             report = run_sft(
                 base, provenance, train_path, valid_path, output,
