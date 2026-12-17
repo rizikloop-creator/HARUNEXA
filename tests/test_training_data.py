@@ -15,6 +15,10 @@ class ByteTokenizerTests(unittest.TestCase):
     def test_decoder_stops_at_eos(self):
         self.assertEqual(decode_tokens([ord("A") + 1, EOS_ID, ord("B") + 1]), "A")
 
+    def test_decoder_rejects_invalid_utf8_instead_of_replacing_bytes(self):
+        with self.assertRaises(UnicodeDecodeError):
+            decode_tokens([0xC3 + 1])  # incomplete two-byte UTF-8 sequence
+
     def test_load_token_stream_reads_prepared_jsonl(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "train.jsonl"
