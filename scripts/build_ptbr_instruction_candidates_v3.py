@@ -374,6 +374,19 @@ BUILDERS = [
 
 def build_instructions() -> None:
     from scripts.audit_ptbr_instruction_candidates import audit as audit_file
+    from training.sft_source_audit import audit_source_templates
+
+    path = ROOT / "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+    review_path = ROOT / "data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv"
+    auth_path = ROOT / "data/authorizations/ptbr_instruction_candidates_v3.authorization.json"
+    existing = [str(item) for item in (path, review_path, auth_path) if item.exists()]
+    if existing:
+        raise SystemExit(
+            "V3 is immutable; refusing to overwrite existing candidate data, review evidence "
+            "or authorization. Create a new version after source-level diversity review. "
+            + ", ".join(existing)
+        )
+
     records = []
     number = 1
     for category, builder in BUILDERS:
@@ -386,6 +399,12 @@ def build_instructions() -> None:
                 "category": category,
                 "messages": messages,
                 "source_id": "harunexa-original-authored-candidate-2026-12-15-v3",
+                "families": {
+                    "origin": "assistant-generated-v3-fixed-builder-batch",
+                    "authorship": "assistant-authored-single-source-v3",
+                    "task": f"v3-template-family-{category}",
+                    "structure": "v3-fixed-three-exchange-dialogue",
+                },
                 "evidence_urls": [],
                 "license": "INTERNAL-PRIVATE-TRAINING",
                 "rights_status": "user_authorized_synthetic",
@@ -401,7 +420,20 @@ def build_instructions() -> None:
                 "ai_quality_precheck": "assisted_pre_review_and_human_review_approved",
             })
             number += 1
-    path = ROOT / "data/conversations/review_queue/ptbr_instruction_candidates_v3.jsonl"
+    source_report = audit_source_templates(records)
+    if source_report["status"] != "PASS":
+        print(json.dumps({
+            "status": source_report["status"],
+            "records_preserved_in_memory": source_report["records_preserved"],
+            "categories": source_report["categories"],
+            "failures": source_report["failures"],
+            "decision": source_report["decision"],
+        }, ensure_ascii=False, indent=2))
+        raise SystemExit(
+            "Source-level SFT audit blocked candidate generation before any file was written. "
+            "Do not create artificial variants or overwrite V3."
+        )
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records), encoding="utf-8")
     report = audit_file(path)
@@ -417,7 +449,6 @@ def build_instructions() -> None:
             row["id"], row["group_id"], row["category"], "APPROVED", "pass", "pass", "pass", "pass", "pass",
             "approved", "project_owner_confirmed", "2026-12-15", note,
         ]) + "\n")
-    review_path = ROOT / "data/conversations/review_queue/ptbr_instruction_candidates_v3_human_review.tsv"
     review_path.write_text("".join(lines), encoding="utf-8")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     auth = {
@@ -457,7 +488,6 @@ def build_instructions() -> None:
         ],
         "not_a_legal_opinion": True,
     }
-    auth_path = ROOT / "data/authorizations/ptbr_instruction_candidates_v3.authorization.json"
     auth_path.write_text(
         json.dumps(auth, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
