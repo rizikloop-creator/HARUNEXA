@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import threading
@@ -276,7 +277,7 @@ class HarunexaEngine:
     ) -> dict[str, Any]:
         """Generate once. Unvalidated checkpoints require an explicit offline-evaluation opt-in.
 
-        The HTTP handler never sets this flag; public serving remains fail-closed.
+        The HTTP handler sets this flag only for the token-protected /personal-test route; public /generate remains fail-closed.
         """
         if self.quality_status != "conversation_validated" and not allow_unvalidated_for_evaluation:
             raise EngineConfigurationError(
@@ -399,6 +400,9 @@ def make_handler(
     rate_limit_per_minute: int = 6,
 ):
     limiter = RequestRateLimiter(rate_limit_per_minute, 60.0)
+    personal_limit = int(os.environ.get("HARUNEXA_PERSONAL_TEST_RATE_LIMIT_PER_MINUTE", "3"))
+    personal_limiter = RequestRateLimiter(personal_limit, 60.0)
+    personal_test_token = os.environ.get("HARUNEXA_PERSONAL_TEST_TOKEN", "").strip()
     class Handler(BaseHTTPRequestHandler):
         server_version = "HARUNEXA/0.1"
 
@@ -418,7 +422,7 @@ def make_handler(
             if permitted:
                 headers["Access-Control-Allow-Origin"] = permitted
                 headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-                headers["Access-Control-Allow-Headers"] = "Content-Type"
+                headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
             return headers
 
         def _send(self, status: int, payload: dict[str, Any], extra_headers: dict[str, str] | None = None) -> None:
@@ -446,9 +450,17 @@ def make_handler(
             self._send(200, engine.health(), {"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache", "Expires": "0"})
 
         def do_POST(self) -> None:
-            if urlsplit(self.path).path != "/generate":
+            route = urlsplit(self.path).path
+            if route not in {"/generate", "/personal-test"}:
                 self._send(404, {"error": "not_found"})
                 return
+            personal_mode = route == "/personal-test"
+            if personal_mode:
+                supplied = self.headers.get("Authorization", "")
+                supplied = supplied[7:].strip() if supplied.startswith("Bearer ") else ""
+                if len(personal_test_token) < 32 or not supplied or not hmac.compare_digest(supplied, personal_test_token):
+                    self._send(404, {"error": "not_found"})
+                    return
             origin = self.headers.get("Origin", "")
             if "*" not in allowed_origins and ((require_origin and not origin) or (origin and origin not in allowed_origins)):
                 self._send(403, {"error": "origin_not_allowed"})
@@ -458,8 +470,9 @@ def make_handler(
             client_ip = forwarded_for.split(",")[-1].strip() if forwarded_for else (
                 self.client_address[0] if self.client_address else "unknown"
             )
-            if not limiter.allow(client_ip):
-                self._send(429, {"error": "rate_limited", "message": "Limite de demonstração: aguarde antes de enviar outra mensagem."}, {"Retry-After": "60"})
+            active_limiter = personal_limiter if personal_mode else limiter
+            if not active_limiter.allow(client_ip):
+                self._send(429, {"error": "rate_limited", "message": "Limite de avaliação: aguarde antes de enviar outra mensagem."}, {"Retry-After": "60"})
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -469,7 +482,14 @@ def make_handler(
                 payload = json.loads(raw.decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise InvalidRequestError("request body must be a JSON object")
-                result = engine.generate(payload.get("messages"), payload.get("options"))
+                result = engine.generate(
+                    payload.get("messages"), payload.get("options"),
+                    allow_unvalidated_for_evaluation=personal_mode,
+                )
+                if personal_mode:
+                    result["experimental"] = True
+                    result["personal_evaluation_only"] = True
+                    result["warning"] = "Saída experimental; não representa validação conversacional nem liberação pública."
                 self._send(200, result)
             except (UnicodeDecodeError, json.JSONDecodeError):
                 self._send(400, {"error": "invalid_json"})
