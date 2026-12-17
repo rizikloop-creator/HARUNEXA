@@ -2,6 +2,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import torch
@@ -123,6 +124,25 @@ class SFTPipelineTests(unittest.TestCase):
             write_jsonl(queue, [row])
             with self.assertRaisesRegex(SFTDataError, "unapproved"):
                 load_approved_examples(queue, tokenizer=None, block_size=128)
+
+    def test_legacy_sft_blocks_missing_family_metadata_before_loading_weights(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            train_path = root / "train.jsonl"
+            valid_path = root / "valid.jsonl"
+            train = approved_row("train-1")
+            train.pop("families")
+            write_jsonl(train_path, [train])
+            write_jsonl(valid_path, [approved_row("valid-1", "Como ocorre a formação das nuvens?", "A condensação do vapor de água.")])
+            with patch("training.sft.torch.load") as load_checkpoint:
+                with self.assertRaisesRegex(SFTDataError, "families.origin/authorship/task/structure"):
+                    run_sft(
+                        root / "base.pt", root / "provenance.json",
+                        train_path, valid_path, root / "candidate.pt",
+                        steps=1, batch_size=1, learning_rate=1e-4,
+                        eval_interval=1, device_name="cpu",
+                    )
+                load_checkpoint.assert_not_called()
 
     def test_base_checkpoint_requires_approved_rights_review_and_matching_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
