@@ -121,11 +121,11 @@ class SFTDataTests(unittest.TestCase):
                 for i in range(5)
             ]
             train_path.write_text(
-                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in train_rows),
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows),
                 encoding="utf-8",
             )
             valid_path.write_text(
-                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in valid_rows),
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in valid_rows),
                 encoding="utf-8",
             )
             output_path = root / "sft.pt"
