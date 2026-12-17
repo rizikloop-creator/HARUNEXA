@@ -1,47 +1,48 @@
 # Qwen3 server — HARUNEXA web chat
 
-This service is a small CPU-only Qwen3 deployment for the HARUNEXA website.
+This service hosts the Qwen3 model used by the main HARUNEXA website. The first Q2_K trial loaded successfully and returned HTTP 200, but a real Portuguese response contained unreadable symbols. That quantization was rejected by the quality gate and replaced by Q4_K_M.
 
-## Model used in the first free-tier experiment
+## Current model experiment
 
-- Source model family: Qwen/Qwen3-0.6B
-- GGUF conversion: tensorblock/Qwen_Qwen3-0.6B-GGUF
-- File: `Qwen3-0.6B-Q2_K.gguf`
-- File size shown by the model host: 347 MB
-- SHA-256 pinned in the Dockerfile: `d82888bc9ce32781a98e3bf5acd5472917a9ee075d41520698662bf353dcdb73`
-- License shown on the model card: Apache-2.0
+- Base model: Qwen/Qwen3-0.6B
+- GGUF conversion: lmstudio-community/Qwen3-0.6B-GGUF
+- File: `Qwen3-0.6B-Q4_K_M.gguf`
+- File size: 484 MB
+- SHA-256 pinned in the Dockerfile: `cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548`
+- License shown on the community model card: Apache-2.0
 - Runtime: llama.cpp server, OpenAI-compatible `/v1/chat/completions`
 - Initial context: 1,024 tokens; one inference slot; CPU only; 128 generated tokens maximum.
 
-The original Qwen3-0.6B model card describes a 32,768-token context, but that is not the context configured here. The Render free instance has 512 MB RAM and shared CPU. Q2_K is deliberately used only to test whether this compact service can fit. It has more quantization loss than the Q4/Q5 variants and will not match the user's local Q8_0 model quality. Do not claim otherwise.
+The model card describes Q4_K_M as a balanced-quality quantization. It is not the user's local Q8_0 model and cannot be assumed to match Q8_0 output quality. The 1,024-token context is the deployed setting, not the model's native maximum.
 
-## Hosting limitations
+## Hosting constraints and acceptance
 
-Render's free web service sleeps after 15 minutes without traffic and can take about one minute to wake. Its filesystem is ephemeral, so the model file is embedded and SHA-256-checked during the Docker image build rather than downloaded into a runtime directory. No persistent disk is required for this immutable model file. The model is re-included in a new image whenever this Dockerfile is rebuilt.
+Render's free instance has 512 MB RAM and 0.1 shared CPU. Q4_K_M is 484 MB on disk, so this is a tight memory experiment. The model may fail to load or be evicted under inference. The health endpoint confirms load readiness, but the separate live-inference smoke must also pass: a real Portuguese instruction must return the requested marker. HTTP 200 with nonempty text alone is not a quality pass.
 
-The current Render free tier provides 512 MB RAM and only 0.1 CPU. If the model fails to load or inference is impractically slow, do not silently downgrade further. A larger paid compute plan or a different machine is required. Do not upgrade or create paid resources without the account owner's approval.
+If the Q4_K_M instance exceeds the free-tier memory/latency limits or still returns unreadable text, stop the deployment as not fit for chat. Do not silently revert to Q2_K as a usable model. A larger 2 GB RAM/1 CPU instance may be necessary, but no paid resource may be created without explicit approval.
+
+The service sleeps after inactivity on the free plan. The model file is baked into the image and SHA-256 checked during the build, avoiding runtime downloads and persistent-disk dependence. No prompt/response bodies are stored by the gateway.
 
 ## Browser and API behavior
 
 - Public gateway: `/health` and `/v1/chat/completions`.
-- The actual llama.cpp server binds to loopback on port 8081 and is not directly exposed.
+- llama.cpp binds to loopback on port 8081 and is not directly exposed.
 - Browser CORS allows only `https://rizikloop-creator.github.io`.
-- The gateway bounds request size, message count, text size, output length, per-IP rate, and concurrent inference.
-- Prompt/response bodies are not written to disk or server logs.
-- CORS is not authentication. This is a controlled personal prototype, not a production public inference API.
+- Gateway bounds request size, message count, text size, output length, per-IP request rate, and concurrent inference.
+- CORS is not authentication. This is a limited personal prototype, not a production public inference API.
+- The website keeps its current session/history and explicit-memory localStorage keys. This service does not store user conversations or memories.
 
-## Upgrade path
+## Next quality steps
 
-1. Verify stable model loading and one real Portuguese response on the free instance.
-2. If resource use allows, test Q3_K_M and Q4_K_M with the same sealed prompt set and compare quality/latency.
-3. Move to a 2 GB RAM/1 CPU compute plan (paid) before attempting Q4/Q5 or larger context; do not assume the current 512 MB service can load those variants.
-4. Raise context only after RAM measurements and quality testing.
-5. Add server-side durable chat storage only after deciding on retention and privacy. The website's existing localStorage sessions and explicit memories remain unchanged in this phase.
+1. Pass the live Portuguese smoke prompt and the project's separate human-reviewed benchmark.
+2. Compare a fixed set of Portuguese tasks against the user's Qwen3 Q8_0 reference.
+3. Only after that raise output length and context, one change at a time, while monitoring RAM, latency, repetition, grammar and coherence.
+4. Keep the HARUNEXA model checkpoints and training pipeline separate; Qwen3 answers do not enter its training corpus automatically.
 
 ## Sources
 
-- Qwen3 model: https://huggingface.co/Qwen/Qwen3-0.6B
-- GGUF model and quantization variants: https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF
+- Qwen3 base model: https://huggingface.co/Qwen/Qwen3-0.6B
+- Q4_K_M GGUF and SHA-256: https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/blob/main/Qwen3-0.6B-Q4_K_M.gguf
 - Qwen3 llama.cpp instructions: https://github.com/QwenLM/Qwen3/blob/main/docs/source/run_locally/llama.cpp.md
 - llama.cpp server: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
 - Render free service constraints: https://render.com/docs/free
