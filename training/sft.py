@@ -24,6 +24,7 @@ from training.data import EOS_ID
 from training.model import ModelConfig
 from training.checkpoint_compat import build_model_for_checkpoint, forward_with_optional_cache
 from training.tokenizer import load_tokenizer
+from training.sft_integrity import validate_train_validation_splits
 
 
 class SFTDataError(ValueError):
@@ -126,10 +127,11 @@ def build_sft_example(
     return inputs, labels
 
 
-def load_approved_examples(path: Path, tokenizer, block_size: int) -> list[dict]:
+def load_approved_rows(path: Path) -> list[dict]:
+    """Load approved prompt/response rows without tokenizing or touching model weights."""
     if not path.is_file():
         raise SFTDataError(f"dataset file not found: {path}")
-    examples: list[dict] = []
+    rows: list[dict] = []
     seen: set[str] = set()
     with path.open("r", encoding="utf-8") as stream:
         for line_number, raw in enumerate(stream, start=1):
@@ -139,13 +141,27 @@ def load_approved_examples(path: Path, tokenizer, block_size: int) -> list[dict]
                 row = json.loads(raw)
             except json.JSONDecodeError as exc:
                 raise SFTDataError(f"invalid JSON at {path}:{line_number}") from exc
-            required = ("id", "prompt", "response", "source", "license",
-                        "rights_status", "review_status", "reviewer", "reviewed_at")
+            required = (
+                "id", "prompt", "response", "source", "source_id", "group_id",
+                "category", "families", "license", "rights_status",
+                "review_status", "reviewer", "reviewed_at",
+            )
             if not isinstance(row, dict) or any(
                 not isinstance(row.get(key), str) or not row[key].strip()
-                for key in required
+                for key in required if key != "families"
             ):
-                raise SFTDataError(f"{path}:{line_number} is missing required approval/provenance fields")
+                raise SFTDataError(
+                    f"{path}:{line_number} is missing required approval/provenance/family fields"
+                )
+            family_map = row.get("families")
+            if not isinstance(family_map, dict) or any(
+                not isinstance(family_map.get(dimension), str)
+                or not family_map[dimension].strip()
+                for dimension in ("origin", "authorship", "task", "structure")
+            ):
+                raise SFTDataError(
+                    f"{path}:{line_number} requires stable families.origin/authorship/task/structure IDs"
+                )
             if row["id"] in seen:
                 raise SFTDataError(f"duplicate example id at {path}:{line_number}: {row['id']}")
             seen.add(row["id"])
@@ -153,18 +169,53 @@ def load_approved_examples(path: Path, tokenizer, block_size: int) -> list[dict]
                 raise SFTDataError(f"unapproved training example blocked at {path}:{line_number}")
             if not _valid_date(row["reviewed_at"]):
                 raise SFTDataError(f"invalid reviewed_at date at {path}:{line_number}")
-            x, y = build_sft_example(row["prompt"], row["response"], tokenizer, block_size)
-            examples.append({
-                "id": row["id"],
-                "input_ids": x,
-                "labels": y,
-                "source": row["source"],
-                "license": row["license"],
-            })
-    if not examples:
+            rows.append(row)
+    if not rows:
         raise SFTDataError(f"no approved examples found in {path}")
+    return rows
+
+
+def validate_instruction_sft_splits(
+    train_rows: list[dict], valid_rows: list[dict]
+) -> dict:
+    """Apply the same prompt, family, and category gates to legacy prompt/response rows."""
+    def to_conversations(rows: list[dict]) -> list[dict]:
+        return [
+            {
+                "id": row["id"],
+                "group_id": row["group_id"],
+                "source_id": row["source_id"],
+                "category": row["category"],
+                "families": row["families"],
+                "messages": [
+                    {"role": "user", "content": row["prompt"]},
+                    {"role": "assistant", "content": row["response"]},
+                ],
+            }
+            for row in rows
+        ]
+
+    return validate_train_validation_splits(
+        to_conversations(train_rows), to_conversations(valid_rows)
+    )
+
+
+def encode_approved_examples(rows: list[dict], tokenizer, block_size: int) -> list[dict]:
+    examples: list[dict] = []
+    for row in rows:
+        x, y = build_sft_example(row["prompt"], row["response"], tokenizer, block_size)
+        examples.append({
+            "id": row["id"],
+            "input_ids": x,
+            "labels": y,
+            "source": row["source"],
+            "license": row["license"],
+        })
     return examples
 
+
+def load_approved_examples(path: Path, tokenizer, block_size: int) -> list[dict]:
+    return encode_approved_examples(load_approved_rows(path), tokenizer, block_size)
 
 def validate_split_ids(train: list[dict], valid: list[dict]) -> None:
     train_ids = {row["id"] for row in train}
@@ -247,6 +298,12 @@ def run_sft(
         raise SFTDataError("output checkpoint must not overwrite the base checkpoint")
     if min(steps, batch_size, eval_interval) < 1 or learning_rate <= 0:
         raise SFTDataError("steps, batch_size, eval_interval and learning_rate must be positive")
+    # Validate both data splits before reading checkpoint weights. A legacy
+    # prompt/response file cannot bypass the conversational integrity contract.
+    train_rows = load_approved_rows(train_path)
+    valid_rows = load_approved_rows(valid_path)
+    integrity_report = validate_instruction_sft_splits(train_rows, valid_rows)
+
     base_provenance = validate_base_provenance(base_provenance_path, base_path)
     base_sha = sha256_file(base_path)
     device = choose_device(device_name)
@@ -260,9 +317,8 @@ def run_sft(
     model, model_architecture = build_model_for_checkpoint(
         config, checkpoint["model_state_dict"], device=device
     )
-    train_examples = load_approved_examples(train_path, tokenizer, config.block_size)
-    valid_examples = load_approved_examples(valid_path, tokenizer, config.block_size)
-    validate_split_ids(train_examples, valid_examples)
+    train_examples = encode_approved_examples(train_rows, tokenizer, config.block_size)
+    valid_examples = encode_approved_examples(valid_rows, tokenizer, config.block_size)
 
     random.seed(seed)
     torch.manual_seed(seed)
@@ -308,6 +364,7 @@ def run_sft(
                         "train_data_sha256": sha256_file(train_path),
                         "validation_data_sha256": sha256_file(valid_path),
                         "base_rights_review": base_provenance["rights_review"],
+                        "integrity_report": integrity_report,
                     },
                 })
                 atomic_checkpoint(output_path, payload)
@@ -325,6 +382,7 @@ def run_sft(
         "train_examples": len(train_examples),
         "validation_examples": len(valid_examples),
         "best_validation_loss": best_valid,
+        "integrity_report": integrity_report,
         "history": history,
         "limitations": [
             "This stage only improves behavior represented in the approved instruction dataset.",

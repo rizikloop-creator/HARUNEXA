@@ -21,6 +21,13 @@ from training.train_sft import (
 def approved_row(identifier: str, user: str = "Explique fotossíntese.", answer: str = "É o processo pelo qual plantas usam luz para produzir energia química."):
     return {
         "id": identifier, "group_id": "group-" + identifier, "language": "pt-BR",
+        "category": "general",
+        "families": {
+            "origin": "origin-" + identifier,
+            "authorship": "author-" + identifier,
+            "task": "task-" + identifier,
+            "structure": "structure-" + identifier,
+        },
         "messages": [{"role": "user", "content": user}, {"role": "assistant", "content": answer}],
         "source_id": "harunexa-original-reviewed", "license": "CC0-1.0",
         "rights_status": "verified_license", "rights_evidence_url": "https://example.org/license-record",
@@ -75,6 +82,28 @@ class SFTDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "group leakage"):
             assert_disjoint_splits(train, valid)
 
+    def test_missing_family_metadata_blocks_before_loading_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkpoint_path = root / "base.pt"
+            checkpoint_path.write_bytes(b"placeholder; the integrity gate must stop before torch.load")
+            train_path = root / "train.jsonl"
+            valid_path = root / "valid.jsonl"
+            train_row = approved_row("train-1", user="Explique a formação dos ventos.")
+            train_row.pop("families")
+            valid_row = approved_row("valid-1", user="Como funciona o ciclo das rochas?")
+            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            arguments = [
+                "train_sft", "--checkpoint", str(checkpoint_path),
+                "--train", str(train_path), "--valid", str(valid_path),
+                "--output", str(root / "must-not-exist.pt"),
+            ]
+            with patch.object(sys, "argv", arguments), patch("training.train_sft.torch.load") as load_checkpoint:
+                with self.assertRaisesRegex(ValueError, "families object is required"):
+                    train_sft_main()
+                load_checkpoint.assert_not_called()
+
     def test_masks_prompt_and_keeps_assistant_targets(self):
         row = approved_row("one")
         example = prepare_example(row["messages"], tokenizer=None, block_size=220)
@@ -102,10 +131,25 @@ class SFTDataTests(unittest.TestCase):
 
             train_path = root / "train.jsonl"
             valid_path = root / "valid.jsonl"
-            train_row = approved_row("train-1", user="Explique água.", answer="Água é H2O.")
-            valid_row = approved_row("valid-1", user="O que é o Sol?", answer="O Sol é uma estrela.")
-            train_path.write_text(json.dumps(train_row, ensure_ascii=False) + "\n", encoding="utf-8")
-            valid_path.write_text(json.dumps(valid_row, ensure_ascii=False) + "\n", encoding="utf-8")
+            prompts = ["Como preparar um planejamento financeiro doméstico para metas de longo prazo?","Explique por que as folhas mudam de cor durante o outono nas regiões temperadas.","Quais etapas ajudam a depurar uma falha em um programa Python com segurança?","De que maneira a energia solar pode abastecer uma residência durante o dia?","Como o sistema digestório transforma alimentos em nutrientes aproveitáveis pelo corpo?","Quais fatores influenciam a formação de chuvas em uma região tropical?","Descreva como organizar uma pequena horta com irrigação eficiente em casa.","Por que a preservação de nascentes é importante para o abastecimento de água?","Como comparar taxas de juros antes de contratar um financiamento pessoal?","Quais cuidados melhoram a acessibilidade de uma página para leitores de tela?","Explique a diferença entre memória RAM e armazenamento permanente em computadores.","Como elaborar um cronograma realista para estudar uma matéria extensa?","Quais medidas reduzem o desperdício de alimentos em restaurantes pequenos?","De que forma a vacinação ajuda a diminuir a circulação de doenças infecciosas?","Como identificar uma notícia falsa sem compartilhar informações duvidosas?","Quais são as etapas básicas para testar uma API usando requisições HTTP?","Por que a diversidade de espécies fortalece o equilíbrio de um ecossistema?","Como calcular o consumo mensal de energia elétrica de um aparelho doméstico?","Quais elementos tornam uma explicação técnica clara para pessoas iniciantes?","Descreva um método simples para registrar despesas e acompanhar o orçamento.","Como funciona a transferência de calor entre dois objetos em contato?","Quais práticas ajudam a manter cópias de segurança de arquivos importantes?","Explique como interpretar a escala de um mapa em uma atividade escolar.","De que maneira a atividade física regular influencia a saúde cardiovascular?","Como estruturar um projeto de software em etapas pequenas e verificáveis?"]
+            train_rows = [
+                approved_row(f"train-{i:02d}", user=prompts[i],
+                             answer=f"Resposta original de treino {i:02d}, com explicação e conclusão própria.")
+                for i in range(20)
+            ]
+            valid_rows = [
+                approved_row(f"valid-{i:02d}", user=prompts[i + 20],
+                             answer=f"Resposta original de validação {i:02d}, com explicação e conclusão própria.")
+                for i in range(5)
+            ]
+            train_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in train_rows),
+                encoding="utf-8",
+            )
+            valid_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in valid_rows),
+                encoding="utf-8",
+            )
             output_path = root / "sft.pt"
 
             arguments = [
@@ -124,8 +168,9 @@ class SFTDataTests(unittest.TestCase):
             self.assertEqual(result["task"], "supervised-fine-tuning-pt-BR-conversations-v1")
             self.assertEqual(result["sft_step"], 1)
             self.assertEqual(result["sft_steps"], 4)
-            self.assertEqual(result["sft_data"]["train_examples"], 1)
-            self.assertEqual(result["sft_data"]["validation_examples"], 1)
+            self.assertEqual(result["sft_data"]["train_examples"], 20)
+            self.assertEqual(result["sft_data"]["validation_examples"], 5)
+            self.assertEqual(result["sft_data"]["integrity_report"]["status"], "PASS")
             self.assertTrue(output_path.with_suffix(".metrics.jsonl").is_file())
 
     def test_sft_and_inference_share_the_same_bounded_prompt(self):
