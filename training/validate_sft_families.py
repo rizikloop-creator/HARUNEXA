@@ -63,13 +63,15 @@ def _validate_messages(row: dict[str, Any], prefix: str) -> list[tuple[str, str]
 
 
 def validate_family_isolation(
-    paths: dict[str, Path], *, max_exact_qa_frequency: int = 5
+    paths: dict[str, Path], *, max_exact_qa_frequency: int = 5, max_prompt_family_frequency: int = 5
 ) -> dict[str, Any]:
     """Check IDs/groups/content/families/prompt families and repetitive QA pairs."""
     if set(paths) != set(SPLITS):
         raise ValueError("paths must contain exactly train, validation and test")
     if max_exact_qa_frequency < 1:
         raise ValueError("max_exact_qa_frequency must be positive")
+    if max_prompt_family_frequency < 1:
+        raise ValueError("max_prompt_family_frequency must be positive")
 
     rows_by_split = {split: _load(paths[split], split) for split in SPLITS}
     ids: dict[str, set[str]] = {}
@@ -77,6 +79,7 @@ def validate_family_isolation(
     contents: dict[str, set[str]] = {}
     families: dict[str, dict[str, set[str]]] = {}
     prompt_families: dict[str, set[str]] = {}
+    prompt_family_counts: dict[str, Counter[str]] = {}
     qa_counts: dict[str, Counter[tuple[str, str]]] = {}
     stats: dict[str, dict[str, Any]] = {}
 
@@ -84,6 +87,7 @@ def validate_family_isolation(
         ids[split], groups[split], contents[split] = set(), set(), set()
         families[split] = {dimension: set() for dimension in FAMILY_DIMENSIONS}
         prompt_families[split] = set()
+        prompt_family_counts[split] = Counter()
         qa_counts[split] = Counter()
         category_answers: dict[str, list[int]] = defaultdict(list)
         short_answers = 0
@@ -125,14 +129,17 @@ def validate_family_isolation(
                     raise ValueError(f"{prefix}: families.{dimension} must be a non-empty stable ID")
                 families[split][dimension].add(family_id.strip())
 
-            row_prompt_families = row.get("prompt_families")
-            if not isinstance(row_prompt_families, list) or not row_prompt_families:
-                raise ValueError(f"{prefix}: prompt_families must be a non-empty list of stable IDs")
+            row_prompt_families = row.get("prompt_family_ids")
+            if not isinstance(row_prompt_families, list) or len(row_prompt_families) != len(pairs):
+                raise ValueError(
+                    f"{prefix}: prompt_family_ids must contain exactly one stable ID per user/assistant turn"
+                )
             if any(not isinstance(value, str) or not value.strip() for value in row_prompt_families):
-                raise ValueError(f"{prefix}: every prompt_families item must be a non-empty string")
-            if len(set(row_prompt_families)) != len(row_prompt_families):
-                raise ValueError(f"{prefix}: prompt_families contains duplicates")
-            prompt_families[split].update(value.strip() for value in row_prompt_families)
+                raise ValueError(f"{prefix}: every prompt_family_ids item must be a non-empty stable ID")
+            for family_id in row_prompt_families:
+                family_id = family_id.strip()
+                prompt_families[split].add(family_id)
+                prompt_family_counts[split][family_id] += 1
 
             category = row.get("category", "__uncategorized__")
             if not isinstance(category, str) or not category.strip():
@@ -158,6 +165,17 @@ def validate_family_isolation(
                 f"{max_exact_qa_frequency}; review duplicated prompt families: {sample}"
             )
 
+        overused_prompt_families = [
+            {"family_id": family_id, "frequency": frequency}
+            for family_id, frequency in prompt_family_counts[split].most_common(20)
+            if frequency > max_prompt_family_frequency
+        ]
+        if overused_prompt_families:
+            raise ValueError(
+                f"{split}: prompt-family frequency exceeds {max_prompt_family_frequency}; "
+                f"split or curate repeated prompt families: {overused_prompt_families[:5]}"
+            )
+
         stats[split] = {
             "records": len(rows),
             "assistant_turns": assistant_turns,
@@ -167,6 +185,7 @@ def validate_family_isolation(
             ),
             "max_exact_qa_frequency": max(qa_counts[split].values(), default=0),
             "prompt_family_count": len(prompt_families[split]),
+            "max_prompt_family_frequency": max(prompt_family_counts[split].values(), default=0),
             "answers_le_10_chars": short_answers,
             "answer_length_by_category": {
                 category: {
@@ -216,6 +235,7 @@ def validate_family_isolation(
         "family_dimensions_checked": list(FAMILY_DIMENSIONS),
         "prompt_families_checked": True,
         "max_exact_qa_frequency": max_exact_qa_frequency,
+        "max_prompt_family_frequency": max_prompt_family_frequency,
         "v3_reuse": "BLOCKED",
         "limitations": [
             "This is a structural/repetition check, not a legal or human quality approval.",
@@ -231,10 +251,12 @@ def main() -> None:
         parser.add_argument(f"--{split}", required=True, type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-exact-qa-frequency", type=int, default=5)
+    parser.add_argument("--max-prompt-family-frequency", type=int, default=5)
     args = parser.parse_args()
     report = validate_family_isolation(
         {"train": args.train, "validation": args.validation, "test": args.test},
         max_exact_qa_frequency=args.max_exact_qa_frequency,
+        max_prompt_family_frequency=args.max_prompt_family_frequency,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
