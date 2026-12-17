@@ -112,6 +112,9 @@ def validate_chat_request(raw: object) -> dict:
         "top_p": bounded_number("top_p", 0.8, 0.1, 1.0),
         "top_k": max(1, min(40, top_k)),
         "repeat_penalty": bounded_number("repeat_penalty", 1.05, 1.0, 1.3),
+        # Qwen3 otherwise spends the small output budget in hidden reasoning
+        # and may return an empty user-facing content field.
+        "chat_template_kwargs": {"enable_thinking": False},
         "stream": False,
     }
 
