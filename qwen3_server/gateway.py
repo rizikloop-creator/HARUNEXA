@@ -18,8 +18,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 LOCAL_SERVER = "http://127.0.0.1:8081"
-MODEL_ID = os.getenv("QWEN_MODEL_ID", "Qwen3-0.6B-Q2_K")
-MODEL_PATH = Path(os.getenv("QWEN_MODEL_PATH", "/models/qwen3-0.6b-q2_k.gguf"))
+MODEL_ID = os.getenv("QWEN_MODEL_ID", "Qwen3-0.6B-Q4_K_M")
+MODEL_PATH = Path(os.getenv("QWEN_MODEL_PATH", "/models/qwen3-0.6b-q4_k_m.gguf"))
 CONTEXT_TOKENS = max(512, min(1024, int(os.getenv("QWEN_CONTEXT_TOKENS", "1024"))))
 MAX_OUTPUT_TOKENS = max(32, min(128, int(os.getenv("QWEN_MAX_TOKENS", "128"))))
 ALLOWED_ORIGIN = os.getenv("QWEN_ALLOWED_ORIGIN", "https://rizikloop-creator.github.io").strip()
@@ -145,7 +145,7 @@ def start_model() -> subprocess.Popen:
             "context_tokens": CONTEXT_TOKENS,
             "max_output_tokens": MAX_OUTPUT_TOKENS,
             "device": "cpu",
-            "quantization": "Q2_K",
+            "quantization": "Q4_K_M",
         }),
         flush=True,
     )
@@ -237,8 +237,8 @@ class Handler(BaseHTTPRequestHandler):
                 "provider": "qwen3",
                 "model_id": MODEL_ID,
                 "model_source": "tensorblock/Qwen_Qwen3-0.6B-GGUF",
-                "model_file": "Qwen3-0.6B-Q2_K.gguf",
-                "quantization": "Q2_K",
+                "model_file": "Qwen3-0.6B-Q4_K_M.gguf",
+                "quantization": "Q4_K_M",
                 "context_tokens": CONTEXT_TOKENS,
                 "max_output_tokens": MAX_OUTPUT_TOKENS,
                 "device": "cpu",
