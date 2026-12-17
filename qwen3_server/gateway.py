@@ -222,7 +222,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/live":
-            self.send_json(200, {"ok": True})
+            if MODEL_PROCESS is None or MODEL_PROCESS.poll() is not None:
+                self.send_json(503, {"ok": False, "error": "model_process_exited"})
+            else:
+                self.send_json(200, {"ok": True})
             return
         if self.path != "/health":
             self.send_json(404, {"error": "not_found"})
