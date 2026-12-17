@@ -17,6 +17,7 @@ from typing import Any
 
 from training.sft_integrity import (
     FAMILY_DIMENSIONS,
+    _canonical_messages,
     _category_diversity,
     _near_duplicate_pairs,
     _questions,
@@ -110,14 +111,19 @@ def build_leakage_components(
 
     group_members: dict[str, list[str]] = defaultdict(list)
     family_members: dict[str, list[str]] = defaultdict(list)
+    content_members: dict[str, list[str]] = defaultdict(list)
     for row in rows:
         record_id = row["id"].strip()
         group_members[row["group_id"].strip()].append(record_id)
+        canonical_content = _canonical_messages(row["messages"])
+        content_hash = hashlib.sha256(canonical_content.encode("utf-8")).hexdigest()
+        content_members[content_hash].append(record_id)
         families = row["families"]
         for dimension in FAMILY_DIMENSIONS:
             family_members[f"{dimension}:{families[dimension].strip()}"].append(record_id)
     union_by(group_members)
     union_by(family_members)
+    union_by(content_members)
 
     question_items = _questions(rows, "candidate pool")
     unique_questions = _unique_questions(question_items)
@@ -159,6 +165,7 @@ def build_leakage_components(
         "near_duplicate_question_pair_count": len(near_pairs),
         "group_id_link_count": sum(len(values) - 1 for values in group_members.values() if len(values) > 1),
         "family_link_count": sum(len(values) - 1 for values in family_members.values() if len(values) > 1),
+        "exact_conversation_duplicate_groups": sum(1 for values in content_members.values() if len(values) > 1),
         "all_records_assigned_once": sum(len(group) for group in ordered) == len(rows),
     }
     return ordered, report
