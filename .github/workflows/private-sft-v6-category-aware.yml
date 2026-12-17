@@ -1,4 +1,5 @@
 name: HARUNEXA category-aware private SFT v6 and blind Qwen3 comparison
+# The prefix-mass precision regression test was updated; rerun all gates on this revision.
 
 on:
   push:
