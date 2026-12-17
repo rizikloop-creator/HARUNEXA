@@ -63,6 +63,8 @@ Useful taxonomy leads, not automatic approvals:
 - dat and uni are heterogeneous and require per-document license checks.
 - Keep soc and wik out of the initial intake until privacy, source and license review is complete.
 
+The `scripts/export_carolina_tei_metadata.py` exporter now streams the raw `.xml.gz` taxonomy folders, writes only TEI headers plus raw-file/document hashes, and requires a full 40-character source commit SHA. Synthetic fixtures verify that document body text never enters the queue. It does not approve training.
+
 The new metadata intake is a candidate-review queue only. It does not authorize training, embeddings, RAG or derived weights. Every accepted document must be entered in the repository rights registry with its own title, author, source URL, license target, attribution obligation, SHA-256 and explicit training permission.
 
 ## Common Voice
