@@ -1,75 +1,105 @@
+import random
 import unittest
 
-from training.train_sft import prepare_balanced_training_windows
+from training.train_sft import (
+    audit_response_diversity,
+    prepare_training_windows,
+    sample_balanced_training_batch,
+)
 
 
-class AnswerBalancingTests(unittest.TestCase):
-    def make_rows(self):
-        rows = []
-        for index in range(9):
+def build_rows():
+    rows = []
+    for category in ("lingua", "matematica"):
+        for index in range(20):
             rows.append({
-                "id": f"repeat-{index}",
-                "category": "incerteza",
+                "id": f"{category}-{index:02d}",
+                "category": category,
                 "messages": [
-                    {"role": "user", "content": f"Pergunta diferente {index}?"},
-                    {"role": "assistant", "content": "Não tenho esse fato; preciso de uma fonte verificável."},
+                    {"role": "user", "content": f"Pergunta {category} número {index}?"},
+                    {"role": "assistant", "content": f"Resposta exclusiva {category} item {index} com explicação útil."},
                 ],
             })
-        rows.extend([
-            {
-                "id": "unique-a",
+    return rows
+
+
+class SFTDiversityGateTests(unittest.TestCase):
+    def test_varied_categories_pass_without_dropping_any_response(self):
+        rows = build_rows()
+        windows, groups, report = prepare_training_windows(rows, tokenizer=None, block_size=220)
+        self.assertEqual(report["source_training_responses"], 40)
+        self.assertEqual(report["retained_training_responses"], 40)
+        self.assertEqual(report["discarded_training_responses"], 0)
+        self.assertEqual(report["source_training_windows"], len(windows))
+        self.assertEqual(report["retained_training_windows"], len(windows))
+        self.assertEqual(report["discarded_training_windows"], 0)
+        self.assertEqual(set(groups), {"lingua", "matematica"})
+        self.assertEqual(report["diversity_audit"]["status"], "passed")
+
+    def test_low_unique_answer_count_blocks_category(self):
+        rows = []
+        for index in range(25):
+            rows.append({
+                "id": f"incerteza-{index}",
                 "category": "incerteza",
                 "messages": [
-                    {"role": "user", "content": "Como verifico uma fonte?"},
-                    {"role": "assistant", "content": "Confira autoria, data, método e documento original."},
+                    {"role": "user", "content": f"Pergunta {index}?"},
+                    {"role": "assistant", "content": "Não sei; preciso de uma fonte verificável."},
                 ],
-            },
-            {
-                "id": "unique-b",
-                "category": "incerteza",
+            })
+        report = audit_response_diversity(rows)
+        self.assertEqual(report["status"], "blocked")
+        self.assertFalse(report["training_allowed"])
+        category = report["categories"]["incerteza"]
+        self.assertEqual(category["unique_normalized_answers"], 1)
+        self.assertTrue(any("unique_answers=" in reason for reason in category["reasons"]))
+
+    def test_dominant_answer_share_blocks_even_with_many_unique_answers(self):
+        rows = []
+        for index in range(20):
+            answer = "Não sei; preciso de uma fonte verificável." if index < 8 else f"Resposta variada número {index} com detalhes."
+            rows.append({
+                "id": f"dados-{index}",
+                "category": "dados",
                 "messages": [
-                    {"role": "user", "content": "O que fazer sem observação?"},
-                    {"role": "assistant", "content": "Registre a ausência de observação e não estime um resultado."},
+                    {"role": "user", "content": f"Pergunta {index}?"},
+                    {"role": "assistant", "content": answer},
                 ],
-            },
-        ])
-        return rows
+            })
+        report = audit_response_diversity(rows)
+        category = report["categories"]["dados"]
+        self.assertGreaterEqual(category["unique_normalized_answers"], 13)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("dominant_exact_answer_share=" in reason for reason in category["reasons"]))
 
-    def test_caps_exact_repeated_answers_but_keeps_unique_answers(self):
-        selected, report = prepare_balanced_training_windows(
-            self.make_rows(), tokenizer=None, block_size=64,
-            max_identical_answer_per_category=2, seed=42,
-        )
-        counts = {}
-        for window in selected:
-            counts[window["response_sha256"]] = counts.get(window["response_sha256"], 0) + 1
-        self.assertEqual(report["train_response_occurrences_before_balance"], 11)
-        self.assertEqual(report["train_response_occurrences_after_balance"], 4)
-        self.assertEqual(report["train_response_occurrences_dropped"], 7)
-        self.assertEqual(len(counts), 3)
-        self.assertEqual(max(counts.values()), 2)
+    def test_repeated_answer_opening_blocks_template_variation(self):
+        rows = []
+        for index in range(20):
+            rows.append({
+                "id": f"dialogo-{index}",
+                "category": "dialogo",
+                "messages": [
+                    {"role": "user", "content": f"Contexto {index}?"},
+                    {"role": "assistant", "content": f"A resposta para esta situação depende de detalhes únicos número {index}."},
+                ],
+            })
+        report = audit_response_diversity(rows)
+        category = report["categories"]["dialogo"]
+        self.assertEqual(category["unique_normalized_answers"], 20)
+        self.assertEqual(category["dominant_8_token_opening_share"], 1.0)
+        self.assertTrue(any("dominant_8_token_opening_share=" in reason for reason in category["reasons"]))
 
-    def test_balancing_is_deterministic(self):
-        a, report_a = prepare_balanced_training_windows(
-            self.make_rows(), tokenizer=None, block_size=64,
-            max_identical_answer_per_category=2, seed=123,
-        )
-        b, report_b = prepare_balanced_training_windows(
-            self.make_rows(), tokenizer=None, block_size=64,
-            max_identical_answer_per_category=2, seed=123,
-        )
-        self.assertEqual(
-            [(w["response_sha256"], w["input_ids"], w["target_ids"]) for w in a],
-            [(w["response_sha256"], w["input_ids"], w["target_ids"]) for w in b],
-        )
-        self.assertEqual(report_a, report_b)
-
-    def test_rejects_zero_repeat_cap(self):
-        with self.assertRaisesRegex(ValueError, "must be positive"):
-            prepare_balanced_training_windows(
-                self.make_rows(), tokenizer=None, block_size=64,
-                max_identical_answer_per_category=0,
-            )
+    def test_category_sampling_is_balanced_and_deterministic(self):
+        _, groups, _ = prepare_training_windows(build_rows(), tokenizer=None, block_size=220)
+        first = sample_balanced_training_batch(groups, 1000, random.Random(42))
+        second = sample_balanced_training_batch(groups, 1000, random.Random(42))
+        self.assertEqual([row["input_ids"] for row in first], [row["input_ids"] for row in second])
+        counts = {"lingua": 0, "matematica": 0}
+        for row in first:
+            counts[row["category"]] += 1
+        self.assertGreater(counts["lingua"], 450)
+        self.assertGreater(counts["matematica"], 450)
+        self.assertLess(abs(counts["lingua"] - counts["matematica"]), 100)
 
 
 if __name__ == "__main__":
