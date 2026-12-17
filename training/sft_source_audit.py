@@ -67,19 +67,21 @@ def audit_source_templates(
     rows: list[dict[str, Any]],
     *,
     min_unique_prompt_templates: int = 20,
+    min_unique_question_families: int = 20,
     min_unique_answers: int = 20,
     min_families_per_dimension: int = 5,
     max_template_share: float = 0.25,
+    max_question_family_share: float = 0.25,
     max_exact_answer_share: float = 0.25,
     max_answer_opening_share: float = 0.25,
 ) -> dict[str, Any]:
     """Produce aggregate category diagnostics; repeated records stay untouched."""
     if not rows:
         raise ValueError("candidate source contains no records")
-    if min(min_unique_prompt_templates, min_unique_answers, min_families_per_dimension) < 1:
+    if min(min_unique_prompt_templates, min_unique_question_families, min_unique_answers, min_families_per_dimension) < 1:
         raise ValueError("minimum diversity thresholds must be positive")
     if not all(0 < value <= 1 for value in (
-        max_template_share, max_exact_answer_share, max_answer_opening_share
+        max_template_share, max_question_family_share, max_exact_answer_share, max_answer_opening_share
     )):
         raise ValueError("maximum concentration thresholds must be in (0, 1]")
 
@@ -160,8 +162,48 @@ def audit_source_templates(
         templates: Counter[str] = item["prompt_templates"]
         openings: Counter[str] = item["answer_openings"]
         prompt_openings: Counter[str] = item["prompt_openings"]
+        # Count normalized exact prompts and near-duplicate paraphrases as
+        # connected question families. This prevents superficial wording edits
+        # from inflating the source's independent prompt count.
+        unique_questions: dict[str, dict[str, Any]] = {}
+        question_counts: Counter[str] = Counter()
+        for question in item["question_items"]:
+            question_counts[question["canonical"]] += 1
+            unique_questions.setdefault(question["canonical"], question)
+        unique_question_items = list(unique_questions.values())
         near_prompt_pairs = _near_duplicate_pairs(
-            item["question_items"], item["question_items"]
+            unique_question_items, unique_question_items
+        )
+        question_parent = {
+            question: question for question in unique_questions
+        }
+
+        def find_question(question: str) -> str:
+            parent = question_parent[question]
+            if parent != question:
+                question_parent[question] = find_question(parent)
+            return question_parent[question]
+
+        for pair in near_prompt_pairs:
+            first = next(
+                (q for q in unique_questions if _hash(q) == pair["left_question_sha256"]),
+                None,
+            )
+            second = next(
+                (q for q in unique_questions if _hash(q) == pair["right_question_sha256"]),
+                None,
+            )
+            if first is not None and second is not None:
+                left_root, right_root = find_question(first), find_question(second)
+                if left_root != right_root:
+                    question_parent[right_root] = left_root
+
+        question_family_counts: Counter[str] = Counter()
+        for question, count in question_counts.items():
+            question_family_counts[find_question(question)] += count
+        unique_question_families = len(question_family_counts)
+        max_question_family_share = (
+            max(question_family_counts.values(), default=0) / max(1, record_count)
         )
         max_prompt_opening_count = max(prompt_openings.values(), default=0)
         max_template_count = max(templates.values(), default=0)
@@ -176,6 +218,8 @@ def audit_source_templates(
             "first_question_occurrences": sum(item["first_questions"].values()),
             "unique_first_questions": len(item["first_questions"]),
             "unique_prompt_templates": len(templates),
+            "unique_question_families": unique_question_families,
+            "max_question_family_share": round(max_question_family_share, 4),
             "max_prompt_template_share": round(max_template_count / max(1, record_count), 4),
             "max_five_word_prompt_opening_share": round(
                 max_prompt_opening_count / max(1, record_count), 4
@@ -222,6 +266,18 @@ def audit_source_templates(
             fail("too_few_independent_prompt_templates", len(templates), min_unique_prompt_templates)
         if metrics["unique_assistant_answers"] < min_unique_answers:
             fail("too_few_unique_assistant_answers", metrics["unique_assistant_answers"], min_unique_answers)
+        if metrics["unique_question_families"] < min_unique_question_families:
+            fail(
+                "too_few_independent_question_families",
+                metrics["unique_question_families"],
+                min_unique_question_families,
+            )
+        if metrics["max_question_family_share"] > max_question_family_share:
+            fail(
+                "question_family_concentration",
+                metrics["max_question_family_share"],
+                max_question_family_share,
+            )
         if metrics["max_prompt_template_share"] > max_template_share:
             fail("prompt_template_concentration", metrics["max_prompt_template_share"], max_template_share)
         if metrics["max_five_word_prompt_opening_share"] > max_template_share:
@@ -248,9 +304,11 @@ def audit_source_templates(
         "categories": report,
         "thresholds": {
             "min_unique_prompt_templates": min_unique_prompt_templates,
+            "min_unique_question_families": min_unique_question_families,
             "min_unique_answers": min_unique_answers,
             "min_families_per_dimension": min_families_per_dimension,
             "max_template_share": max_template_share,
+            "max_question_family_share": max_question_family_share,
             "max_exact_answer_share": max_exact_answer_share,
             "max_answer_opening_share": max_answer_opening_share,
         },
