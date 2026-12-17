@@ -1,5 +1,7 @@
 # HARUNEXA
 
+**Modelo operacional atual:** Qwen3 local pelo PocketPal; a HARUNEXA permanece em laboratório até passar por avaliação independente. Consulte o [plano gradual de evolução](docs/GRADUAL_CAPABILITY_ROADMAP_2026-12-17.md).
+
 ## Plano mestre de engenharia
 
 O plano consolidado, com estado confirmado, critérios de conclusão, bloqueios de direitos e ordem de execução, está em [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md).
