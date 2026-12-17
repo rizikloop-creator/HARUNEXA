@@ -119,7 +119,7 @@ def export_metadata(
                         "text_exported": False,
                         "training_authorized": False,
                     }
-                    queue.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                    queue.write(json.dumps(record, ensure_ascii=False) + "\n")
                     document_count += 1
                     queue_count += 1
                     counts[f"taxonomy:{taxonomy}"] += 1
