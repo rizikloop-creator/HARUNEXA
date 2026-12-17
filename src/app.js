@@ -125,7 +125,13 @@ function render({forceBottom=false}={}){
  hasRenderedMessages=true;
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
-function addAssistantResult(content,metadata={}){const entry=createAssistantHistoryEntry(content);if(metadata.tool)entry.tool=metadata.tool;history.push(entry);history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function addAssistantResult(content,metadata={}){
+  const entry=metadata.tool==="calculator"
+    ? {role:"assistant",content:String(content??"").trim(),at:new Date().toISOString(),tool:"calculator"}
+    : createAssistantHistoryEntry(content);
+  if(metadata.tool&&metadata.tool!=="calculator")entry.tool=metadata.tool;
+  history.push(entry);history=history.slice(-100);saveHistory();render({forceBottom:true});
+}
 function showPending(text){
   let article=document.getElementById("pending-reply");
   if(!article){
