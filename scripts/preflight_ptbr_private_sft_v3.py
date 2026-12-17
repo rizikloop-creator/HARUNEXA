@@ -37,9 +37,9 @@ from training.train_sft import (
 
 AUTHORIZATION_ID = "harunexa-ptbr-instructions-v3-private-only-2026-12-15"
 EXPECTED_DATASET_SHA256 = "04a858e542f8a77ffa7ba2aba0916e961364b1f705cebf901103c55913e1d68d"
-EXPECTED_BASE_CHECKPOINT_SHA256 = "f641a68aa1bd1ca8c7d6b74b07e90771e8e1deb19057188b5485696b80e53d25"
+EXPECTED_BASE_CHECKPOINT_SHA256 = "165829c625946c446e42ad46f2fa9fa5c75ba7d8e49d3aea772dc2e88c802bae"
 EXPECTED_REVIEWER = "project_owner_confirmed"
-EXPECTED_REVIEW_DATE = "2026-12-15"
+EXPECTED_REVIEW_DATE = "2026-12-17"
 EXPECTED_CATEGORIES = {
     "lingua", "matematica", "programacao", "raciocinio", "incerteza", "ciencias",
     "dados", "seguranca", "instrucao", "dialogo", "planejamento", "verificacao",
@@ -85,7 +85,7 @@ def validate_authorization(rows: list[dict[str, Any]], authorization: dict[str, 
             raise PermissionError(f"restricted permission {key} must remain false")
 
     review = authorization.get("quality_review", {})
-    if review.get("status") != "batch_approved_by_project_owner_request":
+    if review.get("status") != "owner_confirmed_manual_review_complete":
         raise PermissionError("unexpected v3 quality-review status")
     if review.get("reviewer") != EXPECTED_REVIEWER or review.get("reviewed_at") != EXPECTED_REVIEW_DATE:
         raise PermissionError("v3 owner authorization reviewer/date mismatch")
@@ -264,7 +264,7 @@ def main() -> None:
         "public_release_of_dataset": False,
         "public_release_of_derived_weights": False,
         "quality_review_status": authorization["quality_review"]["status"],
-        "quality_review_limitation": "Batch approval by project owner; not independently reviewed item by item.",
+        "quality_review_limitation": "Project owner explicitly confirmed completion of manual human review on 2026-12-17; private-only authorization remains unchanged.",
         "dataset_records": len(validated),
         "dataset_sha256": dataset_sha256,
         "category_counts": dict(sorted(category_counts.items())),
