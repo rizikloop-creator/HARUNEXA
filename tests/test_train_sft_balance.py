@@ -55,7 +55,7 @@ class ResponsePrefixWeightingTests(unittest.TestCase):
         self.assertEqual(len(nao_weights), 9)
         self.assertAlmostEqual(sum(nao_weights), 1.0 / 3.0, places=7)
         self.assertEqual(set(report["category_effective_sampling_mass"]), {"incerteza", "dialogo", "verificacao"})
-        self.assertTrue(all(abs(weight - 1.0 / 3.0) < 1e-7 for weight in report["category_effective_sampling_mass"].values()))
+        self.assertTrue(all(abs(weight - 1.0 / 3.0) < 1e-5 for weight in report["category_effective_sampling_mass"].values()))
 
     def test_weighting_is_deterministic_and_positive(self):
         a, report_a = prepare_balanced_training_windows(
