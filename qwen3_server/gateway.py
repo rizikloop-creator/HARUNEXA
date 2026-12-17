@@ -213,7 +213,12 @@ class Handler(BaseHTTPRequestHandler):
         if not is_allowed_origin(self.headers.get("Origin")):
             self.send_json(403, {"error": "origin_not_allowed"})
             return
-        self.send_json(204, {})
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        for key, value in self.cors_headers().items():
+            self.send_header(key, value)
+        self.end_headers()
 
     def do_GET(self) -> None:
         if self.path == "/live":
