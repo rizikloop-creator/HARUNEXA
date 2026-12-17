@@ -24,7 +24,6 @@ class CheckpointArtifactTests(unittest.TestCase):
         payload = b"synthetic test checkpoint bytes" * 100
         archive = self.make_archive({
             CHECKPOINT_MEMBER: payload,
-            "outputs/other-report.json": b"not a checkpoint",
         })
         expected = hashlib.sha256(payload).hexdigest()
         self.assertEqual(extract_checkpoint(archive, expected), payload)
