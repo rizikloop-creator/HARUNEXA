@@ -163,18 +163,8 @@ def generate_harunexa(
     raise RuntimeError("HARUNEXA response JSON did not contain a text 'response' field")
 
 
-def generate_qwen(
-    base_url: str,
-    payload: dict[str, Any],
-    *,
-    timeout: float,
-) -> str:
-    result = post_json(
-        base_url.rstrip("/") + "/v1/chat/completions",
-        payload,
-        token=None,
-        timeout=timeout,
-    )
+def extract_qwen_content(result: dict[str, Any]) -> str:
+    """Read only the final public message content, never the reasoning channel."""
     try:
         choice = result["choices"][0]
         message = choice["message"]
@@ -194,6 +184,21 @@ def generate_qwen(
             "Reasoning text is not accepted as a final answer."
         )
     return content.strip()
+
+
+def generate_qwen(
+    base_url: str,
+    payload: dict[str, Any],
+    *,
+    timeout: float,
+) -> str:
+    result = post_json(
+        base_url.rstrip("/") + "/v1/chat/completions",
+        payload,
+        token=None,
+        timeout=timeout,
+    )
+    return extract_qwen_content(result)
 
 
 def blind_pair(
