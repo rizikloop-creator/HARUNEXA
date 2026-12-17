@@ -48,6 +48,24 @@ llama-server -hf ggml-org/Qwen3-0.6B-GGUF:Q4_0 --host 127.0.0.1 --port 8081 -c 2
 
 Se o nome do quantizador não for reconhecido pela versão instalada, atualize o `llama.cpp` e confira a página do repositório GGUF antes de tentar outro arquivo.
 
+## Subir o HARUNEXA para avaliação local
+
+O serviço nativo já possui a rota protegida `/personal-test`. Para comparação, use um checkpoint experimental imutável em uma instância local separada — nunca configure o token no serviço público.
+
+Em um terminal na raiz do repositório, defina um token aleatório de pelo menos 32 caracteres e inicie o serviço:
+
+```bash
+export HARUNEXA_PERSONAL_TEST_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python -m training.serve \
+  --checkpoint /caminho/absoluto/para/checkpoint-experimental.pt \
+  --host 127.0.0.1 --port 8765 --device cpu \
+  --expected-sha256 SHA256_CONFIRMADO_DO_CHECKPOINT
+```
+
+Mantenha esse terminal aberto. Em outro terminal, exporte **o mesmo token** em `HARUNEXA_PERSONAL_TEST_TOKEN`, inicie o Qwen e rode o comparador. O caminho e o SHA devem corresponder ao checkpoint realmente baixado e verificado; não use um arquivo parcial ou um modelo que não tenha sido identificado.
+
+A API de avaliação só libera o checkpoint experimental para aquele endpoint local protegido. O serviço público continua bloqueado até revisão humana independente.
+
 ## Comparação pareada e cega
 
 O comparador usa o mesmo texto de usuário para os dois endpoints e os mesmos limites de geração. O template interno de cada modelo continua sendo o seu próprio template, portanto a comparação é equivalente em conteúdo e parâmetros, não em tokenização interna.
