@@ -127,14 +127,19 @@ def build_leakage_components(
 
     question_items = _questions(rows, "candidate pool")
     unique_questions = _unique_questions(question_items)
+    question_occurrences: Counter[str] = Counter()
+    question_record_ids: dict[str, set[str]] = defaultdict(set)
+    for item in question_items:
+        question_occurrences[item["canonical"]] += 1
+        question_record_ids[item["canonical"]].add(item["record_id"])
     exact_groups = [
         {
-            "question_sha256": item["sha256"],
-            "record_ids": sorted(item["record_ids"]),
-            "count": len(item["record_ids"]),
+            "question_sha256": hashlib.sha256(question.encode("utf-8")).hexdigest(),
+            "record_ids": sorted(question_record_ids[question]),
+            "count": count,
         }
-        for item in unique_questions
-        if len(item["record_ids"]) > 1
+        for question, count in sorted(question_occurrences.items())
+        if count > 1
     ]
     for item in unique_questions:
         members = item["record_ids"]
