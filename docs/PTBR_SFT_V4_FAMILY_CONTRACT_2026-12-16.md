@@ -9,7 +9,7 @@ Cada registro JSONL deve conter:
 - `group_id`: unidade indivisível da conversa.
 - `messages`: turnos completos de usuário e assistente.
 - `families`: IDs estáveis e não vazios para `origin`, `authorship`, `task` e `structure`.
-- `prompt_families`: lista de IDs estáveis para todas as famílias de pergunta presentes na conversa. Paráfrases ou variações de um mesmo prompt substantivo devem compartilhar o mesmo ID.
+- `prompt_family_ids`: um ID estável por turno de usuário, na mesma ordem das mensagens. Paráfrases ou variações de uma mesma pergunta substantiva devem compartilhar o mesmo ID.
 
 Exemplo estrutural (valores ilustrativos, não dados aprovados):
 
@@ -27,24 +27,24 @@ Exemplo estrutural (valores ilustrativos, não dados aprovados):
     "task": "explain-compare",
     "structure": "multi-turn-with-correction"
   },
-  "prompt_families": ["prompt-family-0001"]
+  "prompt_family_ids": ["prompt-family-0001"]
 }
 ```
 
-Os IDs de família devem refletir relações reais. Não atribua IDs diferentes a paráfrases ou variantes da mesma origem, autoria, tarefa, estrutura ou prompt substantivo.
+Os IDs de família devem refletir relações reais. Não atribua IDs diferentes a paráfrases ou variantes da mesma origem, autoria, tarefa, estrutura ou prompt substantivo. O vetor `prompt_family_ids` deve ter exatamente um elemento por par usuário/assistente.
 
 ## Regra de divisão
 
 1. Classificar origem, autoria, tarefa, estrutura e famílias de prompt antes de dividir.
 2. Atribuir cada família inteira a um único split.
-3. Garantir que nenhum ID, grupo, conversa exata, prompt family, par pergunta/resposta exato ou outra família atravesse treino, validação e teste.
+3. Garantir que nenhum ID, grupo, conversa exata, família de prompt, par pergunta/resposta exato ou outra família atravesse treino, validação e teste.
 4. Manter o teste final reservado, sem seleção de hiperparâmetros.
 5. Nunca reutilizar `ptbr-v3-*` ou o lote V3.
 
 ## Portão de repetição
 
-- O validador conta pares pergunta/resposta exatos por split.
-- Por padrão, rejeita qualquer par que apareça mais de 5 vezes no mesmo split.
+- O validador conta pares pergunta/resposta exatos e famílias de prompt por split.
+- Por padrão, rejeita qualquer par pergunta/resposta ou família de prompt que apareça mais de 5 vezes no mesmo split.
 - Registra número de turnos, pares únicos, ocorrências duplicadas e distribuição de tamanho das respostas por categoria.
 - Não elimina nem altera exemplos silenciosamente; exige curadoria antes de qualquer treino.
 
@@ -58,10 +58,11 @@ python -m training.validate_sft_families \
   --validation data/conversations/v4/validation.jsonl \
   --test data/conversations/v4/test.jsonl \
   --max-exact-qa-frequency 5 \
+  --max-prompt-family-frequency 5 \
   --output outputs/v4-family-isolation.json
 ```
 
-O validador gera hashes SHA-256, contagens por família, duplicação Q/A e estatísticas de comprimento. Qualquer vazamento, duplicata em excesso ou metadado ausente interrompe o processo.
+O validador gera hashes SHA-256, contagens por família, duplicação Q/A e de famílias de prompt, e estatísticas de comprimento. Qualquer vazamento, duplicata em excesso ou metadado ausente interrompe o processo.
 
 ## Registro formal das fontes candidatas
 
