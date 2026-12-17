@@ -9,10 +9,10 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 QWEN_IMAGE="${QWEN_IMAGE:-ghcr.io/ggml-org/llama.cpp:server}"
-QWEN_MODEL="${QWEN_MODEL:-ggml-org/Qwen3-0.6B-GGUF:Q4_0}"
+QWEN_MODEL="${QWEN_MODEL:-Qwen/Qwen3-0.6B-GGUF:Q8_0}"
 QWEN_PORT="${QWEN_PORT:-8081}"
-QWEN_CONTEXT="${QWEN_CONTEXT:-2048}"
-QWEN_THREADS="${QWEN_THREADS:-4}"
+QWEN_CONTEXT="${QWEN_CONTEXT:-220}"
+QWEN_THREADS="${QWEN_THREADS:-2}"
 
 case "$QWEN_PORT:$QWEN_CONTEXT:$QWEN_THREADS" in
   *[!0-9:]*|:*|*::*|*:) echo "QWEN_PORT, QWEN_CONTEXT and QWEN_THREADS must be positive integers." >&2; exit 2 ;;
