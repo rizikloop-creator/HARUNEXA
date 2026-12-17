@@ -92,3 +92,17 @@ Critério: avaliação humana independente registra as notas e justificativas. F
 ## 8. Condição de promoção
 
 Somente promover a HARUNEXA quando todos os portões estiverem aprovados com evidências versionadas, os limites de qualidade tiverem sido definidos antes da avaliação final, a revisão humana independente estiver concluída e os direitos dos dados estiverem documentados. A promoção exige decisão explícita e reversível, hash do checkpoint e plano de rollback. Até lá, nenhum checkpoint novo substitui o servido e o serviço público permanece com geração desativada.
+
+
+## Achados da inspeção estática inicial — 17/12/2026
+
+Esta seção registra somente o que foi conferido no código da branch main, não uma avaliação completa do treinamento nem uma aprovação do modelo.
+
+1. **RoPE / configuração:** `ModelConfig.validate` exigia que `n_embd` fosse divisível por `n_head`, mas não exigia dimensão por cabeça par. A função `apply_rotary_emb` agrupa a última dimensão em pares por `reshape(..., -1, 2)`. Assim, por exemplo, `n_embd=9, n_head=1` poderia passar pela validação e falhar ao executar RoPE. Correção fail-fast e teste de regressão preparados separadamente na PR #33; ainda aguardam CI/revisão e não foram mesclados.
+2. **Atenção causal / KV-cache:** existem testes para impedir influência de tokens futuros, comparar logits com cache por token e em blocos e comparar geração com/sem cache após rollover de contexto. Isso é cobertura útil, mas ainda não substitui validar o checkpoint experimental real e seus tamanhos/configurações.
+3. **Tokenizer:** o ByteBPE implementa fallback byte-level e `decode` UTF-8 estrito; os testes cobrem acentos, cedilha, emoji, newline, determinismo, save/load e IDs inválidos. Ainda falta vincular esses testes ao tokenizer exato do checkpoint BPE-2048/15k e conferir seu hash/round-trip do artefato real.
+4. **Geração versus helper legado:** `training/serve.py` decodifica a saída do serviço com UTF-8 estrito e rejeita bytes inválidos. Já `training/data.py::decode_tokens` usa `errors="replace"`. É necessário rastrear todos os callsites do helper legado e garantir que relatórios ou avaliações offline não escondam bytes inválidos; não foi concluído que isso afete o caminho servido.
+5. **Treino:** `sample_batch` constrói pares deslocados de próximo token (`x=data[start:start+block]`, `y=data[start+1:start+block+1]`) e a avaliação de linguagem verifica cobertura de tokens. Isso confirma o alinhamento básico do LM, mas não comprova a adequação do corpus, suficiência de dados conversacionais, qualidade de SFT ou capacidade de seguir instruções.
+6. **Formato de conversa:** o serviço usa template de papéis e prompt de sistema definido em `training/chat_format.py`; o pré-treinamento causal usa fluxos de texto. É necessário auditar se as tarefas/diálogos aprovados de SFT fornecem cobertura e volume suficientes para ensinar esse formato, preservando a separação por famílias e os direitos.
+
+**Conclusão:** nenhuma dessas inspeções isoladas explica por completo as saídas ilegíveis do candidato. Não começar outro treino até executar o protocolo completo, terminar o rastreamento de decodificação e validar os artefatos reais de dados/tokenizer/checkpoint. A PR #33 corrige somente a validação de dimensão RoPE; não aprova o modelo nem resolve a qualidade conversacional.
