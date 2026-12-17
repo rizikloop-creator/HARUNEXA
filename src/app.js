@@ -1,6 +1,7 @@
 import {
-  checkEngine, generateReply, isGenerationAllowed, ModelNotConfiguredError, EngineUnavailableError,
-} from "./core/engine.js";
+  checkEngine, generateReply, isGenerationAllowed,
+  Qwen3NotConfiguredError, Qwen3UnavailableError,
+} from "./core/qwen3-engine.js";
 import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
 import { KnowledgeStore } from "./core/knowledge.js";
@@ -17,7 +18,7 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
-// Never enable sending until the live /health response confirms generation is allowed.
+// Enable sending only after the live Qwen3 gateway confirms that the model is loaded.
 let engineCanGenerate = false;
 let sending = false;
 let sessions = loadSessions();
@@ -109,7 +110,7 @@ function render({forceBottom=false}={}){
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
   const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
-  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"HARUNEXA";
+  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"QWEN3";
   const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
   if(diagnostic){
    const details=document.createElement("details");
@@ -129,7 +130,7 @@ function showPending(text){
   let article=document.getElementById("pending-reply");
   if(!article){
     article=document.createElement("article");article.className="message assistant";article.id="pending-reply";
-    const role=document.createElement("div");role.className="role";role.textContent="HARUNEXA";
+    const role=document.createElement("div");role.className="role";role.textContent="QWEN3";
     const body=document.createElement("div");
     article.append(role,body);messages.append(article);
   }
@@ -145,31 +146,55 @@ function showStatus(status){
  engineCanGenerate = isGenerationAllowed(status);
  send.disabled = sending || !engineCanGenerate;
  const welcomeNote=$("#welcome-note");
- const step = status.checkpoint_step ?? "—";
  if(engineCanGenerate){
-  $("#status").textContent="● Conectada · "+(status.model_id||"HARUNEXA");
-  if(!sending) $("#hint").textContent="Modelo próprio validado · checkpoint "+step+(status.sft_steps?" · SFT "+status.sft_steps:"");
-  if(welcomeNote)welcomeNote.textContent="Modelo próprio conectado e validado para conversas.";
- } else if(status.ready){
-  $("#status").textContent="● GERAÇÃO BLOQUEADA";
-  const synthetic=status.data_authorization_type==="internal_synthetic_smoke";
-  $("#hint").textContent=synthetic
-   ?"Checkpoint sintético de diagnóstico · passo 120 · vocabulário "+(status.vocab_size??"—")+". Não é o candidato BPE-2048 de 15 mil passos. Geração bloqueada."
-   :"Checkpoint sem validação conversacional · passo "+step+". Geração bloqueada.";
-  if(welcomeNote)welcomeNote.textContent=synthetic
-   ?"A API está no ar, mas serve apenas um checkpoint sintético de 120 passos (vocabulário 257, contexto curto). Ele não é o candidato Gutenberg BPE-2048 de 15 mil passos. A geração está bloqueada."
-   :"A API está no ar, mas este checkpoint ainda não passou pela validação conversacional. A geração está bloqueada.";
+  const quant=status.quantization||"quantização experimental";
+  const ctx=status.context_tokens??"—";
+  $("#status").textContent="● Qwen3 conectado · "+(status.model_id||"Qwen3");
+  if(!sending) $("#hint").textContent="Qwen3 no servidor · "+quant+" · contexto "+ctx+" tokens · CPU";
+  if(welcomeNote)welcomeNote.textContent="Qwen3 está conectado ao servidor. Esta primeira versão usa uma quantização compacta e será avaliada antes de ampliar qualidade e contexto.";
  } else if(status.configured){
-  $("#status").textContent="● Núcleo próprio indisponível";
-  if(!sending) $("#hint").textContent="A API não confirmou a saúde do modelo. O envio permanece bloqueado.";
-  if(welcomeNote)welcomeNote.textContent="O endpoint está configurado, mas a API não confirmou o estado do modelo. O envio permanece bloqueado.";
+  $("#status").textContent=status.loading?"● Carregando Qwen3…":"● Servidor Qwen3 indisponível";
+  if(!sending) $("#hint").textContent=status.loading
+    ?"O servidor está acordando ou carregando o modelo. A conexão será verificada novamente automaticamente."
+    :"Não consegui confirmar o estado do Qwen3. A página tentará novamente.";
+  if(welcomeNote)welcomeNote.textContent=status.loading
+    ?"Aguardando o servidor carregar o Qwen3. Em hospedagem gratuita, o primeiro acesso pode demorar."
+    :"O servidor Qwen3 ainda não respondeu. O histórico local continua preservado.";
  } else {
-  $("#status").textContent="● Núcleo próprio ainda não conectado";
-  $("#hint").textContent="Configure o endpoint em harunexa-config.js";
-  if(welcomeNote)welcomeNote.textContent="O endpoint do modelo próprio ainda não está configurado.";
+  $("#status").textContent="● Servidor Qwen3 não configurado";
+  $("#hint").textContent="Configure qwen3-config.js para conectar o cérebro Qwen3.";
+  if(welcomeNote)welcomeNote.textContent="O endereço do servidor Qwen3 ainda não está configurado.";
  }
 }
-async function refreshStatus(){showStatus(await checkEngine())}
+let statusPollTimer = null;
+async function refreshStatus(){
+ const status=await checkEngine();
+ showStatus(status);
+ if(status.configured&&!status.ready){
+  if(statusPollTimer===null) statusPollTimer=setTimeout(()=>{
+   statusPollTimer=null;
+   refreshStatus();
+  },8000);
+ } else if(statusPollTimer!==null){
+  clearTimeout(statusPollTimer);
+  statusPollTimer=null;
+ }
+ return status;
+}
+async function waitForQwenReady(maxWaitMs=120000){
+ const started=Date.now();
+ let status=await checkEngine();
+ showStatus(status);
+ while(!engineCanGenerate&&status.configured&&Date.now()-started<maxWaitMs){
+  const elapsed=Math.max(0,Math.round((Date.now()-started)/1000));
+  showPending("Acordando o servidor Qwen3… "+elapsed+" s. Sua mensagem está preservada.");
+  await new Promise(resolve=>setTimeout(resolve,7000));
+  status=await checkEngine();
+  showStatus(status);
+ }
+ return status;
+}
+
 
 $("#memory-toggle").addEventListener("click",()=>setMemoryPanel($("#memory-panel").hidden));
 $("#memory-close").addEventListener("click",()=>setMemoryPanel(false));
@@ -197,44 +222,67 @@ form.addEventListener("submit",async event=>{
  event.preventDefault();
  const typed=input.value.trim();
  if(!typed||sending)return;
- if(!engineCanGenerate){$("#hint").textContent="O núcleo próprio ainda não liberou o envio.";return;}
+ if(!globalThis.QWEN3_CONFIG?.apiBaseUrl){
+  $("#hint").textContent="O servidor Qwen3 ainda não está configurado.";
+  return;
+ }
  sending=true; send.disabled=true;
  ensureSession();
  const content=typed+pendingAttachment;
  pendingAttachment="";
  add("user",content);
  input.value="";
- showPending("Gerando com o modelo próprio…");
- $("#hint").textContent="HARUNEXA está pensando…";
- const slow=setTimeout(()=>showPending("Acordando o núcleo próprio… a primeira vez pode levar um minuto."), 4000);
+ showPending("Conectando ao Qwen3 no servidor…");
+ $("#hint").textContent="Verificando se o modelo está pronto…";
+ const slow=setTimeout(()=>showPending("O servidor gratuito pode estar acordando. Sua pergunta está salva; aguarde a conexão…"),4000);
  try{
-  const engineStatus=await checkEngine();
-  showStatus(engineStatus);
-  if(!engineCanGenerate){
-   add("assistant","O serviço bloqueou a geração deste checkpoint. A sua mensagem ficou nesta conversa, mas o núcleo não produziu uma resposta.");
+  const engineStatus=await waitForQwenReady(120000);
+  if(!isGenerationAllowed(engineStatus)){
+   add("assistant","O servidor Qwen3 não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
+   $("#hint").textContent="Qwen3 indisponível no momento.";
    return;
   }
-  const compact=!engineStatus.context_tokens || engineStatus.context_tokens<=128;
-  const result=await respondWithCognition(history,memory,planner,{max_new_tokens:48,temperature:0.7,top_k:40,top_p:0.9,repetition_penalty:1.12,compact},knowledge);
+  const result=await respondWithCognition(
+   history,memory,planner,
+   {
+    max_new_tokens:96,
+    temperature:0.7,
+    top_k:20,
+    top_p:0.8,
+    repetition_penalty:1.05,
+    maxHistoryChars:1050,
+    maxHistoryMessages:6,
+    maxMemories:1,
+    maxSources:1,
+    memoryItemChars:320,
+    memoryContextChars:320,
+    sourceExcerptChars:260,
+    sourceContextChars:300,
+    maxSystemChars:1350,
+   },
+   knowledge,
+   generateReply
+  );
   addAssistantResult(result.answer);
-  $("#hint").textContent="Resposta do modelo próprio validado.";
- } catch(error){
-  if(error instanceof ModelNotConfiguredError){
-   add("assistant","Ainda não estou conectada ao meu modelo próprio. Configure a URL do serviço em harunexa-config.js. Não uso outras IAs.");
-  } else if(error instanceof EngineUnavailableError){
-   add("assistant","Não consegui alcançar o meu núcleo agora. "+error.message+" O envio permanece bloqueado até a API confirmar o estado.");
-  } else {
-   add("assistant","Falha na geração. "+error.message);
+  $("#hint").textContent="Resposta gerada pelo Qwen3 no servidor.";
+ }catch(error){
+  if(error instanceof Qwen3NotConfiguredError){
+   add("assistant","O servidor Qwen3 ainda não foi configurado. Confira qwen3-config.js.");
+  }else if(error instanceof Qwen3UnavailableError){
+   add("assistant","Não consegui concluir a conexão com o Qwen3. "+error.message+" Sua conversa permanece salva no histórico local.");
+  }else{
+   add("assistant","Falha na resposta do Qwen3. "+error.message);
    console.error(error);
   }
   await refreshStatus();
- } finally {
+ }finally{
   clearTimeout(slow);
   sending=false;
   send.disabled=!engineCanGenerate;
-  if(window.matchMedia("(pointer: fine)").matches) input.focus();
+  if(window.matchMedia("(pointer: fine)").matches)input.focus();
  }
 });
+
 input.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
 input.addEventListener("focus",()=>setTimeout(pinComposer, 60));
 window.visualViewport?.addEventListener("resize", pinComposer);
