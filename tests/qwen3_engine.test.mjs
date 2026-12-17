@@ -115,7 +115,7 @@ test("Qwen3 uses OpenAI-compatible chat completions, bounds generation and remov
     assert.equal(body.top_k, 20);
     assert.equal(body.top_p, 0.8);
     assert.equal(body.stream, false);
-    assert.equal(calls.filter(call => call.url.endsWith("/health")).length, 2);
+    assert.equal(calls.filter(call => call.url.endsWith("/health")).length, 1);
   } finally {
     globalThis.fetch = oldFetch;
     if (oldConfig === undefined) delete globalThis.QWEN3_CONFIG;
