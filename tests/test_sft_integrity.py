@@ -149,6 +149,13 @@ class SFTIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SFT category diversity gate blocked training"):
             validate_train_validation_splits(train, validation)
 
+    def test_same_group_can_have_multiple_records_inside_one_split(self):
+        train, validation = diverse_splits()
+        train[1]["group_id"] = train[0]["group_id"]
+        report = validate_train_validation_splits(train, validation)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["records_preserved"]["train"], 21)
+
     def test_same_source_catalog_id_is_not_mistaken_for_same_source_family(self):
         train, validation = diverse_splits()
         self.assertEqual(
