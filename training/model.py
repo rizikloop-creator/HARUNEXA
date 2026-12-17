@@ -29,6 +29,9 @@ class ModelConfig:
             raise ValueError("block_size must be >= 8 and layer/head counts must be positive")
         if self.n_embd < 8 or self.n_embd % self.n_head:
             raise ValueError("n_embd must be >= 8 and divisible by n_head")
+        head_dim = self.n_embd // self.n_head
+        if head_dim % 2:
+            raise ValueError("per-head dimension must be even for paired RoPE rotations")
         if not 0 <= self.dropout < 1:
             raise ValueError("dropout must be in [0, 1)")
 
@@ -215,11 +218,34 @@ class HarunexaGPT(nn.Module):
         if length > self.config.block_size:
             raise ValueError("input sequence exceeds configured block_size")
 
-        # Select the correct RoPE frequencies for this sequence length
-        # When using KV cache, caller passes only the new tokens, so we need the offset.
+        # Validate cache structure and ensure cached decoding never exceeds the
+        # trained context window. Generation must rebuild a sliding window first.
         start_pos = 0
-        if kv_caches is not None and kv_caches[0] is not None:
-            start_pos = kv_caches[0][0].shape[2]  # past length
+        if kv_caches is not None:
+            if not isinstance(kv_caches, (list, tuple)) or len(kv_caches) != len(self.blocks):
+                raise ValueError("kv_caches must contain one cache entry per transformer layer")
+            populated = [cache for cache in kv_caches if cache is not None]
+            if populated and len(populated) != len(self.blocks):
+                raise ValueError("kv_caches cannot mix populated and empty layer caches")
+            if populated:
+                lengths = []
+                for cache in populated:
+                    if not isinstance(cache, (list, tuple)) or len(cache) != 2:
+                        raise ValueError("each KV cache entry must contain key and value tensors")
+                    key, value = cache
+                    if key.ndim != 4 or value.ndim != 4 or key.shape[2] != value.shape[2]:
+                        raise ValueError("KV cache tensors must have matching [batch, heads, sequence, dim] shapes")
+                    lengths.append(key.shape[2])
+                if len(set(lengths)) != 1:
+                    raise ValueError("all transformer layers must have the same KV cache length")
+                start_pos = lengths[0]
+                if start_pos + length > self.config.block_size:
+                    raise ValueError(
+                        "KV cache plus new tokens exceeds configured block_size; rebuild the sliding window first"
+                    )
+
+        # Select the correct RoPE frequencies for this sequence length. The cache
+        # offset keeps rotary positions aligned with the full sequence.
 
         freqs = self.freqs_cis[start_pos : start_pos + length]
 
