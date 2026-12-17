@@ -47,3 +47,8 @@ The service sleeps after inactivity on the free plan. The model file is baked in
 - Qwen3 llama.cpp instructions: https://github.com/QwenLM/Qwen3/blob/main/docs/source/run_locally/llama.cpp.md
 - llama.cpp server: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
 - Render free service constraints: https://render.com/docs/free
+
+
+## Deterministic simple-arithmetic tool
+
+The website has a narrow deterministic calculator for short, explicit arithmetic expressions (addition, subtraction, multiplication, division and parentheses). It is a separate tool, not Qwen3 training and not proof that the model can reason mathematically. Broader explanations and word problems still go to Qwen3. The interface labels calculator answers as **CALCULADORA**, and the tool rejects ambiguous or unsupported expressions rather than guessing. The raw-model 12 + 13 probe remains visible as a warning in the live smoke workflow if it fails.

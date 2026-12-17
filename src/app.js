@@ -110,7 +110,7 @@ function render({forceBottom=false}={}){
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
   const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
-  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":"QWEN3";
+  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"QWEN3");
   const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
   if(diagnostic){
    const details=document.createElement("details");
@@ -125,7 +125,7 @@ function render({forceBottom=false}={}){
  hasRenderedMessages=true;
 }
 function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
-function addAssistantResult(content){history.push(createAssistantHistoryEntry(content));history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function addAssistantResult(content,metadata={}){const entry=createAssistantHistoryEntry(content);if(metadata.tool)entry.tool=metadata.tool;history.push(entry);history=history.slice(-100);saveHistory();render({forceBottom:true})}
 function showPending(text){
   let article=document.getElementById("pending-reply");
   if(!article){
@@ -263,8 +263,10 @@ form.addEventListener("submit",async event=>{
    knowledge,
    generateReply
   );
-  addAssistantResult(result.answer);
-  $("#hint").textContent="Resposta gerada pelo Qwen3 no servidor.";
+  addAssistantResult(result.answer,{tool:result.toolUsed});
+  $("#hint").textContent=result.toolUsed==="calculator"
+    ?"Conta resolvida pela calculadora local da HARUNEXA."
+    :"Resposta gerada pelo Qwen3 no servidor.";
  }catch(error){
   if(error instanceof Qwen3NotConfiguredError){
    add("assistant","O servidor Qwen3 ainda não foi configurado. Confira qwen3-config.js.");

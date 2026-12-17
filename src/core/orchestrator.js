@@ -1,6 +1,7 @@
 import {generateReply} from "./engine.js";
 import {reviewDraft} from "./reflection.js";
 import {buildInteractionGuidance} from "./interaction_profile.js";
+import {calculateSimpleArithmetic} from "./calculator.js";
 
 const SYSTEM_IDENTITY=[
   "Você é o modelo próprio Qwen3, cérebro principal da plataforma HARUNEXA, executado em servidor dedicado.",
@@ -60,14 +61,25 @@ export function buildCognitiveMessages(history,memoryStore,planner,knowledgeStor
 export async function respondWithCognition(
   history,memoryStore,planner,options={},knowledgeStore=null,generator=generateReply
 ){
-  const messages=buildCognitiveMessages(history,memoryStore,planner,knowledgeStore,options);
   const prompt=[...(Array.isArray(history)?history:[])].reverse().find(x=>x.role==="user")?.content||"";
+  const deterministicAnswer=options.disableLocalCalculator===true?null:calculateSimpleArithmetic(prompt);
+  if(deterministicAnswer!==null){
+    return{
+      answer:deterministicAnswer,
+      review:reviewDraft(deterministicAnswer,prompt),
+      modelMessages:0,
+      retrievedSources:[],
+      toolUsed:"calculator"
+    };
+  }
+  const messages=buildCognitiveMessages(history,memoryStore,planner,knowledgeStore,options);
   const answer=await generator(messages,options);
   return{
     answer,
     review:reviewDraft(answer,prompt),
     modelMessages:messages.length,
     retrievedSources:knowledgeStore?.search?.(prompt,{limit:options.maxSources??4,excerptChars:options.sourceExcerptChars??700})
-      .map(x=>({id:x.id,title:x.title,url:x.url}))||[]
+      .map(x=>({id:x.id,title:x.title,url:x.url}))||[],
+    toolUsed:"qwen3"
   };
 }
