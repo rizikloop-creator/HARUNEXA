@@ -1,0 +1,276 @@
+"""Fail-closed integrity checks for conversational SFT train/validation splits.
+
+No record is deleted or rewritten. Repeated prompts and close variants are retained
+and reported; any exact/near prompt or provenance-family leakage across splits
+blocks training before model weights are loaded or changed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from difflib import SequenceMatcher
+from typing import Any
+
+FAMILY_DIMENSIONS = ("origin", "authorship", "task", "structure")
+_MIN_FUZZY_TOKENS = 5
+_NEAR_JACCARD = 0.84
+_NEAR_SEQUENCE = 0.92
+
+
+def normalize_question(value: str) -> str:
+    """Canonicalize punctuation, case, accents and whitespace for exact matching."""
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    normalized = "".join(
+        char for char in unicodedata.normalize("NFKD", normalized)
+        if not unicodedata.combining(char)
+    )
+    return " ".join(re.findall(r"[a-z0-9]+", normalized, flags=re.IGNORECASE))
+
+
+def _sha256(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _canonical_messages(messages: list[dict[str, Any]]) -> str:
+    normalized = [
+        {
+            "role": item["role"],
+            "content": " ".join(unicodedata.normalize("NFKC", item["content"]).casefold().split()),
+        }
+        for item in messages
+    ]
+    return json.dumps(normalized, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _validate_row_metadata(row: dict[str, Any], split: str, index: int) -> dict[str, str]:
+    prefix = f"{split} record {index} ({row.get('id', 'unknown')})"
+    for field in ("id", "group_id", "source_id"):
+        value = row.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{prefix}: {field} must be a stable non-empty string")
+
+    families = row.get("families")
+    if not isinstance(families, dict):
+        raise ValueError(f"{prefix}: families object is required; classify origin/authorship/task/structure before splitting")
+    result: dict[str, str] = {}
+    for dimension in FAMILY_DIMENSIONS:
+        value = families.get(dimension)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{prefix}: families.{dimension} must be a stable non-empty family ID")
+        result[dimension] = value.strip()
+    return result
+
+
+def _questions(rows: list[dict[str, Any]], split: str) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        messages = row.get("messages")
+        if not isinstance(messages, list) or not messages:
+            raise ValueError(f"{split} record {row.get('id', 'unknown')}: messages must be a non-empty list")
+        for message in messages:
+            if not isinstance(message, dict):
+                raise ValueError(f"{split} record {row.get('id', 'unknown')}: message must be an object")
+            if message.get("role") != "user":
+                continue
+            prompt = message.get("content")
+            if not isinstance(prompt, str) or not prompt.strip():
+                raise ValueError(f"{split} record {row.get('id', 'unknown')}: user question must be non-empty text")
+            canonical = normalize_question(prompt)
+            # Very short acknowledgements are context-dependent and are not
+            # treated as standalone question families.
+            if len(canonical.split()) < 3:
+                continue
+            result.append({
+                "record_id": row["id"],
+                "canonical": canonical,
+                "sha256": _sha256(canonical),
+                "tokens": set(canonical.split()),
+            })
+    return result
+
+
+def _unique_questions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    unique: dict[str, dict[str, Any]] = {}
+    for item in items:
+        existing = unique.get(item["canonical"])
+        if existing is None:
+            unique[item["canonical"]] = {
+                **item,
+                "record_ids": [item["record_id"]],
+            }
+        elif item["record_id"] not in existing["record_ids"]:
+            existing["record_ids"].append(item["record_id"])
+    return list(unique.values())
+
+
+def _near_duplicate_pairs(
+    left: list[dict[str, Any]], right: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    pairs: list[dict[str, Any]] = []
+    for first in left:
+        first_tokens = first["tokens"]
+        if len(first_tokens) < _MIN_FUZZY_TOKENS:
+            continue
+        for second in right:
+            if first["canonical"] == second["canonical"]:
+                continue
+            second_tokens = second["tokens"]
+            if len(second_tokens) < _MIN_FUZZY_TOKENS:
+                continue
+            shorter = min(len(first_tokens), len(second_tokens))
+            longer = max(len(first_tokens), len(second_tokens))
+            if shorter / longer < 0.72:
+                continue
+            union = first_tokens | second_tokens
+            jaccard = len(first_tokens & second_tokens) / max(1, len(union))
+            if jaccard < _NEAR_JACCARD:
+                continue
+            sequence = SequenceMatcher(
+                None, first["canonical"], second["canonical"], autojunk=False
+            ).ratio()
+            if sequence >= _NEAR_SEQUENCE:
+                pairs.append({
+                    "left_record_ids": first["record_ids"],
+                    "right_record_ids": second["record_ids"],
+                    "left_question_sha256": first["sha256"],
+                    "right_question_sha256": second["sha256"],
+                    "token_jaccard": round(jaccard, 4),
+                    "sequence_similarity": round(sequence, 4),
+                })
+    return pairs
+
+
+def validate_train_validation_splits(
+    train_rows: list[dict[str, Any]],
+    validation_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Require independent provenance families and prevent question leakage.
+
+    This function is deliberately read-only. It never drops repeated examples,
+    rewrites original answers, or changes split membership.
+    """
+    if not train_rows or not validation_rows:
+        raise ValueError("train and validation splits must both be non-empty")
+
+    per_split: dict[str, dict[str, Any]] = {}
+    for split, rows in (("train", train_rows), ("validation", validation_rows)):
+        ids: set[str] = set()
+        groups: set[str] = set()
+        content_hashes: set[str] = set()
+        families = {dimension: set() for dimension in FAMILY_DIMENSIONS}
+        source_ids: set[str] = set()
+        for index, row in enumerate(rows, 1):
+            if not isinstance(row, dict):
+                raise ValueError(f"{split} record {index} must be an object")
+            family_values = _validate_row_metadata(row, split, index)
+            record_id = row["id"].strip()
+            group_id = row["group_id"].strip()
+            if record_id in ids:
+                raise ValueError(f"{split}: duplicate id {record_id}")
+            if group_id in groups:
+                raise ValueError(f"{split}: duplicate group_id {group_id}")
+            ids.add(record_id)
+            groups.add(group_id)
+            source_ids.add(row["source_id"].strip())
+            for dimension, family_id in family_values.items():
+                families[dimension].add(family_id)
+            canonical = _canonical_messages(row["messages"])
+            content_hashes.add(_sha256(canonical))
+        question_items = _questions(rows, split)
+        unique_questions = _unique_questions(question_items)
+        repeated = [
+            {"question_sha256": item["sha256"], "record_ids": item["record_ids"], "count": len(item["record_ids"])}
+            for item in unique_questions if len(item["record_ids"]) > 1
+        ]
+        per_split[split] = {
+            "records": len(rows),
+            "ids": ids,
+            "groups": groups,
+            "source_ids": source_ids,
+            "content_hashes": content_hashes,
+            "families": families,
+            "question_items": question_items,
+            "unique_questions": unique_questions,
+            "repeated_exact_questions": repeated,
+        }
+
+    left, right = per_split["train"], per_split["validation"]
+    for label, left_values, right_values in (
+        ("ID", left["ids"], right["ids"]),
+        ("conversation group", left["groups"], right["groups"]),
+        ("source_id", left["source_ids"], right["source_ids"]),
+        ("normalized conversation content", left["content_hashes"], right["content_hashes"]),
+    ):
+        overlap = left_values & right_values
+        if overlap:
+            sample = sorted(overlap)[:5]
+            raise ValueError(f"train/validation {label} leakage detected: {sample}")
+
+    for dimension in FAMILY_DIMENSIONS:
+        overlap = left["families"][dimension] & right["families"][dimension]
+        if overlap:
+            raise ValueError(
+                f"train/validation {dimension} family leakage detected: {sorted(overlap)[:5]}"
+            )
+
+    train_question_map = {item["canonical"]: item for item in left["unique_questions"]}
+    valid_question_map = {item["canonical"]: item for item in right["unique_questions"]}
+    exact_question_overlap = set(train_question_map) & set(valid_question_map)
+    if exact_question_overlap:
+        examples = sorted(_sha256(value) for value in exact_question_overlap)[:5]
+        raise ValueError(
+            "train/validation repeated normalized user questions detected "
+            f"({len(exact_question_overlap)} question families; SHA-256 sample: {examples})"
+        )
+
+    near_cross = _near_duplicate_pairs(left["unique_questions"], right["unique_questions"])
+    if near_cross:
+        raise ValueError(
+            "train/validation near-duplicate question variants detected "
+            f"({len(near_cross)} pairs); keep each related question family in one split"
+        )
+
+    # Report within-split repetition without deleting or rewriting any record.
+    near_train = _near_duplicate_pairs(left["unique_questions"], left["unique_questions"])
+    near_validation = _near_duplicate_pairs(right["unique_questions"], right["unique_questions"])
+    dimension_counts = {
+        split: {dimension: len(values) for dimension, values in state["families"].items()}
+        for split, state in per_split.items()
+    }
+    return {
+        "status": "PASS",
+        "read_only": True,
+        "records_preserved": {
+            "train": len(train_rows),
+            "validation": len(validation_rows),
+        },
+        "family_dimensions_checked": list(FAMILY_DIMENSIONS),
+        "unique_family_counts": dimension_counts,
+        "question_integrity": {
+            "train_question_occurrences": len(left["question_items"]),
+            "validation_question_occurrences": len(right["question_items"]),
+            "train_unique_normalized_questions": len(left["unique_questions"]),
+            "validation_unique_normalized_questions": len(right["unique_questions"]),
+            "train_repeated_exact_question_groups": len(left["repeated_exact_questions"]),
+            "validation_repeated_exact_question_groups": len(right["repeated_exact_questions"]),
+            "train_repeated_exact_questions": left["repeated_exact_questions"][:100],
+            "validation_repeated_exact_questions": right["repeated_exact_questions"][:100],
+            "within_train_near_duplicate_pairs": len(near_train),
+            "within_validation_near_duplicate_pairs": len(near_validation),
+            "cross_split_exact_question_overlaps": 0,
+            "cross_split_near_duplicate_pairs": 0,
+            "near_duplicate_rule": {
+                "minimum_distinct_tokens": _MIN_FUZZY_TOKENS,
+                "minimum_token_jaccard": _NEAR_JACCARD,
+                "minimum_sequence_similarity": _NEAR_SEQUENCE,
+            },
+        },
+        "decision": (
+            "No records were removed. Train/validation passed independent source, "
+            "authorship, task, structure, group, exact-question and near-question checks. "
+            "Review within-split repeated question groups before training."
+        ),
+    }
