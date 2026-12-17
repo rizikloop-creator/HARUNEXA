@@ -29,6 +29,9 @@ class ModelConfig:
             raise ValueError("block_size must be >= 8 and layer/head counts must be positive")
         if self.n_embd < 8 or self.n_embd % self.n_head:
             raise ValueError("n_embd must be >= 8 and divisible by n_head")
+        head_dim = self.n_embd // self.n_head
+        if head_dim % 2:
+            raise ValueError("per-head dimension must be even for paired RoPE rotations")
         if not 0 <= self.dropout < 1:
             raise ValueError("dropout must be in [0, 1)")
 
