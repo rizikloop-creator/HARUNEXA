@@ -6,7 +6,7 @@ from pathlib import Path
 from training.validate_sft_families import validate_family_isolation
 
 
-def row(record_id, group, origin, author, task, structure, prompt_family=None, prompts=None):
+def row(record_id, group, origin, author, task, structure, prompt_family=None, prompts=None, prompt_family_ids=None):
     prompts = prompts or [f"Pergunta {record_id}"]
     return {
         "id": record_id,
@@ -26,7 +26,7 @@ def row(record_id, group, origin, author, task, structure, prompt_family=None, p
             "task": task,
             "structure": structure,
         },
-        "prompt_families": [prompt_family or f"prompt:{record_id}"],
+        "prompt_family_ids": prompt_family_ids or [prompt_family or f"prompt:{record_id}:{index}" for index in range(len(prompts))],
     }
 
 
@@ -74,6 +74,38 @@ class SftFamilyIsolationTests(unittest.TestCase):
                 "test": [row("te-1", "g3", "o3", "a3", "t3", "s3")],
             })
             with self.assertRaisesRegex(ValueError, "prompt family leakage"):
+                validate_family_isolation(paths)
+
+    def test_rejects_prompt_family_frequency_over_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repeated = row(
+                "tr-1", "g1", "o1", "a1", "t1", "s1",
+                prompts=[f"Variação {i}" for i in range(6)],
+                prompt_family_ids=["same-substantive-question"] * 6,
+            )
+            paths = self.write_splits(root, {
+                "train": [repeated],
+                "validation": [row("va-1", "g2", "o2", "a2", "t2", "s2")],
+                "test": [row("te-1", "g3", "o3", "a3", "t3", "s3")],
+            })
+            with self.assertRaisesRegex(ValueError, "prompt-family frequency exceeds 5"):
+                validate_family_isolation(paths)
+
+    def test_rejects_missing_prompt_family_id_for_a_turn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            broken = row(
+                "tr-1", "g1", "o1", "a1", "t1", "s1",
+                prompts=["Pergunta um", "Pergunta dois"],
+                prompt_family_ids=["only-one"],
+            )
+            paths = self.write_splits(root, {
+                "train": [broken],
+                "validation": [row("va-1", "g2", "o2", "a2", "t2", "s2")],
+                "test": [row("te-1", "g3", "o3", "a3", "t3", "s3")],
+            })
+            with self.assertRaisesRegex(ValueError, "exactly one stable ID per user/assistant turn"):
                 validate_family_isolation(paths)
 
     def test_rejects_exact_qa_repetition_over_limit(self):
