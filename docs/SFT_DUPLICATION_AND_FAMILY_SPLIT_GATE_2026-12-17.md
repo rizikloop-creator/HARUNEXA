@@ -21,6 +21,20 @@ O pipeline agora usa relações estáveis antes de dividir:
 
 Não invente IDs de família para fazer os registros parecerem independentes. Paráfrases derivadas da mesma pergunta/origem devem conservar a mesma família.
 
+## Causa raiz confirmada no gerador V3
+
+A inspeção de `scripts/build_ptbr_instruction_candidates_v3.py` confirmou uma origem anterior à deduplicação:
+
+- O gerador produz 100 diálogos por categoria em 12 categorias, totalizando 1.200 registros.
+- As funções de categoria reutilizam listas pequenas de moldes de primeira pergunta e perguntas de acompanhamento fixas. Em várias categorias, o índice só acrescenta um número/rótulo de caso, troca um valor ou altera uma palavra.
+- A estrutura é repetida: três trocas usuário/assistente por registro, sob o mesmo lote/código gerador.
+- Os registros usam o mesmo `source_id` de lote e derivam de uma única autoria geradora. Trocar IDs de conversa ou palavras não cria outra família de origem, autoria ou estrutura.
+- O gerador antigo pré-preenchia a ficha de revisão em lote como aprovada; isso não prova diversidade item a item nem cria independência entre famílias.
+
+Portanto, a falha não é apenas um conjunto de linhas duplicadas. O próprio processo de geração cria variações superficiais de um pequeno conjunto de modelos. O V3 não será regenerado, reescrito ou apagado. O gerador agora é imutável e falha antes de escrever qualquer novo arquivo quando a auditoria de moldes, respostas ou proveniência não passa.
+
+A conclusão para o V3 é **não dividir esse lote entre treino e validação para alegar generalização independente**: sua autoria e estrutura são compartilhadas. Os registros originais permanecem preservados para revisão/quarentena; não são descartados nem rebatizados como famílias independentes.
+
 ## Preparação sem perda de registros
 
 Para um novo conjunto candidato aprovado e revisado, com os campos de direitos e famílias completos:
