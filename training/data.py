@@ -23,7 +23,7 @@ def decode_tokens(tokens: list[int]) -> str:
         if not BYTE_OFFSET <= token < VOCAB_SIZE:
             raise ValueError(f"token id outside byte vocabulary: {token}")
         raw.append(token - BYTE_OFFSET)
-    return raw.decode("utf-8", errors="replace")
+    return raw.decode("utf-8", errors="strict")
 
 
 def load_texts(path: Path) -> list[str]:
