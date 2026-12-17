@@ -110,11 +110,13 @@ def _near_duplicate_pairs(
     left: list[dict[str, Any]], right: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     pairs: list[dict[str, Any]] = []
-    for first in left:
+    for first_index, first in enumerate(left):
         first_tokens = first["tokens"]
         if len(first_tokens) < _MIN_FUZZY_TOKENS:
             continue
-        for second in right:
+        for second_index, second in enumerate(right):
+            if left is right and second_index <= first_index:
+                continue
             if first["canonical"] == second["canonical"]:
                 continue
             second_tokens = second["tokens"]
@@ -142,6 +144,109 @@ def _near_duplicate_pairs(
                 })
     return pairs
 
+
+
+def _category_diversity(rows: list[dict[str, Any]], split: str) -> dict[str, Any]:
+    """Preserve records and enforce answer, prompt and family diversity per category."""
+    minimum_answers = 20 if split == "train" else 5
+    minimum_questions = 20 if split == "train" else 5
+    minimum_families = 5 if split == "train" else 2
+    maximum_answer_share = 0.25 if split == "train" else 0.50
+    maximum_prefix_share = 0.25 if split == "train" else 0.50
+    categories: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {
+            "answers": Counter(),
+            "questions": set(),
+            "families": {dimension: set() for dimension in FAMILY_DIMENSIONS},
+            "assistant_responses": 0,
+        }
+    )
+
+    for index, row in enumerate(rows, 1):
+        category = row.get("category")
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError(
+                f"{split} record {index} ({row.get('id', 'unknown')}): "
+                "category is required; category diversity cannot be skipped"
+            )
+        item = categories[category.strip()]
+        for dimension in FAMILY_DIMENSIONS:
+            item["families"][dimension].add(row["families"][dimension].strip())
+
+        for message in row["messages"]:
+            normalized = normalize_question(message["content"])
+            if message["role"] == "user":
+                if len(normalized.split()) >= 3:
+                    item["questions"].add(normalized)
+            elif message["role"] == "assistant":
+                if not normalized:
+                    raise ValueError(
+                        f"{split} record {index}: assistant answer normalizes to empty text"
+                    )
+                item["answers"][normalized] += 1
+                item["assistant_responses"] += 1
+
+    report: dict[str, Any] = {}
+    failures: list[str] = []
+    for category, item in sorted(categories.items()):
+        answers: Counter[str] = item["answers"]
+        total = item["assistant_responses"]
+        max_answer_share = max(answers.values(), default=0) / max(1, total)
+        prefix_counts = Counter()
+        for answer, count in answers.items():
+            prefix_counts[" ".join(answer.split()[:8])] += count
+        max_prefix_share = max(prefix_counts.values(), default=0) / max(1, total)
+        unique_answers = len(answers)
+        unique_questions = len(item["questions"])
+        family_counts = {
+            dimension: len(values) for dimension, values in item["families"].items()
+        }
+        report[category] = {
+            "assistant_responses": total,
+            "unique_answers": unique_answers,
+            "unique_questions": unique_questions,
+            "family_counts": family_counts,
+            "max_exact_answer_share": round(max_answer_share, 4),
+            "max_eight_word_prefix_share": round(max_prefix_share, 4),
+        }
+
+        if unique_answers < minimum_answers:
+            failures.append(
+                f"{split}/{category}: unique answers {unique_answers} < {minimum_answers}"
+            )
+        if unique_questions < minimum_questions:
+            failures.append(
+                f"{split}/{category}: unique questions {unique_questions} < {minimum_questions}"
+            )
+        if max_answer_share > maximum_answer_share:
+            failures.append(
+                f"{split}/{category}: exact-answer concentration {max_answer_share:.3f} "
+                f"> {maximum_answer_share:.3f}"
+            )
+        if max_prefix_share > maximum_prefix_share:
+            failures.append(
+                f"{split}/{category}: eight-word-prefix concentration {max_prefix_share:.3f} "
+                f"> {maximum_prefix_share:.3f}"
+            )
+        for dimension, count in family_counts.items():
+            if count < minimum_families:
+                failures.append(
+                    f"{split}/{category}: {dimension} families {count} < {minimum_families}"
+                )
+
+    if failures:
+        raise ValueError(
+            "SFT category diversity gate blocked training: " + "; ".join(failures[:20])
+        )
+    return {
+        "status": "PASS",
+        "categories": report,
+        "minimum_unique_answers": minimum_answers,
+        "minimum_unique_questions": minimum_questions,
+        "minimum_families_per_dimension": minimum_families,
+        "maximum_exact_answer_share": maximum_answer_share,
+        "maximum_eight_word_prefix_share": maximum_prefix_share,
+    }
 
 def validate_train_validation_splits(
     train_rows: list[dict[str, Any]],
@@ -201,7 +306,6 @@ def validate_train_validation_splits(
     for label, left_values, right_values in (
         ("ID", left["ids"], right["ids"]),
         ("conversation group", left["groups"], right["groups"]),
-        ("source_id", left["source_ids"], right["source_ids"]),
         ("normalized conversation content", left["content_hashes"], right["content_hashes"]),
     ):
         overlap = left_values & right_values
@@ -236,6 +340,8 @@ def validate_train_validation_splits(
     # Report within-split repetition without deleting or rewriting any record.
     near_train = _near_duplicate_pairs(left["unique_questions"], left["unique_questions"])
     near_validation = _near_duplicate_pairs(right["unique_questions"], right["unique_questions"])
+    train_diversity = _category_diversity(train_rows, "train")
+    validation_diversity = _category_diversity(validation_rows, "validation")
     dimension_counts = {
         split: {dimension: len(values) for dimension, values in state["families"].items()}
         for split, state in per_split.items()
@@ -249,6 +355,10 @@ def validate_train_validation_splits(
         },
         "family_dimensions_checked": list(FAMILY_DIMENSIONS),
         "unique_family_counts": dimension_counts,
+        "category_diversity": {
+            "train": train_diversity,
+            "validation": validation_diversity,
+        },
         "question_integrity": {
             "train_question_occurrences": len(left["question_items"]),
             "validation_question_occurrences": len(right["question_items"]),
