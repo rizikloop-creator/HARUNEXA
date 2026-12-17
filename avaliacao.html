@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101827">
-<title>HARUNEXA × Qwen3 — Avaliação privada</title>
+<title>Qwen3 principal — HARUNEXA experimental</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364e;--txt:#edf3fb;--muted:#9fb0c6;--accent:#65d4bd;--warn:#f4c66a}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17263d,var(--bg) 55%);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -90,8 +90,8 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
   }
   function showQwenHistory() {
     $("qwenHistory").textContent = qwenTurns.map(m =>
-      (m.role === "user" ? "VOCÊ" : "QWEN3") + "\\n" + m.content
-    ).join("\\n\\n────────────────────\\n\\n") || "Nenhuma mensagem registrada ainda.";
+      (m.role === "user" ? "VOCÊ" : "QWEN3") + "\n" + m.content
+    ).join("\n\n────────────────────\n\n") || "Nenhuma mensagem registrada ainda.";
   }
 
   $("copyPrompt").addEventListener("click", async () => {
@@ -136,13 +136,13 @@ details.panel[open]>summary{border-bottom:1px solid var(--line)}
       const data = await response.json();
       $("health").textContent =
         "Status HTTP: " + response.status +
-        "\\nModelo: " + (data.model_id || "não informado") +
-        "\\nPassos: " + (data.checkpoint_step ?? "—") +
-        "\\nVocabulário: " + (data.vocab_size ?? "—") +
-        "\\nContexto: " + (data.context_tokens ?? "—") +
-        "\\nQualidade: " + (data.quality_status || "—") +
-        "\\nGeração pública: " + (data.generation_enabled ? "liberada" : "bloqueada") +
-        "\\nAvaliação experimental: " + (data.experimental ? "sim" : "não");
+        "\nModelo: " + (data.model_id || "não informado") +
+        "\nPassos: " + (data.checkpoint_step ?? "—") +
+        "\nVocabulário: " + (data.vocab_size ?? "—") +
+        "\nContexto: " + (data.context_tokens ?? "—") +
+        "\nQualidade: " + (data.quality_status || "—") +
+        "\nGeração pública: " + (data.generation_enabled ? "liberada" : "bloqueada") +
+        "\nAvaliação experimental: " + (data.experimental ? "sim" : "não");
     } catch (error) {
       $("health").textContent = "Não foi possível consultar /health: " + error.message;
     }
