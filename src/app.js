@@ -304,7 +304,11 @@ form.addEventListener("submit",async event=>{
   if(error instanceof Qwen3NotConfiguredError){
    add("assistant","O servidor HARUNEXU ainda não foi configurado. Confira qwen3-config.js.");
   }else if(error instanceof Qwen3UnavailableError){
-   add("assistant","Não consegui concluir a conexão com a HARUNEXU. "+error.message+" Sua conversa permanece salva no histórico local.");
+   add(
+    "assistant",
+    "Não consegui concluir a conexão com a HARUNEXU. "+error.message+" Sua pergunta continua salva. Use “Tentar novamente” para repetir a mesma solicitação sem duplicar a conversa.",
+    {retryable:true, requestId}
+   );
   }else{
    add("assistant","Falha na resposta da HARUNEXU. "+error.message);
    console.error(error);
