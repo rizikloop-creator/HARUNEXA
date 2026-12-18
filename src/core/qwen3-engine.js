@@ -4,23 +4,23 @@ const state = {
   loading: false,
   generation_enabled: false,
   experimental: true,
-  provider: "qwen3",
-  model_id: "Qwen3-0.6B-Q4_K_M",
+  provider: "harunexu",
+  model_id: "HARUNEXU",
   reason: "api-not-configured",
 };
 
 export class Qwen3NotConfiguredError extends Error {
-  constructor(message = "Configure o servidor Qwen3 em qwen3-config.js.") {
+  constructor(message = "Configure o servidor HARUNEXU em qwen3-config.js.") {
     super(message); this.name = "Qwen3NotConfiguredError";
   }
 }
 export class Qwen3UnavailableError extends Error {
-  constructor(message = "O servidor Qwen3 não está disponível.") {
+  constructor(message = "O servidor HARUNEXU não está disponível.") {
     super(message); this.name = "Qwen3UnavailableError";
   }
 }
 export class Qwen3ResponseError extends Error {
-  constructor(message = "O servidor Qwen3 retornou uma resposta inválida.") {
+  constructor(message = "O servidor HARUNEXU retornou uma resposta inválida.") {
     super(message); this.name = "Qwen3ResponseError";
   }
 }
@@ -62,7 +62,7 @@ async function request(path, options = {}, customTimeout = timeoutMs()) {
     return payload;
   } catch (error) {
     if (error instanceof Qwen3NotConfiguredError || error instanceof Qwen3ResponseError || error instanceof Qwen3UnavailableError) throw error;
-    if (error?.name === "AbortError") throw new Qwen3UnavailableError("O Qwen3 demorou mais que o limite de espera. Tente novamente.");
+    if (error?.name === "AbortError") throw new Qwen3UnavailableError("A HARUNEXU demorou mais que o limite de espera. Tente novamente.");
     throw new Qwen3UnavailableError(error?.message || undefined);
   } finally {
     clearTimeout(timer);
@@ -77,7 +77,7 @@ export function isGenerationAllowed(status) {
   return status?.configured === true
     && status?.ready === true
     && status?.generation_enabled === true
-    && status?.provider === "qwen3";
+    && (status?.provider === "qwen3" || status?.provider === "harunexu");
 }
 
 export async function checkEngine() {
@@ -87,7 +87,7 @@ export async function checkEngine() {
   }
   try {
     const payload = await request("health", { method: "GET" }, 12000);
-    if (payload?.ready !== true || payload?.provider !== "qwen3") {
+    if (payload?.ready !== true || (payload?.provider !== "qwen3" && payload?.provider !== "harunexu")) {
       Object.assign(state, {
         ready: false, loading: payload?.loading === true,
         generation_enabled: false,
@@ -100,15 +100,15 @@ export async function checkEngine() {
     Object.assign(state, {
       ready: true, loading: false, generation_enabled: payload.generation_enabled === true,
       experimental: true, reason: null,
-      provider: "qwen3",
-      model_id: payload.model_id || state.model_id,
+      provider: "harunexu",
+      model_id: "HARUNEXU",
       quantization: payload.quantization || "unknown",
       context_tokens: payload.context_tokens ?? null,
       max_output_tokens: payload.max_output_tokens ?? null,
       device: payload.device || "cpu",
       backend: payload.backend || "llama.cpp",
       quality_status: payload.quality_status || "not_project_benchmarked",
-      model_source: payload.model_source || null,
+      model_source: null,
     });
   } catch (error) {
     Object.assign(state, {
@@ -125,7 +125,7 @@ export async function generateReply(messages, options = {}) {
   if (!baseUrl()) throw new Qwen3NotConfiguredError();
   const health = await checkEngine();
   if (!isGenerationAllowed(health)) {
-    throw new Qwen3UnavailableError(health.reason || "O modelo Qwen3 ainda está carregando.");
+    throw new Qwen3UnavailableError(health.reason || "O modelo HARUNEXU ainda está carregando.");
   }
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Qwen3ResponseError("A conversa está vazia.");
@@ -133,7 +133,7 @@ export async function generateReply(messages, options = {}) {
 
   const requestedTokens = Number(options.max_new_tokens ?? options.max_tokens ?? 96);
   const payload = {
-    model: health.model_id || globalThis.QWEN3_CONFIG?.model || "Qwen3-0.6B-Q4_K_M",
+    model: "HARUNEXU",
     messages,
     max_tokens: Math.max(1, Math.min(128, Number.isFinite(requestedTokens) ? Math.floor(requestedTokens) : 96)),
     temperature: Math.max(0.1, Math.min(1.1, Number(options.temperature ?? 0.7))),
@@ -155,10 +155,10 @@ export async function generateReply(messages, options = {}) {
     text = text.map(part => typeof part?.text === "string" ? part.text : "").join("");
   }
   if (typeof text !== "string" || !text.trim()) {
-    throw new Qwen3ResponseError("O Qwen3 respondeu sem conteúdo de texto.");
+    throw new Qwen3ResponseError("A HARUNEXU respondeu sem conteúdo de texto.");
   }
-  // Qwen3 may emit explicit thinking markers. Never show them as chat output.
+  // Clean any internal markers.
   text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\|im_end\|>|<\|endoftext\|>/g, "").trim();
-  if (!text) throw new Qwen3ResponseError("O Qwen3 não produziu resposta visível.");
+  if (!text) throw new Qwen3ResponseError("A HARUNEXU não produziu resposta visível.");
   return text;
 }
