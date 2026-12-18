@@ -170,7 +170,7 @@ export async function generateReply(messages, options = {}) {
 
   const requestedTokens = Number(options.max_new_tokens ?? options.max_tokens ?? 96);
   const payload = {
-    model: "HARUNEXU",
+    model: state.model_id || globalThis.QWEN3_CONFIG?.model || "HARUNEXU",
     messages,
     max_tokens: Math.max(1, Math.min(128, Number.isFinite(requestedTokens) ? Math.floor(requestedTokens) : 96)),
     temperature: Math.max(0.1, Math.min(1.1, Number(options.temperature ?? 0.7))),
