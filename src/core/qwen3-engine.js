@@ -185,7 +185,7 @@ export async function generateReply(messages, options = {}) {
     ? options.requestId.trim()
     : (globalThis.crypto?.randomUUID?.() || "hrx-" + Date.now() + "-" + Math.random().toString(16).slice(2));
   let result;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
     try {
       result = await request("v1/chat/completions", {
         method: "POST",
@@ -197,7 +197,7 @@ export async function generateReply(messages, options = {}) {
       }, timeoutMs());
       break;
     } catch (error) {
-      if (!(error instanceof Qwen3UnavailableError) || error.code !== "model_busy" || attempt === 4) {
+      if (!(error instanceof Qwen3UnavailableError) || error.code !== "model_busy" || attempt === 19) {
         throw error;
       }
       const waitMs = error.retryAfterMs ?? 8000;
