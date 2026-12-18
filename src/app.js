@@ -18,7 +18,7 @@ const knowledge = new KnowledgeStore();
 const sessionsKey = "harunexa.sessions.v1";
 const legacyKey = "harunexa.chat.v1";
 let pendingAttachment = "";
-// Enable sending only after the live Qwen3 gateway confirms that the model is loaded.
+// Enable sending only after the live HARUNEXU gateway confirms that the model is loaded.
 let engineCanGenerate = false;
 let sending = false;
 let sessions = loadSessions();
@@ -85,7 +85,7 @@ function renderMemories(){
  for(const item of items){
   const row=document.createElement("div");row.className="memory-item";
   const body=document.createElement("div");body.className="memory-item-content";
-  body.textContent=item.content;
+  body.textContent(item.content);
   const date=document.createElement("small");date.textContent=new Date(item.createdAt).toLocaleString("pt-BR");
   body.append(date);
   const remove=document.createElement("button");remove.type="button";remove.className="memory-delete";
@@ -110,7 +110,7 @@ function render({forceBottom=false}={}){
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
   const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
-  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"QWEN3");
+  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"HARUNEXU");
   const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
   if(diagnostic){
    const details=document.createElement("details");
@@ -136,7 +136,7 @@ function showPending(text){
   let article=document.getElementById("pending-reply");
   if(!article){
     article=document.createElement("article");article.className="message assistant";article.id="pending-reply";
-    const role=document.createElement("div");role.className="role";role.textContent="QWEN3";
+    const role=document.createElement("div");role.className="role";role.textContent="HARUNEXU";
     const body=document.createElement("div");
     article.append(role,body);messages.append(article);
   }
@@ -155,21 +155,21 @@ function showStatus(status){
  if(engineCanGenerate){
   const quant=status.quantization||"quantização experimental";
   const ctx=status.context_tokens??"—";
-  $("#status").textContent="● Qwen3 conectado · "+(status.model_id||"Qwen3");
-  if(!sending) $("#hint").textContent="Qwen3 no servidor · "+quant+" · contexto "+ctx+" tokens · CPU";
-  if(welcomeNote)welcomeNote.textContent="Qwen3 está conectado ao servidor. Esta primeira versão usa uma quantização compacta e será avaliada antes de ampliar qualidade e contexto.";
+  $("#status").textContent="● HARUNEXU conectado · "+(status.model_id||"HARUNEXU");
+  if(!sending) $("#hint").textContent="HARUNEXU no servidor · "+quant+" · contexto "+ctx+" tokens · CPU";
+  if(welcomeNote)welcomeNote.textContent="HARUNEXU está conectado ao servidor. Esta primeira versão usa uma quantização compacta e será avaliada antes de ampliar qualidade e contexto.";
  } else if(status.configured){
-  $("#status").textContent=status.loading?"● Carregando Qwen3…":"● Servidor Qwen3 indisponível";
+  $("#status").textContent=status.loading?"● Carregando HARUNEXU…":"● Servidor HARUNEXU indisponível";
   if(!sending) $("#hint").textContent=status.loading
     ?"O servidor está acordando ou carregando o modelo. A conexão será verificada novamente automaticamente."
-    :"Não consegui confirmar o estado do Qwen3. A página tentará novamente.";
+    :"Não consegui confirmar o estado da HARUNEXU. A página tentará novamente.";
   if(welcomeNote)welcomeNote.textContent=status.loading
-    ?"Aguardando o servidor carregar o Qwen3. Em hospedagem gratuita, o primeiro acesso pode demorar."
-    :"O servidor Qwen3 ainda não respondeu. O histórico local continua preservado.";
+    ?"Aguardando o servidor carregar a HARUNEXU. Em hospedagem gratuita, o primeiro acesso pode demorar."
+    :"O servidor HARUNEXU ainda não respondeu. O histórico local continua preservado.";
  } else {
-  $("#status").textContent="● Servidor Qwen3 não configurado";
-  $("#hint").textContent="Configure qwen3-config.js para conectar o cérebro Qwen3.";
-  if(welcomeNote)welcomeNote.textContent="O endereço do servidor Qwen3 ainda não está configurado.";
+  $("#status").textContent="● Servidor HARUNEXU não configurado";
+  $("#hint").textContent="Configure qwen3-config.js para conectar a HARUNEXU.";
+  if(welcomeNote)welcomeNote.textContent="O endereço do servidor HARUNEXU ainda não está configurado.";
  }
 }
 let statusPollTimer = null;
@@ -193,7 +193,7 @@ async function waitForQwenReady(maxWaitMs=120000){
  showStatus(status);
  while(!engineCanGenerate&&status.configured&&Date.now()-started<maxWaitMs){
   const elapsed=Math.max(0,Math.round((Date.now()-started)/1000));
-  showPending("Acordando o servidor Qwen3… "+elapsed+" s. Sua mensagem está preservada.");
+  showPending("Acordando o servidor HARUNEXU… "+elapsed+" s. Sua mensagem está preservada.");
   await new Promise(resolve=>setTimeout(resolve,7000));
   status=await checkEngine();
   showStatus(status);
@@ -229,7 +229,7 @@ form.addEventListener("submit",async event=>{
  const typed=input.value.trim();
  if(!typed||sending)return;
  if(!globalThis.QWEN3_CONFIG?.apiBaseUrl){
-  $("#hint").textContent="O servidor Qwen3 ainda não está configurado.";
+  $("#hint").textContent="O servidor HARUNEXU ainda não está configurado.";
   return;
  }
  sending=true; send.disabled=true;
@@ -238,14 +238,14 @@ form.addEventListener("submit",async event=>{
  pendingAttachment="";
  add("user",content);
  input.value="";
- showPending("Conectando ao Qwen3 no servidor…");
+ showPending("Conectando à HARUNEXU no servidor…");
  $("#hint").textContent="Verificando se o modelo está pronto…";
  const slow=setTimeout(()=>showPending("O servidor gratuito pode estar acordando. Sua pergunta está salva; aguarde a conexão…"),4000);
  try{
   const engineStatus=await waitForQwenReady(120000);
   if(!isGenerationAllowed(engineStatus)){
-   add("assistant","O servidor Qwen3 não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
-   $("#hint").textContent="Qwen3 indisponível no momento.";
+   add("assistant","O servidor HARUNEXU não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
+   $("#hint").textContent="HARUNEXU indisponível no momento.";
    return;
   }
   const result=await respondWithCognition(
@@ -271,15 +271,15 @@ form.addEventListener("submit",async event=>{
   );
   addAssistantResult(result.answer,{tool:result.toolUsed});
   $("#hint").textContent=result.toolUsed==="calculator"
-    ?"Conta resolvida pela calculadora local da HARUNEXA."
-    :"Resposta gerada pelo Qwen3 no servidor.";
+    ?"Conta resolvida pela calculadora local da HARUNEXU."
+    :"Resposta gerada pela HARUNEXU no servidor.";
  }catch(error){
   if(error instanceof Qwen3NotConfiguredError){
-   add("assistant","O servidor Qwen3 ainda não foi configurado. Confira qwen3-config.js.");
+   add("assistant","O servidor HARUNEXU ainda não foi configurado. Confira qwen3-config.js.");
   }else if(error instanceof Qwen3UnavailableError){
-   add("assistant","Não consegui concluir a conexão com o Qwen3. "+error.message+" Sua conversa permanece salva no histórico local.");
+   add("assistant","Não consegui concluir a conexão com a HARUNEXU. "+error.message+" Sua conversa permanece salva no histórico local.");
   }else{
-   add("assistant","Falha na resposta do Qwen3. "+error.message);
+   add("assistant","Falha na resposta da HARUNEXU. "+error.message);
    console.error(error);
   }
   await refreshStatus();
