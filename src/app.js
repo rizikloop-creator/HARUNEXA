@@ -1,7 +1,7 @@
 import {
   checkEngine, generateReply, isGenerationAllowed,
   Qwen3NotConfiguredError, Qwen3UnavailableError,
-} from "./core/qwen3-engine.js";
+} from "./core/qwen3-engine.js?v=20261218-resilience1";
 import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
 import { KnowledgeStore } from "./core/knowledge.js";
