@@ -72,10 +72,10 @@ class Qwen3GatewayTests(unittest.TestCase):
         gateway.remember_completion("client-a", "request-3", "digest-c", 200, b'{"choices":[]}', now=100)
         self.assertIsNone(gateway.cached_completion("client-a", "request-3", "digest-c", now=101))
         self.assertIsNone(gateway.cached_completion("client-a", "request-2", "digest-b", now=101))
-        self.assertIsNone(gateway.cached_completion("client-a", "request-1", "digest-a", now=100 + gateway.IDEMPOTENCY_TTL_SECONDS + 1))
-        self.assertIsNone(gateway.cached_completion("client-b", "request-1", "digest-a", now=101))
         with self.assertRaises(ValueError):
             gateway.cached_completion("client-a", "request-1", "different-digest", now=101)
+        self.assertIsNone(gateway.cached_completion("client-b", "request-1", "digest-a", now=101))
+        self.assertIsNone(gateway.cached_completion("client-a", "request-1", "digest-a", now=100 + gateway.IDEMPOTENCY_TTL_SECONDS + 1))
 
     def test_idempotency_cache_is_bounded(self):
         with gateway.IDEMPOTENCY_CACHE_LOCK:
