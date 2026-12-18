@@ -238,6 +238,7 @@ class Handler(BaseHTTPRequestHandler):
                 "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
                 "Access-Control-Allow-Headers": "Content-Type, X-Request-ID",
+                "Access-Control-Expose-Headers": "Retry-After, X-Request-ID",
                 "Access-Control-Max-Age": "600",
                 "Vary": "Origin",
             }
