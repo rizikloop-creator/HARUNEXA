@@ -382,7 +382,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.inference_slot.acquire(blocking=False):
             self.send_json(
                 429,
-                {"error": "model_busy", "message": "A HARUNEXA está terminando outra resposta."},
+                {"error": "model_busy", "message": "A HARUNEXU está terminando outra resposta."},
                 {"Retry-After": "8", **({"X-Request-ID": request_id} if request_id else {})},
             )
             return
