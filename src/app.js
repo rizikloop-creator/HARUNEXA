@@ -21,11 +21,13 @@ let pendingAttachment = "";
 // Enable sending only after the live HARUNEXU gateway confirms that the model is loaded.
 let engineCanGenerate = false;
 let sending = false;
+let retryRequestId = null;
 let sessions = loadSessions();
 let activeId = sessions.activeId;
 let history = activeSession()?.messages || [];
 
 function makeId(){return globalThis.crypto?.randomUUID?.() || "chat-"+Date.now()+"-"+Math.random().toString(16).slice(2,8)}
+function makeRequestId(){return globalThis.crypto?.randomUUID?.() || "hrx-"+Date.now()+"-"+Math.random().toString(16).slice(2,12)}
 function loadSessions(){
  try{
   const saved=JSON.parse(localStorage.getItem(sessionsKey)||"null");
@@ -64,9 +66,9 @@ function renderSessions(){
 }
 function closeSidebar(){document.querySelector(".app").classList.remove("sidebar-open");$("#sidebar-toggle")?.setAttribute("aria-expanded","false");$("#sidebar-backdrop").hidden=true}
 function openSidebar(){document.querySelector(".app").classList.add("sidebar-open");$("#sidebar-toggle")?.setAttribute("aria-expanded","true");$("#sidebar-backdrop").hidden=false}
-function switchSession(id){if(!sessions.items.some(x=>x.id===id))return;activeId=id;history=activeSession().messages;persist();render();renderSessions();closeSidebar()}
-function createSession(){const item={id:makeId(),title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};sessions.items.unshift(item);sessions.items=sessions.items.slice(0,60);activeId=item.id;history=item.messages;persist();render();renderSessions();closeSidebar();input.focus()}
-function deleteSession(id){sessions.items=sessions.items.filter(x=>x.id!==id);if(activeId===id){activeId=sessions.items[0]?.id||null;history=activeSession()?.messages||[]}persist();render();renderSessions()}
+function switchSession(id){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de trocar de conversa.";return;}if(!sessions.items.some(x=>x.id===id))return;activeId=id;history=activeSession().messages;persist();render();renderSessions();closeSidebar()}
+function createSession(){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de iniciar outra conversa.";return;}const item={id:makeId(),title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};sessions.items.unshift(item);sessions.items=sessions.items.slice(0,60);activeId=item.id;history=item.messages;persist();render();renderSessions();closeSidebar();input.focus()}
+function deleteSession(id){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de excluir uma conversa.";return;}sessions.items=sessions.items.filter(x=>x.id!==id);if(activeId===id){activeId=sessions.items[0]?.id||null;history=activeSession()?.messages||[]}persist();render();renderSessions()}
 function saveHistory(){
  const item=ensureSession();item.messages=history.slice(-100);item.updatedAt=new Date().toISOString();
  const first=item.messages.find(x=>x.role==="user");if(first&&item.title==="Nova conversa")item.title=titleFrom(first.content);
@@ -105,12 +107,13 @@ function render({forceBottom=false}={}){
  const previousTop=messages.scrollTop;
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
- for(const item of history){
+ for(let index=0;index<history.length;index++){
+  const item=history[index];
   const legacyJunk=item.role==="assistant"&&isIllegible(item.content);
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
   const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
-  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"HARUNEXU");
+  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"HARUNEXA");
   const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
   if(diagnostic){
    const details=document.createElement("details");
@@ -118,13 +121,32 @@ function render({forceBottom=false}={}){
    const pre=document.createElement("pre");pre.textContent=rawOutput;
    details.append(summary,pre);article.append(details);
   }
+  if(item.retryable===true&&index===history.length-1){
+   const retry=document.createElement("button");
+   retry.type="button";retry.className="secondary";
+   retry.textContent="↻ Tentar novamente";
+   retry.addEventListener("click",()=>retryFailedTurn(index));
+   article.append(retry);
+  }
   messages.append(article);
  }
  if(forceBottom||!hasRenderedMessages||wasNearBottom)messages.scrollTop=messages.scrollHeight;
  else messages.scrollTop=previousTop;
  hasRenderedMessages=true;
 }
-function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function add(role,content,metadata={}){history.push({role,content,at:new Date().toISOString(),...metadata});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+
+function retryFailedTurn(index){
+ if(sending||index!==history.length-1||input.value.trim())return;
+ const failure=history[index], original=history[index-1];
+ if(!failure?.retryable||original?.role!=="user")return;
+ retryRequestId=original.requestId||makeRequestId();
+ const content=original.content;
+ history.splice(index-1,2);
+ saveHistory();render();
+ input.value=content;
+ form.requestSubmit();
+}
 function addAssistantResult(content,metadata={}){
   const entry=metadata.tool==="calculator"
     ? {role:"assistant",content:String(content??"").trim(),at:new Date().toISOString(),tool:"calculator"}
@@ -236,7 +258,9 @@ form.addEventListener("submit",async event=>{
  ensureSession();
  const content=typed+pendingAttachment;
  pendingAttachment="";
- add("user",content);
+ const requestId=retryRequestId||makeRequestId();
+ retryRequestId=null;
+ add("user",content,{requestId});
  input.value="";
  showPending("Conectando à HARUNEXU no servidor…");
  $("#hint").textContent="Verificando se o modelo está pronto…";
@@ -265,6 +289,8 @@ form.addEventListener("submit",async event=>{
     sourceExcerptChars:260,
     sourceContextChars:300,
     maxSystemChars:1350,
+    requestId,
+    skipHealthCheck:true,
    },
    knowledge,
    generateReply
