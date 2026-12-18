@@ -39,7 +39,7 @@ class ContributorIntakeTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         path = Path(temp.name) / "intake.tsv"
         with path.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=FIELDS, delimiter="\\t", lineterminator="\\n")
+            writer = csv.DictWriter(stream, fieldnames=FIELDS, delimiter="\t", lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
         return path
