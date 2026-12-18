@@ -6,6 +6,7 @@ No prompt/response bodies are written to logs or persistent storage.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -32,7 +33,7 @@ RATE_WINDOW_SECONDS = 60
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 IDEMPOTENCY_TTL_SECONDS = 600
 IDEMPOTENCY_CACHE_LIMIT = 128
-IDEMPOTENCY_CACHE: OrderedDict[str, tuple[float, int, bytes]] = OrderedDict()
+IDEMPOTENCY_CACHE: OrderedDict[tuple[str, str], tuple[float, int, bytes, str]] = OrderedDict()
 IDEMPOTENCY_CACHE_LOCK = threading.Lock()
 MODEL_PROCESS: subprocess.Popen | None = None
 MODEL_LOCK = threading.Lock()
@@ -67,34 +68,50 @@ def valid_request_id(value: str | None) -> bool:
     return bool(value and REQUEST_ID_PATTERN.fullmatch(value))
 
 
-def cached_completion(request_id: str, now: float | None = None) -> tuple[int, bytes] | None:
+def cached_completion(
+    client_key: str,
+    request_id: str,
+    payload_digest: str,
+    now: float | None = None,
+) -> tuple[int, bytes] | None:
     current = time.monotonic() if now is None else float(now)
+    cache_key = (client_key, request_id)
     with IDEMPOTENCY_CACHE_LOCK:
         expired = [
-            key for key, (created, _status, _body) in IDEMPOTENCY_CACHE.items()
+            key for key, (created, _status, _body, _digest) in IDEMPOTENCY_CACHE.items()
             if current - created > IDEMPOTENCY_TTL_SECONDS
         ]
         for key in expired:
             IDEMPOTENCY_CACHE.pop(key, None)
-        entry = IDEMPOTENCY_CACHE.get(request_id)
+        entry = IDEMPOTENCY_CACHE.get(cache_key)
         if entry is None:
             return None
-        created, status, body = entry
+        created, status, body, saved_digest = entry
         if current - created > IDEMPOTENCY_TTL_SECONDS:
-            IDEMPOTENCY_CACHE.pop(request_id, None)
+            IDEMPOTENCY_CACHE.pop(cache_key, None)
             return None
-        IDEMPOTENCY_CACHE.move_to_end(request_id)
+        if saved_digest != payload_digest:
+            raise ValueError("Este identificador já foi usado com outro conteúdo.")
+        IDEMPOTENCY_CACHE.move_to_end(cache_key)
         return status, body
 
 
-def remember_completion(request_id: str, status: int, body: bytes, now: float | None = None) -> None:
-    """Cache only successful completed replies so a lost browser response is safe to retry."""
+def remember_completion(
+    client_key: str,
+    request_id: str,
+    payload_digest: str,
+    status: int,
+    body: bytes,
+    now: float | None = None,
+) -> None:
+    """Cache only successful completed replies for this client and exact payload."""
     if not valid_request_id(request_id) or int(status) != 200:
         return
     current = time.monotonic() if now is None else float(now)
+    cache_key = (client_key, request_id)
     with IDEMPOTENCY_CACHE_LOCK:
-        IDEMPOTENCY_CACHE[request_id] = (current, 200, bytes(body))
-        IDEMPOTENCY_CACHE.move_to_end(request_id)
+        IDEMPOTENCY_CACHE[cache_key] = (current, 200, bytes(body), payload_digest)
+        IDEMPOTENCY_CACHE.move_to_end(cache_key)
         while len(IDEMPOTENCY_CACHE) > IDEMPOTENCY_CACHE_LIMIT:
             IDEMPOTENCY_CACHE.popitem(last=False)
 
@@ -330,10 +347,32 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "invalid_request_id", "message": "Identificador de envio inválido."})
             return
 
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length < 1 or length > MAX_BODY_BYTES:
+            self.send_json(413, {"error": "invalid_request_size"})
+            return
+        try:
+            raw = json.loads(self.rfile.read(length).decode("utf-8"))
+            payload = validate_chat_request(raw)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+            self.send_json(400, {"error": "invalid_request", "message": str(error)})
+            return
+
+        encoded_payload = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        payload_digest = hashlib.sha256(encoded_payload).hexdigest()
+        client_key = self.client_key()
+
         # A completed response is returned from memory when Safari retries after
-        # a connection drop. It prevents the model from generating the same turn twice.
+        # a connection drop. The cache is isolated by client and exact payload.
         if request_id:
-            cached = cached_completion(request_id)
+            try:
+                cached = cached_completion(client_key, request_id, payload_digest)
+            except ValueError as error:
+                self.send_json(409, {"error": "idempotency_conflict", "message": str(error)})
+                return
             if cached is not None:
                 self.send_completion(cached[0], cached[1], request_id)
                 return
@@ -349,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         try:
-            if not self.rate_limiter.allow(self.client_key()):
+            if not self.rate_limiter.allow(client_key):
                 self.send_json(
                     429,
                     {"error": "rate_limited", "message": "Limite temporário de mensagens atingido. Aguarde um pouco."},
@@ -357,23 +396,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
 
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-            except ValueError:
-                length = 0
-            if length < 1 or length > MAX_BODY_BYTES:
-                self.send_json(413, {"error": "invalid_request_size"})
-                return
-            try:
-                raw = json.loads(self.rfile.read(length).decode("utf-8"))
-                payload = validate_chat_request(raw)
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
-                self.send_json(400, {"error": "invalid_request", "message": str(error)})
-                return
-
             request = Request(
                 LOCAL_SERVER + "/v1/chat/completions",
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                data=encoded_payload,
                 headers={"Content-Type": "application/json", "Accept": "application/json"},
                 method="POST",
             )
@@ -382,7 +407,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = response.read(96 * 1024)
                     status = response.status
                     if status == 200 and request_id:
-                        remember_completion(request_id, status, result)
+                        remember_completion(client_key, request_id, payload_digest, status, result)
                     self.send_completion(status, result, request_id)
             except HTTPError as error:
                 result = error.read(16 * 1024)
@@ -396,6 +421,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
         finally:
             self.inference_slot.release()
+
 
 
 def main() -> None:
