@@ -150,7 +150,7 @@ function pinComposer(){
 }
 function showStatus(status){
  engineCanGenerate = isGenerationAllowed(status);
- send.disabled = sending || !engineCanGenerate;
+ send.disabled = sending || !status.configured;
  const welcomeNote=$("#welcome-note");
  if(engineCanGenerate){
   const quant=status.quantization||"quantização experimental";
@@ -286,7 +286,7 @@ form.addEventListener("submit",async event=>{
  }finally{
   clearTimeout(slow);
   sending=false;
-  send.disabled=!engineCanGenerate;
+  send.disabled = !globalThis.QWEN3_CONFIG?.apiBaseUrl;
   if(window.matchMedia("(pointer: fine)").matches)input.focus();
  }
 });
