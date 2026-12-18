@@ -1,7 +1,7 @@
 import {
   checkEngine, generateReply, isGenerationAllowed,
   Qwen3NotConfiguredError, Qwen3UnavailableError,
-} from "./core/qwen3-engine.js";
+} from "./core/qwen3-engine.js?v=20261218-resilience1";
 import { MemoryStore } from "./core/memory.js";
 import { TaskPlanner } from "./core/planner.js";
 import { KnowledgeStore } from "./core/knowledge.js";
@@ -21,11 +21,13 @@ let pendingAttachment = "";
 // Enable sending only after the live HARUNEXU gateway confirms that the model is loaded.
 let engineCanGenerate = false;
 let sending = false;
+let retryRequestId = null;
 let sessions = loadSessions();
 let activeId = sessions.activeId;
 let history = activeSession()?.messages || [];
 
 function makeId(){return globalThis.crypto?.randomUUID?.() || "chat-"+Date.now()+"-"+Math.random().toString(16).slice(2,8)}
+function makeRequestId(){return globalThis.crypto?.randomUUID?.() || "hrx-"+Date.now()+"-"+Math.random().toString(16).slice(2,12)}
 function loadSessions(){
  try{
   const saved=JSON.parse(localStorage.getItem(sessionsKey)||"null");
@@ -64,9 +66,9 @@ function renderSessions(){
 }
 function closeSidebar(){document.querySelector(".app").classList.remove("sidebar-open");$("#sidebar-toggle")?.setAttribute("aria-expanded","false");$("#sidebar-backdrop").hidden=true}
 function openSidebar(){document.querySelector(".app").classList.add("sidebar-open");$("#sidebar-toggle")?.setAttribute("aria-expanded","true");$("#sidebar-backdrop").hidden=false}
-function switchSession(id){if(!sessions.items.some(x=>x.id===id))return;activeId=id;history=activeSession().messages;persist();render();renderSessions();closeSidebar()}
-function createSession(){const item={id:makeId(),title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};sessions.items.unshift(item);sessions.items=sessions.items.slice(0,60);activeId=item.id;history=item.messages;persist();render();renderSessions();closeSidebar();input.focus()}
-function deleteSession(id){sessions.items=sessions.items.filter(x=>x.id!==id);if(activeId===id){activeId=sessions.items[0]?.id||null;history=activeSession()?.messages||[]}persist();render();renderSessions()}
+function switchSession(id){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de trocar de conversa.";return;}if(!sessions.items.some(x=>x.id===id))return;activeId=id;history=activeSession().messages;persist();render();renderSessions();closeSidebar()}
+function createSession(){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de iniciar outra conversa.";return;}const item={id:makeId(),title:"Nova conversa",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};sessions.items.unshift(item);sessions.items=sessions.items.slice(0,60);activeId=item.id;history=item.messages;persist();render();renderSessions();closeSidebar();input.focus()}
+function deleteSession(id){if(sending){$("#hint").textContent="Aguarde a resposta terminar antes de excluir uma conversa.";return;}sessions.items=sessions.items.filter(x=>x.id!==id);if(activeId===id){activeId=sessions.items[0]?.id||null;history=activeSession()?.messages||[]}persist();render();renderSessions()}
 function saveHistory(){
  const item=ensureSession();item.messages=history.slice(-100);item.updatedAt=new Date().toISOString();
  const first=item.messages.find(x=>x.role==="user");if(first&&item.title==="Nova conversa")item.title=titleFrom(first.content);
@@ -105,7 +107,8 @@ function render({forceBottom=false}={}){
  const previousTop=messages.scrollTop;
  const wasNearBottom=messages.scrollHeight-messages.clientHeight-previousTop<100;
  messages.replaceChildren();welcome.hidden=history.length>0;
- for(const item of history){
+ for(let index=0;index<history.length;index++){
+  const item=history[index];
   const legacyJunk=item.role==="assistant"&&isIllegible(item.content);
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
@@ -118,13 +121,33 @@ function render({forceBottom=false}={}){
    const pre=document.createElement("pre");pre.textContent=rawOutput;
    details.append(summary,pre);article.append(details);
   }
+  if(item.retryable===true&&index===history.length-1){
+   const retry=document.createElement("button");
+   retry.type="button";retry.className="secondary";
+   retry.textContent="↻ Tentar novamente";
+   retry.addEventListener("click",()=>retryFailedTurn(index));
+   article.append(retry);
+  }
   messages.append(article);
  }
  if(forceBottom||!hasRenderedMessages||wasNearBottom)messages.scrollTop=messages.scrollHeight;
  else messages.scrollTop=previousTop;
  hasRenderedMessages=true;
 }
-function add(role,content){history.push({role,content,at:new Date().toISOString()});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+function add(role,content,metadata={}){history.push({role,content,at:new Date().toISOString(),...metadata});history=history.slice(-100);saveHistory();render({forceBottom:true})}
+
+function retryFailedTurn(index){
+ if(sending||index!==history.length-1)return;
+ if(input.value.trim()){ $("#hint").textContent="Limpe a mensagem escrita antes de repetir a resposta anterior.";return; }
+ const failure=history[index], original=history[index-1];
+ if(!failure?.retryable||original?.role!=="user")return;
+ retryRequestId=original.requestId||makeRequestId();
+ const content=original.content;
+ history.splice(index-1,2);
+ saveHistory();render();
+ input.value=content;
+ form.requestSubmit();
+}
 function addAssistantResult(content,metadata={}){
   const entry=metadata.tool==="calculator"
     ? {role:"assistant",content:String(content??"").trim(),at:new Date().toISOString(),tool:"calculator"}
@@ -155,7 +178,7 @@ function showStatus(status){
  if(engineCanGenerate){
   const quant=status.quantization||"quantização experimental";
   const ctx=status.context_tokens??"—";
-  $("#status").textContent="● HARUNEXU conectado · "+(status.model_id||"HARUNEXU");
+  $("#status").textContent="● Servidor conectado · "+(status.model_id||"HARUNEXU");
   if(!sending) $("#hint").textContent="HARUNEXU no servidor · "+quant+" · contexto "+ctx+" tokens · CPU";
   if(welcomeNote)welcomeNote.textContent="HARUNEXU está conectado ao servidor. Esta primeira versão usa uma quantização compacta e será avaliada antes de ampliar qualidade e contexto.";
  } else if(status.configured){
@@ -236,15 +259,17 @@ form.addEventListener("submit",async event=>{
  ensureSession();
  const content=typed+pendingAttachment;
  pendingAttachment="";
- add("user",content);
+ const requestId=retryRequestId||makeRequestId();
+ retryRequestId=null;
+ add("user",content,{requestId});
  input.value="";
  showPending("Conectando à HARUNEXU no servidor…");
  $("#hint").textContent="Verificando se o modelo está pronto…";
- const slow=setTimeout(()=>showPending("O servidor gratuito pode estar acordando. Sua pergunta está salva; aguarde a conexão…"),4000);
+ const slow=setTimeout(()=>showPending("A HARUNEXA está processando sua mensagem. Não envie outra ainda; aguarde a resposta…"),4000);
  try{
   const engineStatus=await waitForQwenReady(120000);
   if(!isGenerationAllowed(engineStatus)){
-   add("assistant","O servidor HARUNEXU não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
+   add("assistant","O servidor HARUNEXU não ficou pronto dentro do limite de espera. Sua pergunta continua no histórico; tente novamente quando o serviço estiver disponível.",{retryable:true});
    $("#hint").textContent="HARUNEXU indisponível no momento.";
    return;
   }
@@ -265,6 +290,8 @@ form.addEventListener("submit",async event=>{
     sourceExcerptChars:260,
     sourceContextChars:300,
     maxSystemChars:1350,
+    requestId,
+    skipHealthCheck:true,
    },
    knowledge,
    generateReply

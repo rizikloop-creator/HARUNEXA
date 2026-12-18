@@ -53,6 +53,39 @@ class Qwen3GatewayTests(unittest.TestCase):
         self.assertFalse(gateway.is_allowed_origin(None))
         self.assertFalse(gateway.is_allowed_origin("null"))
 
+    def test_request_id_validation_rejects_untrusted_values(self):
+        self.assertTrue(gateway.valid_request_id("chat-abc.123:retry"))
+        self.assertFalse(gateway.valid_request_id(""))
+        self.assertFalse(gateway.valid_request_id("../other"))
+        self.assertFalse(gateway.valid_request_id("x" * 65))
+
+    def test_idempotency_cache_reuses_only_successful_responses(self):
+        with gateway.IDEMPOTENCY_CACHE_LOCK:
+            gateway.IDEMPOTENCY_CACHE.clear()
+        good_body = b'{"choices":[{"message":{"content":"Resposta concluida."}}]}'
+        gateway.remember_completion("client-a", "request-1", "digest-a", 200, good_body, now=100)
+        self.assertEqual(
+            gateway.cached_completion("client-a", "request-1", "digest-a", now=101),
+            (200, good_body)
+        )
+        gateway.remember_completion("client-a", "request-2", "digest-b", 503, b'{"error":"busy"}', now=100)
+        gateway.remember_completion("client-a", "request-3", "digest-c", 200, b'{"choices":[]}', now=100)
+        self.assertIsNone(gateway.cached_completion("client-a", "request-3", "digest-c", now=101))
+        self.assertIsNone(gateway.cached_completion("client-a", "request-2", "digest-b", now=101))
+        with self.assertRaises(ValueError):
+            gateway.cached_completion("client-a", "request-1", "different-digest", now=101)
+        self.assertIsNone(gateway.cached_completion("client-b", "request-1", "digest-a", now=101))
+        self.assertIsNone(gateway.cached_completion("client-a", "request-1", "digest-a", now=100 + gateway.IDEMPOTENCY_TTL_SECONDS + 1))
+
+    def test_idempotency_cache_is_bounded(self):
+        with gateway.IDEMPOTENCY_CACHE_LOCK:
+            gateway.IDEMPOTENCY_CACHE.clear()
+        for index in range(gateway.IDEMPOTENCY_CACHE_LIMIT + 3):
+            gateway.remember_completion("client-a", f"request-{index}", f"digest-{index}", 200, b'{"choices":[{"message":{"content":"ok"}}]}', now=100)
+        self.assertEqual(len(gateway.IDEMPOTENCY_CACHE), gateway.IDEMPOTENCY_CACHE_LIMIT)
+        self.assertIsNone(gateway.cached_completion("client-a", "request-0", "digest-0", now=101))
+        self.assertIsNotNone(gateway.cached_completion("client-a", f"request-{gateway.IDEMPOTENCY_CACHE_LIMIT + 2}", f"digest-{gateway.IDEMPOTENCY_CACHE_LIMIT + 2}", now=101))
+
     def test_rate_limiter_enforces_per_key_window(self):
         limiter = gateway.RequestRateLimiter(maximum=2, window_seconds=10)
         self.assertTrue(limiter.allow("client-a", now=100))

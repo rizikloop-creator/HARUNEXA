@@ -140,3 +140,68 @@ test("Qwen3 rejects malformed non-JSON API responses", async () => {
     else globalThis.QWEN3_CONFIG = oldConfig;
   }
 });
+
+
+test("Qwen3 retries a busy slot with the same request ID and avoids a second health probe", async () => {
+  const oldConfig = globalThis.QWEN3_CONFIG;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  let postCount = 0;
+  globalThis.QWEN3_CONFIG = { apiBaseUrl: "https://qwen3.example", requestTimeoutMs: 5000 };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/v1/chat/completions")) {
+      postCount += 1;
+      if (postCount === 1) {
+        return {
+          ok: false,
+          status: 429,
+          headers: { get: name => name === "Retry-After" ? "1" : null },
+          json: async () => ({ error: "model_busy", message: "busy" }),
+        };
+      }
+      return {
+        ok: true,
+        headers: { get: () => null },
+        json: async () => ({ choices: [{ message: { content: "Resposta concluída." } }] }),
+      };
+    }
+    throw new Error("skipHealthCheck should avoid a health request");
+  };
+  try {
+    const answer = await generateReply(
+      [{ role: "user", content: "Olá" }],
+      { skipHealthCheck: true, requestId: "same-chat-turn-1" },
+    );
+    assert.equal(answer, "Resposta concluída.");
+    const posts = calls.filter(call => call.url.endsWith("/v1/chat/completions"));
+    assert.equal(posts.length, 2);
+    assert.equal(posts[0].options.headers["X-Request-ID"], "same-chat-turn-1");
+    assert.equal(posts[1].options.headers["X-Request-ID"], "same-chat-turn-1");
+    assert.equal(calls.filter(call => call.url.endsWith("/health")).length, 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldConfig === undefined) delete globalThis.QWEN3_CONFIG;
+    else globalThis.QWEN3_CONFIG = oldConfig;
+  }
+});
+
+test("Qwen3 converts Safari Load failed into a recoverable Portuguese message", async () => {
+  const oldConfig = globalThis.QWEN3_CONFIG;
+  const oldFetch = globalThis.fetch;
+  globalThis.QWEN3_CONFIG = { apiBaseUrl: "https://qwen3.example", requestTimeoutMs: 5000 };
+  globalThis.fetch = async () => { throw new TypeError("Load failed"); };
+  try {
+    await assert.rejects(
+      () => generateReply([{ role: "user", content: "Oi" }], { skipHealthCheck: true, requestId: "retry-safe-1" }),
+      error => error instanceof Qwen3UnavailableError
+        && error.code === "network"
+        && error.message.includes("tentar novamente")
+        && !error.message.includes("Load failed"),
+    );
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldConfig === undefined) delete globalThis.QWEN3_CONFIG;
+    else globalThis.QWEN3_CONFIG = oldConfig;
+  }
+});

@@ -17,5 +17,5 @@ test("BACH-inspired guidance reaches the own-model system prompt", () => {
 });
 test("compact mode remains unchanged", () => {
   const messages = buildCognitiveMessages([{role:"user",content:"Oi"}], null, null, null, {compact:true,interactionProfile:"detailed"});
-  assert.equal(messages[0].content, "Responda em português, curto e direto.");
+  assert.equal(messages[0].content, "Responda em português brasileiro, curto e direto.");
 });
