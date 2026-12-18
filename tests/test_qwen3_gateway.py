@@ -53,6 +53,33 @@ class Qwen3GatewayTests(unittest.TestCase):
         self.assertFalse(gateway.is_allowed_origin(None))
         self.assertFalse(gateway.is_allowed_origin("null"))
 
+    def test_request_id_validation_rejects_untrusted_values(self):
+        self.assertTrue(gateway.valid_request_id("chat-abc.123:retry"))
+        self.assertFalse(gateway.valid_request_id(""))
+        self.assertFalse(gateway.valid_request_id("../other"))
+        self.assertFalse(gateway.valid_request_id("x" * 65))
+
+    def test_idempotency_cache_reuses_only_successful_responses(self):
+        with gateway.IDEMPOTENCY_CACHE_LOCK:
+            gateway.IDEMPOTENCY_CACHE.clear()
+        gateway.remember_completion("request-1", 200, b'{"answer":"ok"}', now=100)
+        self.assertEqual(
+            gateway.cached_completion("request-1", now=101),
+            (200, b'{"answer":"ok"}')
+        )
+        gateway.remember_completion("request-2", 503, b'{"error":"busy"}', now=100)
+        self.assertIsNone(gateway.cached_completion("request-2", now=101))
+        self.assertIsNone(gateway.cached_completion("request-1", now=100 + gateway.IDEMPOTENCY_TTL_SECONDS + 1))
+
+    def test_idempotency_cache_is_bounded(self):
+        with gateway.IDEMPOTENCY_CACHE_LOCK:
+            gateway.IDEMPOTENCY_CACHE.clear()
+        for index in range(gateway.IDEMPOTENCY_CACHE_LIMIT + 3):
+            gateway.remember_completion(f"request-{index}", 200, b"{}", now=100)
+        self.assertEqual(len(gateway.IDEMPOTENCY_CACHE), gateway.IDEMPOTENCY_CACHE_LIMIT)
+        self.assertIsNone(gateway.cached_completion("request-0", now=101))
+        self.assertIsNotNone(gateway.cached_completion(f"request-{gateway.IDEMPOTENCY_CACHE_LIMIT + 2}", now=101))
+
     def test_rate_limiter_enforces_per_key_window(self):
         limiter = gateway.RequestRateLimiter(maximum=2, window_seconds=10)
         self.assertTrue(limiter.allow("client-a", now=100))
