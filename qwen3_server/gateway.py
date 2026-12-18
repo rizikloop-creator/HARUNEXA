@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -28,6 +29,11 @@ MAX_MESSAGES = 12
 MAX_CHAT_CHARS = 3200
 RATE_LIMIT = 5
 RATE_WINDOW_SECONDS = 60
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+IDEMPOTENCY_TTL_SECONDS = 600
+IDEMPOTENCY_CACHE_LIMIT = 128
+IDEMPOTENCY_CACHE: OrderedDict[str, tuple[float, int, bytes]] = OrderedDict()
+IDEMPOTENCY_CACHE_LOCK = threading.Lock()
 MODEL_PROCESS: subprocess.Popen | None = None
 MODEL_LOCK = threading.Lock()
 
@@ -54,6 +60,44 @@ class RequestRateLimiter:
                 for item in stale[:2048]:
                     self.events.pop(item, None)
             return True
+
+
+def valid_request_id(value: str | None) -> bool:
+    """Accept only a short opaque identifier; never trust it as a path or SQL value."""
+    return bool(value and REQUEST_ID_PATTERN.fullmatch(value))
+
+
+def cached_completion(request_id: str, now: float | None = None) -> tuple[int, bytes] | None:
+    current = time.monotonic() if now is None else float(now)
+    with IDEMPOTENCY_CACHE_LOCK:
+        expired = [
+            key for key, (created, _status, _body) in IDEMPOTENCY_CACHE.items()
+            if current - created > IDEMPOTENCY_TTL_SECONDS
+        ]
+        for key in expired:
+            IDEMPOTENCY_CACHE.pop(key, None)
+        entry = IDEMPOTENCY_CACHE.get(request_id)
+        if entry is None:
+            return None
+        created, status, body = entry
+        if current - created > IDEMPOTENCY_TTL_SECONDS:
+            IDEMPOTENCY_CACHE.pop(request_id, None)
+            return None
+        IDEMPOTENCY_CACHE.move_to_end(request_id)
+        return status, body
+
+
+def remember_completion(request_id: str, status: int, body: bytes, now: float | None = None) -> None:
+    """Cache only successful completed replies so a lost browser response is safe to retry."""
+    if not valid_request_id(request_id) or int(status) != 200:
+        return
+    current = time.monotonic() if now is None else float(now)
+    with IDEMPOTENCY_CACHE_LOCK:
+        IDEMPOTENCY_CACHE[request_id] = (current, 200, bytes(body))
+        IDEMPOTENCY_CACHE.move_to_end(request_id)
+        while len(IDEMPOTENCY_CACHE) > IDEMPOTENCY_CACHE_LIMIT:
+            IDEMPOTENCY_CACHE.popitem(last=False)
+
 
 
 def is_allowed_origin(origin: str | None) -> bool:
@@ -193,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             return {
                 "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Headers": "Content-Type, X-Request-ID",
                 "Access-Control-Max-Age": "600",
                 "Vary": "Origin",
             }
@@ -260,21 +304,58 @@ class Handler(BaseHTTPRequestHandler):
                 "error": local.get("error", local.get("message", "O Qwen3 ainda está carregando.")),
             })
 
+    def send_completion(self, status: int, body: bytes, request_id: str | None = None) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if request_id:
+            self.send_header("X-Request-ID", request_id)
+        for key, value in self.cors_headers().items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self) -> None:
         if self.path != "/v1/chat/completions":
             self.send_json(404, {"error": "not_found"})
             return
-        origin = self.headers.get("Origin")
-        if not is_allowed_origin(origin):
+        if not is_allowed_origin(self.headers.get("Origin")):
             self.send_json(403, {"error": "origin_not_allowed"})
             return
-        if not self.rate_limiter.allow(self.client_key()):
-            self.send_json(429, {"error": "rate_limited", "message": "Limite de mensagens por minuto atingido."}, {"Retry-After": "60"})
+
+        request_id = self.headers.get("X-Request-ID", "").strip() or None
+        if request_id and not valid_request_id(request_id):
+            self.send_json(400, {"error": "invalid_request_id", "message": "Identificador de envio inválido."})
             return
+
+        # A completed response is returned from memory when Safari retries after
+        # a connection drop. It prevents the model from generating the same turn twice.
+        if request_id:
+            cached = cached_completion(request_id)
+            if cached is not None:
+                self.send_completion(cached[0], cached[1], request_id)
+                return
+
+        # Never run two generations on this 512 MB instance. A busy response is
+        # safe to retry with the same request ID and does not consume rate quota.
         if not self.inference_slot.acquire(blocking=False):
-            self.send_json(429, {"error": "model_busy", "message": "O Qwen3 está respondendo outra mensagem. Tente novamente."}, {"Retry-After": "10"})
+            self.send_json(
+                429,
+                {"error": "model_busy", "message": "A HARUNEXA está terminando outra resposta."},
+                {"Retry-After": "8", **({"X-Request-ID": request_id} if request_id else {})},
+            )
             return
+
         try:
+            if not self.rate_limiter.allow(self.client_key()):
+                self.send_json(
+                    429,
+                    {"error": "rate_limited", "message": "Limite temporário de mensagens atingido. Aguarde um pouco."},
+                    {"Retry-After": "30", **({"X-Request-ID": request_id} if request_id else {})},
+                )
+                return
+
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
@@ -296,29 +377,22 @@ class Handler(BaseHTTPRequestHandler):
                 method="POST",
             )
             try:
-                with urlopen(request, timeout=240) as response:
+                with urlopen(request, timeout=200) as response:
                     result = response.read(96 * 1024)
-                    self.send_response(response.status)
-                    self.send_header("Content-Type", "application/json; charset=utf-8")
-                    self.send_header("Content-Length", str(len(result)))
-                    self.send_header("Cache-Control", "no-store")
-                    for key, value in self.cors_headers().items():
-                        self.send_header(key, value)
-                    self.end_headers()
-                    self.wfile.write(result)
+                    status = response.status
+                    if status == 200 and request_id:
+                        remember_completion(request_id, status, result)
+                    self.send_completion(status, result, request_id)
             except HTTPError as error:
                 result = error.read(16 * 1024)
-                self.send_response(error.code)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(result)))
-                self.send_header("Cache-Control", "no-store")
-                for key, value in self.cors_headers().items():
-                    self.send_header(key, value)
-                self.end_headers()
-                self.wfile.write(result)
+                self.send_completion(error.code, result, request_id)
             except (URLError, TimeoutError, OSError) as error:
                 print(json.dumps({"event": "local_inference_error", "kind": type(error).__name__}), flush=True)
-                self.send_json(503, {"error": "model_unavailable", "message": "O Qwen3 não conseguiu concluir a resposta. Tente novamente."})
+                self.send_json(
+                    503,
+                    {"error": "model_unavailable", "message": "O servidor não conseguiu concluir a geração. Sua pergunta continua salva; tente novamente."},
+                    {"Retry-After": "10", **({"X-Request-ID": request_id} if request_id else {})},
+                )
         finally:
             self.inference_slot.release()
 
