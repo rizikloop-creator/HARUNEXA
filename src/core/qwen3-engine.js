@@ -15,7 +15,7 @@ export class Qwen3NotConfiguredError extends Error {
   }
 }
 export class Qwen3UnavailableError extends Error {
-  constructor(message = "O servidor HARUNEXA não está disponível.", details = {}) {
+  constructor(message = "O servidor HARUNEXU não está disponível.", details = {}) {
     super(message);
     this.name = "Qwen3UnavailableError";
     this.code = details.code || null;
@@ -63,7 +63,7 @@ async function request(path, options = {}, customTimeout = timeoutMs()) {
           ? Math.max(1000, Math.min(15000, retryHeader * 1000))
           : 8000;
         throw new Qwen3UnavailableError(
-          "A HARUNEXA está concluindo outra resposta. Vou aguardar a vez da sua mensagem.",
+          "A HARUNEXU está concluindo outra resposta. Vou aguardar a vez da sua mensagem.",
           { code: "model_busy", retryAfterMs }
         );
       }
@@ -161,7 +161,7 @@ export async function generateReply(messages, options = {}) {
   if (options.skipHealthCheck !== true) {
     const health = await checkEngine();
     if (!isGenerationAllowed(health)) {
-      throw new Qwen3UnavailableError(health.reason || "O modelo HARUNEXA ainda está carregando.");
+      throw new Qwen3UnavailableError(health.reason || "O modelo HARUNEXU ainda está carregando.");
     }
   }
   if (!Array.isArray(messages) || messages.length === 0) {
