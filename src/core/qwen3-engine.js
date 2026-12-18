@@ -54,8 +54,16 @@ async function request(path, options = {}, customTimeout = timeoutMs()) {
     if (!response.ok) {
       const message = typeof payload?.message === "string" ? payload.message
         : typeof payload?.error === "string" ? payload.error : "HTTP " + response.status;
-      if (response.status === 503 || response.status === 502 || response.status === 504) {
-        throw new Qwen3UnavailableError(message);
+      if (
+        response.status === 503 || response.status === 502 || response.status === 504 ||
+        (response.status === 429 && (payload?.error === "model_busy" || payload?.error === "rate_limited"))
+      ) {
+        const friendly = payload?.error === "model_busy"
+          ? "A HARUNEXU está ocupada. Sua mensagem foi preservada; aguarde um pouco e tente novamente."
+          : payload?.error === "rate_limited"
+            ? "Muitas mensagens em pouco tempo. Aguarde antes de enviar outra."
+            : message;
+        throw new Qwen3UnavailableError(friendly);
       }
       throw new Qwen3ResponseError(message);
     }
