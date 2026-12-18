@@ -113,7 +113,7 @@ function render({forceBottom=false}={}){
   const diagnostic=item.role==="assistant"&&(item.diagnostic===true||legacyJunk);
   const rawOutput=item.diagnostic===true?String(item.rawOutput??""):item.content;
   const article=document.createElement("article");article.className="message "+item.role+(diagnostic?" illegible":"");
-  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"HARUNEXA");
+  const role=document.createElement("div");role.className="role";role.textContent=item.role==="user"?"VOCÊ":(item.tool==="calculator"?"CALCULADORA":"HARUNEXU");
   const body=document.createElement("div");body.textContent=diagnostic?ILLEGIBLE_NOTICE:item.content;article.append(role,body);
   if(diagnostic){
    const details=document.createElement("details");
@@ -137,7 +137,8 @@ function render({forceBottom=false}={}){
 function add(role,content,metadata={}){history.push({role,content,at:new Date().toISOString(),...metadata});history=history.slice(-100);saveHistory();render({forceBottom:true})}
 
 function retryFailedTurn(index){
- if(sending||index!==history.length-1||input.value.trim())return;
+ if(sending||index!==history.length-1)return;
+ if(input.value.trim()){ $("#hint").textContent="Limpe a mensagem escrita antes de repetir a resposta anterior.";return; }
  const failure=history[index], original=history[index-1];
  if(!failure?.retryable||original?.role!=="user")return;
  retryRequestId=original.requestId||makeRequestId();
@@ -177,7 +178,7 @@ function showStatus(status){
  if(engineCanGenerate){
   const quant=status.quantization||"quantização experimental";
   const ctx=status.context_tokens??"—";
-  $("#status").textContent="● HARUNEXU conectado · "+(status.model_id||"HARUNEXU");
+  $("#status").textContent="● Servidor conectado · "+(status.model_id||"HARUNEXU");
   if(!sending) $("#hint").textContent="HARUNEXU no servidor · "+quant+" · contexto "+ctx+" tokens · CPU";
   if(welcomeNote)welcomeNote.textContent="HARUNEXU está conectado ao servidor. Esta primeira versão usa uma quantização compacta e será avaliada antes de ampliar qualidade e contexto.";
  } else if(status.configured){
@@ -268,7 +269,7 @@ form.addEventListener("submit",async event=>{
  try{
   const engineStatus=await waitForQwenReady(120000);
   if(!isGenerationAllowed(engineStatus)){
-   add("assistant","O servidor HARUNEXU não ficou pronto dentro do limite de espera. Sua pergunta foi preservada no histórico local; tente novamente quando o serviço estiver disponível.");
+   add("assistant","O servidor HARUNEXU não ficou pronto dentro do limite de espera. Sua pergunta continua no histórico; tente novamente quando o serviço estiver disponível.",{retryable:true});
    $("#hint").textContent="HARUNEXU indisponível no momento.";
    return;
   }
