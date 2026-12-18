@@ -135,8 +135,8 @@ export async function checkEngine() {
     Object.assign(state, {
       ready: true, loading: false, generation_enabled: payload.generation_enabled === true,
       experimental: true, reason: null,
-      provider: "harunexu",
-      model_id: "HARUNEXU",
+      provider: payload.provider,
+      model_id: payload.model_id || "HARUNEXU",
       quantization: payload.quantization || "unknown",
       context_tokens: payload.context_tokens ?? null,
       max_output_tokens: payload.max_output_tokens ?? null,
