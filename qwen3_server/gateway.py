@@ -271,8 +271,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.rate_limiter.allow(self.client_key()):
             self.send_json(429, {"error": "rate_limited", "message": "Limite de mensagens por minuto atingido."}, {"Retry-After": "60"})
             return
-        if not self.inference_slot.acquire(blocking=False):
-            self.send_json(429, {"error": "model_busy", "message": "O Qwen3 está respondendo outra mensagem. Tente novamente."}, {"Retry-After": "10"})
+        # Serialize inference requests instead of rejecting normal overlap between
+        # browser tabs or repeated taps. Keep the wait below the browser's
+        # 240-second request timeout so queued requests can still receive a reply.
+        if not self.inference_slot.acquire(blocking=True, timeout=210):
+            self.send_json(503, {
+                "error": "model_queue_timeout",
+                "message": "A HARUNEXU está ocupada. A fila excedeu o tempo de espera; tente novamente.",
+            }, {"Retry-After": "15"})
             return
         try:
             try:
