@@ -274,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
         # Serialize inference requests instead of rejecting normal overlap between
         # browser tabs or repeated taps. Keep the wait below the browser's
         # 240-second request timeout so queued requests can still receive a reply.
-        if not self.inference_slot.acquire(blocking=True, timeout=210):
+        if not self.inference_slot.acquire(blocking=True, timeout=30):
             self.send_json(503, {
                 "error": "model_queue_timeout",
                 "message": "A HARUNEXU está ocupada. A fila excedeu o tempo de espera; tente novamente.",
@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
                 method="POST",
             )
             try:
-                with urlopen(request, timeout=240) as response:
+                with urlopen(request, timeout=200) as response:
                     result = response.read(96 * 1024)
                     self.send_response(response.status)
                     self.send_header("Content-Type", "application/json; charset=utf-8")
