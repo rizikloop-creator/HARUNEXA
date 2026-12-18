@@ -265,7 +265,7 @@ form.addEventListener("submit",async event=>{
  input.value="";
  showPending("Conectando à HARUNEXU no servidor…");
  $("#hint").textContent="Verificando se o modelo está pronto…";
- const slow=setTimeout(()=>showPending("O servidor gratuito pode estar acordando. Sua pergunta está salva; aguarde a conexão…"),4000);
+ const slow=setTimeout(()=>showPending("A HARUNEXA está processando sua mensagem. Não envie outra ainda; aguarde a resposta…"),4000);
  try{
   const engineStatus=await waitForQwenReady(120000);
   if(!isGenerationAllowed(engineStatus)){
