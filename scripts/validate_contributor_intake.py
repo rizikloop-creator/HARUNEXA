@@ -122,9 +122,9 @@ def audit_registry(path: Path) -> dict:
     errors: list[str] = []
     seen: set[str] = set()
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter="\\t")
+        reader = csv.DictReader(stream, delimiter="\t")
         if reader.fieldnames != list(FIELDS):
-            raise ValueError("intake header must exactly match: " + "\\t".join(FIELDS))
+            raise ValueError("intake header must exactly match: " + "\t".join(FIELDS))
         for line, row in enumerate(reader, start=2):
             row_errors = validate_row(row, line)
             if None in row and row[None]:
@@ -177,7 +177,7 @@ def main() -> None:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "status": report["status"],
         "records_received": report["records_received"],
