@@ -96,6 +96,23 @@ def cached_completion(
         return status, body
 
 
+def is_replayable_completion(body: bytes) -> bool:
+    """Only cache syntactically valid, non-empty text replies."""
+    try:
+        payload = json.loads(body.decode("utf-8"))
+        content = payload["choices"][0]["message"]["content"]
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError):
+        return False
+    if isinstance(content, str):
+        return bool(content.strip())
+    if isinstance(content, list):
+        return any(
+            isinstance(part, dict) and isinstance(part.get("text"), str) and part["text"].strip()
+            for part in content
+        )
+    return False
+
+
 def remember_completion(
     client_key: str,
     request_id: str,
@@ -104,8 +121,12 @@ def remember_completion(
     body: bytes,
     now: float | None = None,
 ) -> None:
-    """Cache only successful completed replies for this client and exact payload."""
-    if not valid_request_id(request_id) or int(status) != 200:
+    """Cache only successful, readable replies for this client and exact payload."""
+    if (
+        not valid_request_id(request_id)
+        or int(status) != 200
+        or not is_replayable_completion(body)
+    ):
         return
     current = time.monotonic() if now is None else float(now)
     cache_key = (client_key, request_id)
@@ -114,6 +135,7 @@ def remember_completion(
         IDEMPOTENCY_CACHE.move_to_end(cache_key)
         while len(IDEMPOTENCY_CACHE) > IDEMPOTENCY_CACHE_LIMIT:
             IDEMPOTENCY_CACHE.popitem(last=False)
+
 
 
 
