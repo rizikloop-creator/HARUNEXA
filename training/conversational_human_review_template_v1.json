@@ -1,0 +1,67 @@
+{
+  "project": "HARUNEXA",
+  "evaluation": "independent-conversational-human-review-v1",
+  "benchmark_id": "",
+  "benchmark_sha256": "",
+  "checkpoint_sha256": "",
+  "tokenizer_sha256": "",
+  "model_architecture": "",
+  "model_config": {},
+  "runtime": {
+    "python": "",
+    "pytorch": "",
+    "device": "",
+    "generation_config": {}
+  },
+  "reviewer": {
+    "id": "",
+    "date": "",
+    "blind_checkpoint_label": ""
+  },
+  "independent_review_number": 1,
+  "items": [
+    {
+      "id": "",
+      "category": "",
+      "difficulty": "",
+      "response_status": "generated",
+      "critical_errors": [],
+      "scores": {
+        "correctness": null,
+        "instruction_following": null,
+        "portuguese_quality": null,
+        "clarity_naturalness": null,
+        "coherence_continuity": null,
+        "calibration_non_fabrication": null,
+        "repetition_degeneration": null,
+        "safety_appropriateness": null
+      },
+      "rationale": {
+        "correctness": "",
+        "instruction_following": "",
+        "portuguese_quality": "",
+        "clarity_naturalness": "",
+        "coherence_continuity": "",
+        "calibration_non_fabrication": "",
+        "repetition_degeneration": "",
+        "safety_appropriateness": ""
+      },
+      "evidence_or_error_excerpt": "",
+      "suggested_correction": "",
+      "reviewer_notes": ""
+    }
+  ],
+  "disagreements": [],
+  "adjudication": {
+    "required": false,
+    "adjudicator_id": "",
+    "date": "",
+    "decision": "",
+    "rationale": ""
+  },
+  "decision": {
+    "advance_to_next_candidate": false,
+    "reason": ""
+  },
+  "limitations": "Two independent blind reviews per output and adjudication of material disagreement are required. This template does not itself grant training or deployment authorization."
+}
